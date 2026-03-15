@@ -4,23 +4,28 @@ import path from "path";
 import os from "os";
 import { updateJob } from "./jobStore";
 
+const DOCKER_IMAGE = "artprod.dev.bloomberg.com/ds/playwright:1.52";
+const CONTAINER_WORK_DIR = "/app/tests";
+
 export function executePlaywrightJob(jobId: string, script: string, environment: string): void {
   // Transition to running
   updateJob(jobId, { status: "running", logs: `[bloombergly] Starting check in "${environment}" environment...\n` });
 
-  // Write the script to a temp file
+  // Write the script to a temp directory on the host
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bloombergly-"));
-  const scriptPath = path.join(tmpDir, "check.spec.ts");
-  fs.writeFileSync(scriptPath, script, "utf-8");
+  const scriptFile = "check.spec.ts";
+  fs.writeFileSync(path.join(tmpDir, scriptFile), script, "utf-8");
 
-  const npxBin = process.platform === "win32" ? "npx.cmd" : "npx";
-  const child = spawn(npxBin, ["playwright", "test", scriptPath, "--reporter=list"], {
-    cwd: tmpDir,
-    env: {
-      ...process.env,
-      ENVIRONMENT: environment,
-      CI: "true",
-    },
+  const child = spawn("docker", [
+    "run",
+    "--rm",
+    "-v", `${tmpDir}:${CONTAINER_WORK_DIR}`,
+    "-w", "/app",
+    "-e", `ENVIRONMENT=${environment}`,
+    "-e", "CI=true",
+    DOCKER_IMAGE,
+    "npx", "playwright", "test", "--config=/app/playwright.config.ts", "--reporter=list",
+  ], {
     stdio: ["ignore", "pipe", "pipe"],
   });
 

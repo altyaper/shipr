@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { createJob, getJob } from "../services/jobStore";
-import { executePlaywrightJob } from "../services/runner";
+import { addPlaywrightJob } from "../queue/jobQueue";
 import { createCheck, getCheckByHashId } from "../services/checkRepository";
 import type { Job } from "../types/job";
 import type { CreateCheckRequest } from "../types/check";
@@ -9,7 +9,7 @@ import type { CreateCheckRequest } from "../types/check";
 const router = Router();
 
 // POST /api/run-check
-router.post("/run-check", (req: Request, res: Response) => {
+router.post("/run-check", async (req: Request, res: Response) => {
   const { script, environment, checkHashId } = req.body;
 
   if (!script || typeof script !== "string") {
@@ -34,8 +34,7 @@ router.post("/run-check", (req: Request, res: Response) => {
 
   createJob(job);
 
-  // Fire-and-forget execution
-  setImmediate(() => executePlaywrightJob(jobId, script, env, hashId));
+  await addPlaywrightJob(jobId, script, env, hashId);
 
   res.status(201).json({ jobId });
 });

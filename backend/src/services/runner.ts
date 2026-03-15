@@ -4,81 +4,102 @@ import path from "path";
 import os from "os";
 import { updateJob } from "./jobStore";
 import { updateRunStatus } from "./checkRepository";
+import jobEvents from "./jobEvents";
+import type { JobUpdateEvent } from "./jobEvents";
 
 const DOCKER_IMAGE = "artprod.dev.bloomberg.com/ds/playwright:1.52";
 const CONTAINER_WORK_DIR = "/app/tests";
 
-export function executePlaywrightJob(jobId: string, script: string, environment: string, checkHashId?: string): void {
-  // Transition to running
-  updateJob(jobId, { status: "running", logs: `[bloombergly] Starting check in "${environment}" environment...\n` });
+function emitUpdate(event: JobUpdateEvent): void {
+  jobEvents.emit("job:update", event);
+}
 
-  // Write the script to a temp directory on the host
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bloombergly-"));
-  const scriptFile = "check.spec.ts";
-  fs.writeFileSync(path.join(tmpDir, scriptFile), script, "utf-8");
+export function executePlaywrightJobAsync(
+  jobId: string,
+  script: string,
+  environment: string,
+  checkHashId?: string,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const initialLogs = `[bloombergly] Starting check in "${environment}" environment...\n`;
+    updateJob(jobId, { status: "running", logs: initialLogs });
+    emitUpdate({ jobId, status: "running", logs: initialLogs });
 
-  const child = spawn("docker", [
-    "run",
-    "--rm",
-    "-v", `${tmpDir}:${CONTAINER_WORK_DIR}`,
-    "-w", "/app",
-    "-e", `ENVIRONMENT=${environment}`,
-    "-e", "CI=true",
-    DOCKER_IMAGE,
-    "npx", "playwright", "test", "--config=/app/playwright.config.ts", "--reporter=list",
-  ], {
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bloombergly-"));
+    const scriptFile = "check.spec.ts";
+    fs.writeFileSync(path.join(tmpDir, scriptFile), script, "utf-8");
 
-  let output = "";
-
-  child.stdout.on("data", (data: Buffer) => {
-    output += data.toString();
-    updateJob(jobId, { logs: output });
-  });
-
-  child.stderr.on("data", (data: Buffer) => {
-    output += data.toString();
-    updateJob(jobId, { logs: output });
-  });
-
-  child.on("close", (code) => {
-    // Clean up temp dir
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-
-    const status = code === 0 ? "completed" : "failed";
-
-    if (code === 0) {
-      output += "\n[bloombergly] Check passed.\n";
-      updateJob(jobId, { status: "completed", logs: output });
-    } else {
-      output += `\n[bloombergly] Check failed with exit code ${code}.\n`;
-      updateJob(jobId, {
-        status: "failed",
-        logs: output,
-        error: `Process exited with code ${code}`,
-      });
-    }
-
-    if (checkHashId) {
-      updateRunStatus(checkHashId, status).catch((err) =>
-        console.error("[runner] Failed to update check run status:", err),
-      );
-    }
-  });
-
-  child.on("error", (err) => {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-    updateJob(jobId, {
-      status: "failed",
-      logs: output + `\n[bloombergly] Error: ${err.message}\n`,
-      error: err.message,
+    const child = spawn("docker", [
+      "run",
+      "--rm",
+      "-v", `${tmpDir}:${CONTAINER_WORK_DIR}`,
+      "-w", "/app",
+      "-e", `ENVIRONMENT=${environment}`,
+      "-e", "CI=true",
+      DOCKER_IMAGE,
+      "npx", "playwright", "test", "--config=/app/playwright.config.ts", "--reporter=list",
+    ], {
+      stdio: ["ignore", "pipe", "pipe"],
     });
 
-    if (checkHashId) {
-      updateRunStatus(checkHashId, "failed").catch((e) =>
-        console.error("[runner] Failed to update check run status:", e),
-      );
-    }
+    let output = initialLogs;
+
+    child.stdout.on("data", (data: Buffer) => {
+      output += data.toString();
+      updateJob(jobId, { logs: output });
+      emitUpdate({ jobId, status: "running", logs: output });
+    });
+
+    child.stderr.on("data", (data: Buffer) => {
+      output += data.toString();
+      updateJob(jobId, { logs: output });
+      emitUpdate({ jobId, status: "running", logs: output });
+    });
+
+    child.on("close", (code) => {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+
+      const status = code === 0 ? "completed" as const : "failed" as const;
+
+      if (code === 0) {
+        output += "\n[bloombergly] Check passed.\n";
+        updateJob(jobId, { status: "completed", logs: output });
+        emitUpdate({ jobId, status: "completed", logs: output });
+      } else {
+        const errorMsg = `Process exited with code ${code}`;
+        output += `\n[bloombergly] Check failed with exit code ${code}.\n`;
+        updateJob(jobId, { status: "failed", logs: output, error: errorMsg });
+        emitUpdate({ jobId, status: "failed", logs: output, error: errorMsg });
+      }
+
+      if (checkHashId) {
+        updateRunStatus(checkHashId, status).catch((err) =>
+          console.error("[runner] Failed to update check run status:", err),
+        );
+      }
+
+      resolve();
+    });
+
+    child.on("error", (err) => {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+      const errorLogs = output + `\n[bloombergly] Error: ${err.message}\n`;
+      updateJob(jobId, { status: "failed", logs: errorLogs, error: err.message });
+      emitUpdate({ jobId, status: "failed", logs: errorLogs, error: err.message });
+
+      if (checkHashId) {
+        updateRunStatus(checkHashId, "failed").catch((e) =>
+          console.error("[runner] Failed to update check run status:", e),
+        );
+      }
+
+      reject(err);
+    });
+  });
+}
+
+export function executePlaywrightJob(jobId: string, script: string, environment: string, checkHashId?: string): void {
+  executePlaywrightJobAsync(jobId, script, environment, checkHashId).catch((err) => {
+    console.error("[runner] Job execution error:", err);
   });
 }

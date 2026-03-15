@@ -1,0 +1,5 @@
+FROM artprod.dev.bloomberg.com/external-base/images/docker.io/redis:7.4.0-alpine3.20
+
+EXPOSE 6379
+
+CMD ["redis-server", "--save", "", "--appendonly", "no"]

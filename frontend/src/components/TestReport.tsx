@@ -10,6 +10,7 @@ import CancelIcon from "@mui/icons-material/Cancel";
 import SkipNextIcon from "@mui/icons-material/SkipNext";
 import TimerOffIcon from "@mui/icons-material/TimerOff";
 import type { PlaywrightTestReport, TestStep } from "../services/websocket";
+import { stripAnsi } from "../utils/stripAnsi";
 
 interface TestReportProps {
   report: PlaywrightTestReport | null;
@@ -106,7 +107,7 @@ function StepTree({ steps, depth = 0 }: { steps: TestStep[]; depth?: number }) {
                       overflow: "auto",
                     }}
                   >
-                    {step.error.message}
+                    {stripAnsi(step.error.message)}
                   </Box>
                 )}
               </Box>
@@ -170,6 +171,35 @@ export default function TestReport({ report }: TestReportProps) {
               {spec.tests.map((test, ti) => {
                 const hasFailed = test.status === "failed" || test.status === "timedOut";
                 const { before, test: testSteps, after } = categorizeSteps(test.steps);
+                const hasDetails = test.error || before.length > 0 || testSteps.length > 0 || after.length > 0;
+
+                if (!hasDetails) {
+                  return (
+                    <Box
+                      key={ti}
+                      sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1,
+                        minHeight: 40,
+                        px: 2,
+                        borderBottom: 1,
+                        borderColor: "divider",
+                      }}
+                    >
+                      {statusIcon(test.status)}
+                      <Typography
+                        variant="body2"
+                        sx={{ flex: 1, fontSize: 13, color: "text.primary", wordBreak: "break-word" }}
+                      >
+                        {spec.title}
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: "text.disabled", whiteSpace: "nowrap" }}>
+                        {formatDuration(test.duration)}
+                      </Typography>
+                    </Box>
+                  );
+                }
 
                 return (
                   <Accordion
@@ -226,7 +256,7 @@ export default function TestReport({ report }: TestReportProps) {
                             overflow: "auto",
                           }}
                         >
-                          {test.error.message}
+                          {stripAnsi(test.error.message)}
                         </Box>
                       )}
                       <StepSection label="Before Hooks" steps={before} />

@@ -2,6 +2,7 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
 import type { JobStatus } from "../services/api";
+import { stripAnsi } from "../utils/stripAnsi";
 
 interface LogsPanelProps {
   logs: string;
@@ -64,7 +65,7 @@ export default function LogsPanel({ logs, status }: LogsPanelProps) {
           bgcolor: "#0d1117",
         }}
       >
-        {logs || (
+        {logs ? stripAnsi(logs) : (
           <Typography
             variant="body2"
             sx={{ color: "text.disabled", fontFamily: "inherit" }}

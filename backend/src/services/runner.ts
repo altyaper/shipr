@@ -6,7 +6,7 @@ import { updateJob } from "./jobStore";
 import { updateRunStatus } from "./checkRepository";
 import jobEvents from "./jobEvents";
 import type { JobUpdateEvent } from "./jobEvents";
-import type { PlaywrightTestReport } from "../types/job";
+import type { PlaywrightTestReport, TestStep } from "../types/job";
 
 const DOCKER_IMAGE = "artprod.dev.bloomberg.com/ds/playwright:1.52";
 const CONTAINER_WORK_DIR = "/app/tests";
@@ -14,6 +14,65 @@ const CONTAINER_WORK_DIR = "/app/tests";
 function emitUpdate(event: JobUpdateEvent): void {
   jobEvents.emit("job:update", event);
 }
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function transformSteps(raw: any[]): TestStep[] {
+  return raw.map((s) => ({
+    title: s.title ?? "",
+    category: s.category ?? "",
+    duration: s.duration ?? 0,
+    error: s.error ? { message: s.error.message ?? "", stack: s.error.stack } : undefined,
+    steps: s.steps?.length ? transformSteps(s.steps) : undefined,
+  }));
+}
+
+function transformPlaywrightReport(raw: any): PlaywrightTestReport {
+  const suites: PlaywrightTestReport["suites"] = [];
+
+  function collectFromSuite(suite: any, parentTitle: string): void {
+    const title = parentTitle
+      ? `${parentTitle} › ${suite.title}`
+      : suite.title ?? "";
+
+    if (suite.specs?.length) {
+      suites.push({
+        title,
+        specs: suite.specs.map((spec: any) => ({
+          title: spec.title ?? "",
+          tests: (spec.tests ?? []).map((test: any) => {
+            // Take the last result (final retry)
+            const result = test.results?.[test.results.length - 1];
+            const status: string = result?.status ?? "skipped";
+            return {
+              title: test.title ?? spec.title ?? "",
+              status: (["passed", "failed", "timedOut", "skipped"].includes(status)
+                ? status
+                : status === "interrupted" ? "failed" : "skipped") as
+                "passed" | "failed" | "timedOut" | "skipped",
+              duration: result?.duration ?? 0,
+              error: result?.error
+                ? { message: result.error.message ?? result.error.snippet ?? "", stack: result.error.stack }
+                : undefined,
+              steps: transformSteps(result?.steps ?? []),
+            };
+          }),
+        })),
+      });
+    }
+
+    // Recurse into nested suites (describe blocks)
+    for (const child of suite.suites ?? []) {
+      collectFromSuite(child, title);
+    }
+  }
+
+  for (const suite of raw.suites ?? []) {
+    collectFromSuite(suite, "");
+  }
+
+  return { suites };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 export function executePlaywrightJobAsync(
   jobId: string,
@@ -65,7 +124,7 @@ export function executePlaywrightJobAsync(
         const reportPath = path.join(tmpDir, "report.json");
         if (fs.existsSync(reportPath)) {
           const raw = JSON.parse(fs.readFileSync(reportPath, "utf-8"));
-          report = { suites: raw.suites ?? [] };
+          report = transformPlaywrightReport(raw);
         }
       } catch (e) {
         console.error("[runner] Failed to parse Playwright JSON report:", e);

@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from "uuid";
 import { createJob, getJob } from "../services/jobStore";
 import { addPlaywrightJob } from "../queue/jobQueue";
 import { createCheck, getCheckByHashId } from "../services/checkRepository";
+import { validateScript } from "../services/scriptValidator";
 import type { Job } from "../types/job";
 import type { CreateCheckRequest } from "../types/check";
 
@@ -14,6 +15,12 @@ router.post("/run-check", async (req: Request, res: Response) => {
 
   if (!script || typeof script !== "string") {
     res.status(400).json({ error: "script is required and must be a string" });
+    return;
+  }
+
+  const validation = validateScript(script);
+  if (!validation.valid) {
+    res.status(400).json({ error: "Script has syntax errors", syntaxErrors: validation.errors });
     return;
   }
 

@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
+import axios from "axios";
 import { runCheck, type JobStatus } from "../services/api";
 import { websocketService, type PlaywrightTestReport } from "../services/websocket";
 
@@ -38,7 +39,19 @@ export function useRunCheck() {
       });
     },
     onError: (err: Error) => {
-      setLogs(`Error submitting check: ${err.message}`);
+      if (axios.isAxiosError(err) && err.response?.data?.syntaxErrors) {
+        const syntaxErrors = err.response.data.syntaxErrors as Array<{
+          line: number;
+          column: number;
+          message: string;
+        }>;
+        const formatted = syntaxErrors
+          .map((e) => `  Line ${e.line}, Col ${e.column}: ${e.message}`)
+          .join("\n");
+        setLogs(`Syntax errors found:\n${formatted}`);
+      } else {
+        setLogs(`Error submitting check: ${err.message}`);
+      }
       setJobStatus("failed");
     },
   });

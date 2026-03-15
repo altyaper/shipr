@@ -7,12 +7,16 @@ import Paper from "@mui/material/Paper";
 import LinearProgress from "@mui/material/LinearProgress";
 import Snackbar from "@mui/material/Snackbar";
 import Alert from "@mui/material/Alert";
+import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
+import AssessmentIcon from "@mui/icons-material/Assessment";
 import ScriptEditor, { DEFAULT_SCRIPT } from "../components/ScriptEditor";
 import RunButton from "../components/RunButton";
 import SaveButton, { type SaveButtonHandle } from "../components/SaveButton";
 import EnvironmentSelector, { type Environment } from "../components/EnvironmentSelector";
 import LogsPanel from "../components/LogsPanel";
+import TestReport from "../components/TestReport";
 import { useRunCheck } from "../hooks/useRunCheck";
 import { useSaveCheck } from "../hooks/useSaveCheck";
 import { getCheck } from "../services/api";
@@ -32,11 +36,12 @@ export default function Playground() {
   const [script, setScript] = useState(DEFAULT_SCRIPT);
   const [environment, setEnvironment] = useState<Environment>("production");
   const [loading, setLoading] = useState(false);
-  const { submit, logs, jobStatus, isSubmitting, isPolling } = useRunCheck();
+  const { submit, logs, jobStatus, report, isSubmitting, isPolling } = useRunCheck();
   const [snack, setSnack] = useState<SnackState>({ open: false, message: "", severity: "success" });
   const [savedName, setSavedName] = useState<string | null>(null);
   const [hashId, setHashId] = useState<string | null>(null);
   const [justSaved, setJustSaved] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const saveButtonRef = useRef<SaveButtonHandle>(null);
   const justSavedTimer = useRef<ReturnType<typeof setTimeout>>();
 
@@ -125,20 +130,87 @@ export default function Playground() {
 
       {/* Main content */}
       <Box sx={{ display: "flex", flexDirection: "column", flex: 1, overflow: "hidden", p: 2, gap: 2 }}>
-        {/* Editor */}
-        <Paper
-          elevation={0}
-          sx={{
-            flex: 1,
-            display: "flex",
-            flexDirection: "column",
-            bgcolor: "#0d1117",
-            overflow: "hidden",
-            minHeight: 0,
-          }}
-        >
-          <ScriptEditor value={script} onChange={setScript} disabled={busy || loading} />
-        </Paper>
+        {/* Icon + Test Report + Editor row */}
+        <Box sx={{ flex: 1, display: "flex", overflow: "hidden", minHeight: 0 }}>
+          {/* Toggle icon rail */}
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "flex-start",
+              pt: 1,
+              pr: 1,
+              flexShrink: 0,
+            }}
+          >
+            <Tooltip title={sidebarOpen ? "Close Test Report" : "Test Report"} placement="right">
+              <IconButton
+                onClick={() => setSidebarOpen((v) => !v)}
+                size="small"
+                sx={{
+                  color: sidebarOpen ? "success.main" : "text.secondary",
+                  bgcolor: sidebarOpen ? "rgba(63, 185, 80, 0.12)" : "transparent",
+                  "&:hover": { bgcolor: "rgba(63, 185, 80, 0.08)" },
+                  borderRadius: 1,
+                }}
+              >
+                <AssessmentIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </Box>
+
+          {/* Test Report panel (when open) */}
+          {sidebarOpen && (
+            <Paper
+              elevation={0}
+              sx={{
+                width: 380,
+                flexShrink: 0,
+                display: "flex",
+                flexDirection: "column",
+                bgcolor: "#0d1117",
+                border: 1,
+                borderColor: "divider",
+                borderRadius: 1,
+                overflow: "hidden",
+                mr: 2,
+              }}
+            >
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  px: 2,
+                  py: 1,
+                  borderBottom: 1,
+                  borderColor: "divider",
+                }}
+              >
+                <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: 13 }}>
+                  Test Report
+                </Typography>
+              </Box>
+              <Box sx={{ flex: 1, overflow: "auto" }}>
+                <TestReport report={report} />
+              </Box>
+            </Paper>
+          )}
+
+          {/* Editor */}
+          <Paper
+            elevation={0}
+            sx={{
+              flex: 1,
+              display: "flex",
+              flexDirection: "column",
+              bgcolor: "#0d1117",
+              overflow: "hidden",
+              minWidth: 0,
+            }}
+          >
+            <ScriptEditor value={script} onChange={setScript} disabled={busy || loading} />
+          </Paper>
+        </Box>
 
         {/* Controls */}
         <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>

@@ -1,11 +1,12 @@
 import { EventEmitter } from "events";
-import type { JobStatus } from "../types/job";
+import type { JobStatus, PlaywrightTestReport } from "../types/job";
 
 export interface JobUpdateEvent {
   jobId: string;
   status: JobStatus;
   logs: string;
   error?: string;
+  report?: PlaywrightTestReport;
 }
 
 const jobEvents = new EventEmitter();

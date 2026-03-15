@@ -6,6 +6,7 @@ import { updateJob } from "./jobStore";
 import { updateRunStatus } from "./checkRepository";
 import jobEvents from "./jobEvents";
 import type { JobUpdateEvent } from "./jobEvents";
+import type { PlaywrightTestReport } from "../types/job";
 
 const DOCKER_IMAGE = "artprod.dev.bloomberg.com/ds/playwright:1.52";
 const CONTAINER_WORK_DIR = "/app/tests";
@@ -36,8 +37,9 @@ export function executePlaywrightJobAsync(
       "-w", "/app",
       "-e", `ENVIRONMENT=${environment}`,
       "-e", "CI=true",
+      `-e`, `PLAYWRIGHT_JSON_OUTPUT_NAME=${CONTAINER_WORK_DIR}/report.json`,
       DOCKER_IMAGE,
-      "npx", "playwright", "test", "--config=/app/playwright.config.ts", "--reporter=list",
+      "npx", "playwright", "test", "--config=/app/playwright.config.ts", "--reporter=list,json",
     ], {
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -57,19 +59,31 @@ export function executePlaywrightJobAsync(
     });
 
     child.on("close", (code) => {
+      // Parse JSON report before cleaning up tmp dir
+      let report: PlaywrightTestReport | undefined;
+      try {
+        const reportPath = path.join(tmpDir, "report.json");
+        if (fs.existsSync(reportPath)) {
+          const raw = JSON.parse(fs.readFileSync(reportPath, "utf-8"));
+          report = { suites: raw.suites ?? [] };
+        }
+      } catch (e) {
+        console.error("[runner] Failed to parse Playwright JSON report:", e);
+      }
+
       fs.rmSync(tmpDir, { recursive: true, force: true });
 
       const status = code === 0 ? "completed" as const : "failed" as const;
 
       if (code === 0) {
         output += "\n[bloombergly] Check passed.\n";
-        updateJob(jobId, { status: "completed", logs: output });
-        emitUpdate({ jobId, status: "completed", logs: output });
+        updateJob(jobId, { status: "completed", logs: output, report });
+        emitUpdate({ jobId, status: "completed", logs: output, report });
       } else {
         const errorMsg = `Process exited with code ${code}`;
         output += `\n[bloombergly] Check failed with exit code ${code}.\n`;
-        updateJob(jobId, { status: "failed", logs: output, error: errorMsg });
-        emitUpdate({ jobId, status: "failed", logs: output, error: errorMsg });
+        updateJob(jobId, { status: "failed", logs: output, error: errorMsg, report });
+        emitUpdate({ jobId, status: "failed", logs: output, error: errorMsg, report });
       }
 
       if (checkHashId) {

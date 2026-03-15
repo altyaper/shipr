@@ -63,6 +63,7 @@ export function setupWebSocketServer(httpServer: Server): WebSocketServer {
       status: event.status,
       logs: event.logs,
       error: event.error,
+      report: event.report,
     });
 
     for (const ws of subs) {

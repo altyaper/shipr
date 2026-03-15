@@ -1,11 +1,36 @@
 import type { JobStatus } from "./api";
 
+export interface TestStep {
+  title: string;
+  category: string;
+  duration: number;
+  error?: { message: string; stack?: string };
+  steps?: TestStep[];
+}
+
+export interface PlaywrightTestReport {
+  suites: Array<{
+    title: string;
+    specs: Array<{
+      title: string;
+      tests: Array<{
+        title: string;
+        status: "passed" | "failed" | "timedOut" | "skipped";
+        duration: number;
+        error?: { message: string; stack?: string };
+        steps: TestStep[];
+      }>;
+    }>;
+  }>;
+}
+
 export interface JobUpdateMessage {
   type: "job:update";
   jobId: string;
   status: JobStatus;
   logs: string;
   error?: string;
+  report?: PlaywrightTestReport;
 }
 
 type MessageHandler = (msg: JobUpdateMessage) => void;
@@ -56,7 +81,7 @@ class WebSocketService {
     };
 
     ws.onmessage = (event) => {
-      let msg: { type: string; jobId?: string; status?: JobStatus; logs?: string; error?: string };
+      let msg: { type: string; jobId?: string; status?: JobStatus; logs?: string; error?: string; report?: PlaywrightTestReport };
       try {
         msg = JSON.parse(event.data);
       } catch {

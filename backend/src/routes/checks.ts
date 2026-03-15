@@ -53,6 +53,7 @@ router.get("/job/:jobId", (req: Request, res: Response) => {
     status: job.status,
     logs: job.logs || undefined,
     error: job.error || undefined,
+    report: job.report || undefined,
   });
 });
 

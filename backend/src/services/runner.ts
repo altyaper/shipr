@@ -3,11 +3,12 @@ import fs from "fs";
 import path from "path";
 import os from "os";
 import { updateJob } from "./jobStore";
+import { updateRunStatus } from "./checkRepository";
 
 const DOCKER_IMAGE = "artprod.dev.bloomberg.com/ds/playwright:1.52";
 const CONTAINER_WORK_DIR = "/app/tests";
 
-export function executePlaywrightJob(jobId: string, script: string, environment: string): void {
+export function executePlaywrightJob(jobId: string, script: string, environment: string, checkHashId?: string): void {
   // Transition to running
   updateJob(jobId, { status: "running", logs: `[bloombergly] Starting check in "${environment}" environment...\n` });
 
@@ -45,6 +46,8 @@ export function executePlaywrightJob(jobId: string, script: string, environment:
     // Clean up temp dir
     fs.rmSync(tmpDir, { recursive: true, force: true });
 
+    const status = code === 0 ? "completed" : "failed";
+
     if (code === 0) {
       output += "\n[bloombergly] Check passed.\n";
       updateJob(jobId, { status: "completed", logs: output });
@@ -56,6 +59,12 @@ export function executePlaywrightJob(jobId: string, script: string, environment:
         error: `Process exited with code ${code}`,
       });
     }
+
+    if (checkHashId) {
+      updateRunStatus(checkHashId, status).catch((err) =>
+        console.error("[runner] Failed to update check run status:", err),
+      );
+    }
   });
 
   child.on("error", (err) => {
@@ -65,5 +74,11 @@ export function executePlaywrightJob(jobId: string, script: string, environment:
       logs: output + `\n[bloombergly] Error: ${err.message}\n`,
       error: err.message,
     });
+
+    if (checkHashId) {
+      updateRunStatus(checkHashId, "failed").catch((e) =>
+        console.error("[runner] Failed to update check run status:", e),
+      );
+    }
   });
 }

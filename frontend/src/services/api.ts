@@ -8,6 +8,7 @@ const client = axios.create({
 export interface RunCheckRequest {
   script: string;
   environment: string;
+  checkHashId?: string;
 }
 
 export interface RunCheckResponse {
@@ -29,5 +30,39 @@ export async function runCheck(payload: RunCheckRequest): Promise<RunCheckRespon
 
 export async function getJobStatus(jobId: string): Promise<JobResult> {
   const { data } = await client.get<JobResult>(`/job/${jobId}`);
+  return data;
+}
+
+// --- Save/Get Check ---
+
+export interface SaveCheckRequest {
+  name: string;
+  script: string;
+  environment: string;
+}
+
+export interface SaveCheckResponse {
+  hashId: string;
+  id: number;
+}
+
+export interface SavedCheck {
+  hashId: string;
+  id: number;
+  name: string;
+  script: string;
+  environment: string;
+  previousRunStatus: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function saveCheck(payload: SaveCheckRequest): Promise<SaveCheckResponse> {
+  const { data } = await client.post<SaveCheckResponse>("/checks", payload);
+  return data;
+}
+
+export async function getCheck(hashId: string): Promise<SavedCheck> {
+  const { data } = await client.get<SavedCheck>(`/checks/${hashId}`);
   return data;
 }

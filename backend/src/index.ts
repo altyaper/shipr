@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import checksRouter from "./routes/checks";
+import { testConnection } from "./config/database";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -14,6 +15,17 @@ app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
-app.listen(PORT, () => {
-  console.log(`[bloombergly] Backend running on http://localhost:${PORT}`);
-});
+async function start() {
+  try {
+    await testConnection();
+    console.log("[bloombergly] Database connected");
+  } catch (err) {
+    console.warn("[bloombergly] Database not available, check persistence will be disabled:", (err as Error).message);
+  }
+
+  app.listen(PORT, () => {
+    console.log(`[bloombergly] Backend running on http://localhost:${PORT}`);
+  });
+}
+
+start();

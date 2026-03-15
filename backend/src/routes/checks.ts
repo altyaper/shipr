@@ -2,13 +2,15 @@ import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { createJob, getJob } from "../services/jobStore";
 import { executePlaywrightJob } from "../services/runner";
+import { createCheck, getCheckByHashId } from "../services/checkRepository";
 import type { Job } from "../types/job";
+import type { CreateCheckRequest } from "../types/check";
 
 const router = Router();
 
 // POST /api/run-check
 router.post("/run-check", (req: Request, res: Response) => {
-  const { script, environment } = req.body;
+  const { script, environment, checkHashId } = req.body;
 
   if (!script || typeof script !== "string") {
     res.status(400).json({ error: "script is required and must be a string" });
@@ -16,6 +18,7 @@ router.post("/run-check", (req: Request, res: Response) => {
   }
 
   const env = typeof environment === "string" ? environment : "production";
+  const hashId = typeof checkHashId === "string" ? checkHashId : undefined;
   const jobId = uuidv4();
   const now = new Date();
 
@@ -32,7 +35,7 @@ router.post("/run-check", (req: Request, res: Response) => {
   createJob(job);
 
   // Fire-and-forget execution
-  setImmediate(() => executePlaywrightJob(jobId, script, env));
+  setImmediate(() => executePlaywrightJob(jobId, script, env, hashId));
 
   res.status(201).json({ jobId });
 });
@@ -52,6 +55,57 @@ router.get("/job/:jobId", (req: Request, res: Response) => {
     logs: job.logs || undefined,
     error: job.error || undefined,
   });
+});
+
+// POST /api/checks — save a check
+router.post("/checks", async (req: Request, res: Response) => {
+  const { name, script, environment } = req.body as CreateCheckRequest;
+
+  if (!name || typeof name !== "string") {
+    res.status(400).json({ error: "name is required and must be a string" });
+    return;
+  }
+  if (!script || typeof script !== "string") {
+    res.status(400).json({ error: "script is required and must be a string" });
+    return;
+  }
+
+  const env = typeof environment === "string" ? environment : "production";
+
+  try {
+    const check = await createCheck(name, script, env);
+    res.status(201).json({ hashId: check.hashId, id: check.id });
+  } catch (err) {
+    console.error("[checks] Failed to save check:", err);
+    res.status(500).json({ error: "Failed to save check" });
+  }
+});
+
+// GET /api/checks/:hashId — retrieve a saved check
+router.get("/checks/:hashId", async (req: Request, res: Response) => {
+  const hashId = req.params.hashId as string;
+
+  try {
+    const check = await getCheckByHashId(hashId);
+    if (!check) {
+      res.status(404).json({ error: "Check not found" });
+      return;
+    }
+
+    res.json({
+      hashId: check.hashId,
+      id: check.id,
+      name: check.name,
+      script: check.scriptContent,
+      environment: check.environment,
+      previousRunStatus: check.previousRunStatus,
+      createdAt: check.createdAt.toISOString(),
+      updatedAt: check.updatedAt.toISOString(),
+    });
+  } catch (err) {
+    console.error("[checks] Failed to get check:", err);
+    res.status(500).json({ error: "Failed to get check" });
+  }
 });
 
 export default router;

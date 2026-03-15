@@ -53,8 +53,8 @@ export function useRunCheck() {
   }, [query.data, queryClient]);
 
   const submit = useCallback(
-    (script: string, environment: string) => {
-      mutation.mutate({ script, environment });
+    (script: string, environment: string, checkHashId?: string) => {
+      mutation.mutate({ script, environment, checkHashId });
     },
     [mutation],
   );

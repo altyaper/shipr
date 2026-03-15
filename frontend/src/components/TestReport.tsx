@@ -1,14 +1,16 @@
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Accordion from "@mui/material/Accordion";
 import AccordionSummary from "@mui/material/AccordionSummary";
 import AccordionDetails from "@mui/material/AccordionDetails";
+import Dialog from "@mui/material/Dialog";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
 import SkipNextIcon from "@mui/icons-material/SkipNext";
 import TimerOffIcon from "@mui/icons-material/TimerOff";
+import PhotoIcon from "@mui/icons-material/Photo";
 import type { PlaywrightTestReport, TestStep } from "../services/websocket";
 import { stripAnsi } from "../utils/stripAnsi";
 
@@ -144,6 +146,8 @@ function StepSection({ label, steps }: { label: string; steps: TestStep[] }) {
 }
 
 export default function TestReport({ report }: TestReportProps) {
+  const [previewSrc, setPreviewSrc] = useState<string | null>(null);
+
   if (!report) {
     return (
       <Box sx={{ p: 3, textAlign: "center" }}>
@@ -270,6 +274,77 @@ export default function TestReport({ report }: TestReportProps) {
           ))}
         </Box>
       ))}
+
+      {/* Screenshots */}
+      {report.screenshots?.length > 0 && (
+        <Box sx={{ px: 2, pt: 2, pb: 2 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 1 }}>
+            <PhotoIcon sx={{ fontSize: 16, color: "text.disabled" }} />
+            <Typography
+              variant="overline"
+              sx={{ fontSize: 10, color: "text.disabled", letterSpacing: 1 }}
+            >
+              Screenshots ({report.screenshots.length})
+            </Typography>
+          </Box>
+          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+            {report.screenshots.map((s, i) => (
+              <Box
+                key={i}
+                onClick={() => setPreviewSrc(s.body)}
+                sx={{
+                  width: 96,
+                  cursor: "pointer",
+                  borderRadius: 1,
+                  overflow: "hidden",
+                  border: 1,
+                  borderColor: "divider",
+                  transition: "border-color 0.15s",
+                  "&:hover": { borderColor: "success.main" },
+                }}
+              >
+                <Box
+                  component="img"
+                  src={s.body}
+                  alt={s.name}
+                  sx={{ width: "100%", display: "block" }}
+                />
+                <Typography
+                  variant="caption"
+                  sx={{
+                    display: "block",
+                    px: 0.5,
+                    py: 0.25,
+                    fontSize: 9,
+                    color: "text.disabled",
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {s.name}
+                </Typography>
+              </Box>
+            ))}
+          </Box>
+        </Box>
+      )}
+
+      {/* Full-size preview dialog */}
+      <Dialog
+        open={previewSrc !== null}
+        onClose={() => setPreviewSrc(null)}
+        maxWidth={false}
+      >
+        {previewSrc && (
+          <Box
+            component="img"
+            src={previewSrc}
+            alt="Screenshot preview"
+            sx={{ display: "block", maxWidth: "90vw", maxHeight: "90vh" }}
+          />
+        )}
+      </Dialog>
     </Box>
   );
 }

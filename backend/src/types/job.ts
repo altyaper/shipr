@@ -8,6 +8,11 @@ export interface TestStep {
   steps?: TestStep[];
 }
 
+export interface ReportScreenshot {
+  name: string;
+  body: string; // base64 data URI
+}
+
 export interface PlaywrightTestReport {
   suites: Array<{
     title: string;
@@ -22,6 +27,7 @@ export interface PlaywrightTestReport {
       }>;
     }>;
   }>;
+  screenshots: ReportScreenshot[];
 }
 
 export interface Job {

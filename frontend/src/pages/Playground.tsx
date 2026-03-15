@@ -45,6 +45,13 @@ export default function Playground() {
   const saveButtonRef = useRef<SaveButtonHandle>(null);
   const justSavedTimer = useRef<ReturnType<typeof setTimeout>>();
 
+  // Auto-open test report when results arrive
+  useEffect(() => {
+    if (report) {
+      setSidebarOpen(true);
+    }
+  }, [report]);
+
   // Load check from URL on mount
   useEffect(() => {
     const urlHashId = getHashIdFromUrl();

@@ -6,7 +6,7 @@ import { updateJob } from "./jobStore";
 import { updateRunStatus } from "./checkRepository";
 import jobEvents from "./jobEvents";
 import type { JobUpdateEvent } from "./jobEvents";
-import type { PlaywrightTestReport, TestStep } from "../types/job";
+import type { PlaywrightTestReport, ReportScreenshot, TestStep } from "../types/job";
 
 const DOCKER_IMAGE = "artprod.dev.bloomberg.com/ds/playwright:1.52";
 const CONTAINER_WORK_DIR = "/app/tests";
@@ -70,9 +70,53 @@ function transformPlaywrightReport(raw: any): PlaywrightTestReport {
     collectFromSuite(suite, "");
   }
 
-  return { suites };
+  return { suites, screenshots: [] };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
+
+const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
+const CONTENT_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+};
+
+function collectScreenshots(dir: string): ReportScreenshot[] {
+  const screenshots: ReportScreenshot[] = [];
+
+  function walk(current: string): void {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(current, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.isFile()) {
+        const ext = path.extname(entry.name).toLowerCase();
+        if (IMAGE_EXTENSIONS.has(ext)) {
+          try {
+            const data = fs.readFileSync(full);
+            const mime = CONTENT_TYPES[ext] ?? "image/png";
+            screenshots.push({
+              name: entry.name,
+              body: `data:${mime};base64,${data.toString("base64")}`,
+            });
+          } catch {
+            // skip unreadable files
+          }
+        }
+      }
+    }
+  }
+
+  walk(dir);
+  return screenshots;
+}
 
 export function executePlaywrightJobAsync(
   jobId: string,
@@ -93,7 +137,7 @@ export function executePlaywrightJobAsync(
       "run",
       "--rm",
       "-v", `${tmpDir}:${CONTAINER_WORK_DIR}`,
-      "-w", "/app",
+      "-w", CONTAINER_WORK_DIR,
       "-e", `ENVIRONMENT=${environment}`,
       "-e", "CI=true",
       `-e`, `PLAYWRIGHT_JSON_OUTPUT_NAME=${CONTAINER_WORK_DIR}/report.json`,
@@ -118,7 +162,7 @@ export function executePlaywrightJobAsync(
     });
 
     child.on("close", (code) => {
-      // Parse JSON report before cleaning up tmp dir
+      // Parse JSON report and collect screenshots before cleaning up tmp dir
       let report: PlaywrightTestReport | undefined;
       try {
         const reportPath = path.join(tmpDir, "report.json");
@@ -128,6 +172,11 @@ export function executePlaywrightJobAsync(
         }
       } catch (e) {
         console.error("[runner] Failed to parse Playwright JSON report:", e);
+      }
+
+      const screenshots = collectScreenshots(tmpDir);
+      if (report && screenshots.length > 0) {
+        report.screenshots = screenshots;
       }
 
       fs.rmSync(tmpDir, { recursive: true, force: true });

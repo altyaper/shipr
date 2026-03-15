@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { createJob, getJob } from "../services/jobStore";
 import { addPlaywrightJob } from "../queue/jobQueue";
-import { createCheck, getCheckByHashId } from "../services/checkRepository";
+import { createCheck, updateCheck, getAllChecks, getCheckByHashId } from "../services/checkRepository";
 import { validateScript } from "../services/scriptValidator";
 import type { Job } from "../types/job";
 import type { CreateCheckRequest } from "../types/check";
@@ -85,6 +85,56 @@ router.post("/checks", async (req: Request, res: Response) => {
   } catch (err) {
     console.error("[checks] Failed to save check:", err);
     res.status(500).json({ error: "Failed to save check" });
+  }
+});
+
+// PUT /api/checks/:hashId — update an existing check
+router.put("/checks/:hashId", async (req: Request, res: Response) => {
+  const hashId = req.params.hashId as string;
+  const { name, script, environment } = req.body as CreateCheckRequest;
+
+  if (!name || typeof name !== "string") {
+    res.status(400).json({ error: "name is required and must be a string" });
+    return;
+  }
+  if (!script || typeof script !== "string") {
+    res.status(400).json({ error: "script is required and must be a string" });
+    return;
+  }
+
+  const env = typeof environment === "string" ? environment : "production";
+
+  try {
+    const check = await updateCheck(hashId, name, script, env);
+    if (!check) {
+      res.status(404).json({ error: "Check not found" });
+      return;
+    }
+    res.json({ hashId: check.hashId, id: check.id });
+  } catch (err) {
+    console.error("[checks] Failed to update check:", err);
+    res.status(500).json({ error: "Failed to update check" });
+  }
+});
+
+// GET /api/checks — list all saved checks
+router.get("/checks", async (_req: Request, res: Response) => {
+  try {
+    const checks = await getAllChecks();
+    res.json(
+      checks.map((c) => ({
+        hashId: c.hashId,
+        id: c.id,
+        name: c.name,
+        environment: c.environment,
+        previousRunStatus: c.previousRunStatus,
+        createdAt: c.createdAt.toISOString(),
+        updatedAt: c.updatedAt.toISOString(),
+      })),
+    );
+  } catch (err) {
+    console.error("[checks] Failed to list checks:", err);
+    res.status(500).json({ error: "Failed to list checks" });
   }
 });
 

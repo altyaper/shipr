@@ -11,6 +11,7 @@ import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import AssessmentIcon from "@mui/icons-material/Assessment";
+import HomeIcon from "@mui/icons-material/Home";
 import ScriptEditor, { DEFAULT_SCRIPT } from "../components/ScriptEditor";
 import RunButton from "../components/RunButton";
 import SaveButton, { type SaveButtonHandle } from "../components/SaveButton";

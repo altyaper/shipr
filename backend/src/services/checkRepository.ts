@@ -48,6 +48,13 @@ export async function getCheckByHashId(hashId: string): Promise<Check | null> {
   return rowToCheck(result.rows[0]);
 }
 
+export async function getAllChecks(): Promise<Check[]> {
+  const result = await pool.query(
+    `SELECT * FROM checks ORDER BY updated_at DESC`,
+  );
+  return result.rows.map(rowToCheck);
+}
+
 export async function updateRunStatus(hashId: string, status: string): Promise<void> {
   await pool.query(
     `UPDATE checks SET previous_run_status = $1 WHERE hash_id = $2`,

@@ -125,7 +125,7 @@ export default function Playground() {
         <Toolbar variant="dense">
           <MonitorHeartIcon sx={{ mr: 1.5, color: "success.main" }} />
           <Typography variant="h6" sx={{ fontWeight: 700, fontSize: 16, letterSpacing: 0.5 }}>
-            Bloombergly
+            Shipr
           </Typography>
           <Typography variant="caption" sx={{ ml: 1, color: "text.disabled" }}>
             Synthetic Monitoring
@@ -237,7 +237,6 @@ export default function Playground() {
         <Paper
           elevation={0}
           sx={{
-            flex: 1,
             display: "flex",
             flexDirection: "column",
             bgcolor: "#0d1117",

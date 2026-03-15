@@ -6,7 +6,11 @@ import { updateJob } from "./jobStore";
 import { updateRunStatus } from "./checkRepository";
 import jobEvents from "./jobEvents";
 import type { JobUpdateEvent } from "./jobEvents";
-import type { PlaywrightTestReport, ReportScreenshot, TestStep } from "../types/job";
+import type {
+  PlaywrightTestReport,
+  ReportScreenshot,
+  TestStep,
+} from "../types/job";
 
 const DOCKER_IMAGE = "artprod.dev.bloomberg.com/ds/playwright:1.52";
 const CONTAINER_WORK_DIR = "/app/tests";
@@ -21,7 +25,9 @@ function transformSteps(raw: any[]): TestStep[] {
     title: s.title ?? "",
     category: s.category ?? "",
     duration: s.duration ?? 0,
-    error: s.error ? { message: s.error.message ?? "", stack: s.error.stack } : undefined,
+    error: s.error
+      ? { message: s.error.message ?? "", stack: s.error.stack }
+      : undefined,
     steps: s.steps?.length ? transformSteps(s.steps) : undefined,
   }));
 }
@@ -32,7 +38,7 @@ function transformPlaywrightReport(raw: any): PlaywrightTestReport {
   function collectFromSuite(suite: any, parentTitle: string): void {
     const title = parentTitle
       ? `${parentTitle} › ${suite.title}`
-      : suite.title ?? "";
+      : (suite.title ?? "");
 
     if (suite.specs?.length) {
       suites.push({
@@ -45,13 +51,19 @@ function transformPlaywrightReport(raw: any): PlaywrightTestReport {
             const status: string = result?.status ?? "skipped";
             return {
               title: test.title ?? spec.title ?? "",
-              status: (["passed", "failed", "timedOut", "skipped"].includes(status)
+              status: (["passed", "failed", "timedOut", "skipped"].includes(
+                status,
+              )
                 ? status
-                : status === "interrupted" ? "failed" : "skipped") as
-                "passed" | "failed" | "timedOut" | "skipped",
+                : status === "interrupted"
+                  ? "failed"
+                  : "skipped") as "passed" | "failed" | "timedOut" | "skipped",
               duration: result?.duration ?? 0,
               error: result?.error
-                ? { message: result.error.message ?? result.error.snippet ?? "", stack: result.error.stack }
+                ? {
+                    message: result.error.message ?? result.error.snippet ?? "",
+                    stack: result.error.stack,
+                  }
                 : undefined,
               steps: transformSteps(result?.steps ?? []),
             };
@@ -125,27 +137,40 @@ export function executePlaywrightJobAsync(
   checkHashId?: string,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
-    const initialLogs = `[bloombergly] Starting check in "${environment}" environment...\n`;
+    const initialLogs = `[Shipr] Starting check in "${environment}" environment...\n`;
     updateJob(jobId, { status: "running", logs: initialLogs });
     emitUpdate({ jobId, status: "running", logs: initialLogs });
 
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bloombergly-"));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "Shipr-"));
     const scriptFile = "check.spec.ts";
     fs.writeFileSync(path.join(tmpDir, scriptFile), script, "utf-8");
 
-    const child = spawn("docker", [
-      "run",
-      "--rm",
-      "-v", `${tmpDir}:${CONTAINER_WORK_DIR}`,
-      "-w", CONTAINER_WORK_DIR,
-      "-e", `ENVIRONMENT=${environment}`,
-      "-e", "CI=true",
-      `-e`, `PLAYWRIGHT_JSON_OUTPUT_NAME=${CONTAINER_WORK_DIR}/report.json`,
-      DOCKER_IMAGE,
-      "npx", "playwright", "test", "--config=/app/playwright.config.ts", "--reporter=list,json",
-    ], {
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    const child = spawn(
+      "docker",
+      [
+        "run",
+        "--rm",
+        "-v",
+        `${tmpDir}:${CONTAINER_WORK_DIR}`,
+        "-w",
+        CONTAINER_WORK_DIR,
+        "-e",
+        `ENVIRONMENT=${environment}`,
+        "-e",
+        "CI=true",
+        `-e`,
+        `PLAYWRIGHT_JSON_OUTPUT_NAME=${CONTAINER_WORK_DIR}/report.json`,
+        DOCKER_IMAGE,
+        "npx",
+        "playwright",
+        "test",
+        "--config=/app/playwright.config.ts",
+        "--reporter=list,json",
+      ],
+      {
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
 
     let output = initialLogs;
 
@@ -181,17 +206,28 @@ export function executePlaywrightJobAsync(
 
       fs.rmSync(tmpDir, { recursive: true, force: true });
 
-      const status = code === 0 ? "completed" as const : "failed" as const;
+      const status = code === 0 ? ("completed" as const) : ("failed" as const);
 
       if (code === 0) {
-        output += "\n[bloombergly] Check passed.\n";
+        output += "\n[Shipr] Check passed.\n";
         updateJob(jobId, { status: "completed", logs: output, report });
         emitUpdate({ jobId, status: "completed", logs: output, report });
       } else {
         const errorMsg = `Process exited with code ${code}`;
-        output += `\n[bloombergly] Check failed with exit code ${code}.\n`;
-        updateJob(jobId, { status: "failed", logs: output, error: errorMsg, report });
-        emitUpdate({ jobId, status: "failed", logs: output, error: errorMsg, report });
+        output += `\n[Shipr] Check failed with exit code ${code}.\n`;
+        updateJob(jobId, {
+          status: "failed",
+          logs: output,
+          error: errorMsg,
+          report,
+        });
+        emitUpdate({
+          jobId,
+          status: "failed",
+          logs: output,
+          error: errorMsg,
+          report,
+        });
       }
 
       if (checkHashId) {
@@ -205,9 +241,18 @@ export function executePlaywrightJobAsync(
 
     child.on("error", (err) => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
-      const errorLogs = output + `\n[bloombergly] Error: ${err.message}\n`;
-      updateJob(jobId, { status: "failed", logs: errorLogs, error: err.message });
-      emitUpdate({ jobId, status: "failed", logs: errorLogs, error: err.message });
+      const errorLogs = output + `\n[Shipr] Error: ${err.message}\n`;
+      updateJob(jobId, {
+        status: "failed",
+        logs: errorLogs,
+        error: err.message,
+      });
+      emitUpdate({
+        jobId,
+        status: "failed",
+        logs: errorLogs,
+        error: err.message,
+      });
 
       if (checkHashId) {
         updateRunStatus(checkHashId, "failed").catch((e) =>
@@ -220,8 +265,15 @@ export function executePlaywrightJobAsync(
   });
 }
 
-export function executePlaywrightJob(jobId: string, script: string, environment: string, checkHashId?: string): void {
-  executePlaywrightJobAsync(jobId, script, environment, checkHashId).catch((err) => {
-    console.error("[runner] Job execution error:", err);
-  });
+export function executePlaywrightJob(
+  jobId: string,
+  script: string,
+  environment: string,
+  checkHashId?: string,
+): void {
+  executePlaywrightJobAsync(jobId, script, environment, checkHashId).catch(
+    (err) => {
+      console.error("[runner] Job execution error:", err);
+    },
+  );
 }

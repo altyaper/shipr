@@ -37,20 +37,23 @@ setupWebSocketServer(httpServer);
 async function start() {
   try {
     await testConnection();
-    console.log("[bloombergly] Database connected");
+    console.log("[Shipr] Database connected");
   } catch (err) {
-    console.warn("[bloombergly] Database not available, check persistence will be disabled:", (err as Error).message);
+    console.warn(
+      "[Shipr] Database not available, check persistence will be disabled:",
+      (err as Error).message,
+    );
   }
 
   try {
     await testRedisConnection();
-    console.log("[bloombergly] Redis connected");
+    console.log("[Shipr] Redis connected");
   } catch (err) {
-    console.error("[bloombergly] Redis not available:", (err as Error).message);
+    console.error("[Shipr] Redis not available:", (err as Error).message);
   }
 
   httpServer.listen(PORT, () => {
-    console.log(`[bloombergly] Backend running on http://localhost:${PORT}`);
+    console.log(`[Shipr] Backend running on http://localhost:${PORT}`);
   });
 }
 

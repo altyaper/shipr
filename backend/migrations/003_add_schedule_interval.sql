@@ -1,0 +1,2 @@
+ALTER TABLE checks
+  ADD COLUMN IF NOT EXISTS schedule_interval INTEGER;

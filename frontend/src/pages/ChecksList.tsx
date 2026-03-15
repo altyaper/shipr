@@ -50,7 +50,7 @@ export default function ChecksList() {
             color="success"
             size="small"
             startIcon={<AddIcon />}
-            href="/"
+            href="/playground"
             sx={{ textTransform: "none", fontWeight: 600 }}
           >
             New Check

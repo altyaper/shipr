@@ -5,4 +5,5 @@ export default defineConfig({
   use: {
     ignoreHTTPSErrors: true,
   },
+  workers: 2,
 });

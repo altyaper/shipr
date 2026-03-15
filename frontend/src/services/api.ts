@@ -39,6 +39,8 @@ export interface SaveCheckRequest {
   name: string;
   script: string;
   environment: string;
+  scheduleInterval?: number | null;
+  hashId?: string;
 }
 
 export interface SaveCheckResponse {
@@ -53,12 +55,34 @@ export interface SavedCheck {
   script: string;
   environment: string;
   previousRunStatus: string | null;
+  scheduleInterval: number | null;
   createdAt: string;
   updatedAt: string;
 }
 
+export interface CheckSummary {
+  hashId: string;
+  id: number;
+  name: string;
+  environment: string;
+  previousRunStatus: string | null;
+  scheduleInterval: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function listChecks(): Promise<CheckSummary[]> {
+  const { data } = await client.get<CheckSummary[]>("/checks");
+  return data;
+}
+
 export async function saveCheck(payload: SaveCheckRequest): Promise<SaveCheckResponse> {
-  const { data } = await client.post<SaveCheckResponse>("/checks", payload);
+  const { hashId, ...body } = payload;
+  if (hashId) {
+    const { data } = await client.put<SaveCheckResponse>(`/checks/${hashId}`, body);
+    return data;
+  }
+  const { data } = await client.post<SaveCheckResponse>("/checks", body);
   return data;
 }
 

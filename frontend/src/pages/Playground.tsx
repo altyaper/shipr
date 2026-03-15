@@ -8,10 +8,15 @@ import LinearProgress from "@mui/material/LinearProgress";
 import Snackbar from "@mui/material/Snackbar";
 import Alert from "@mui/material/Alert";
 import IconButton from "@mui/material/IconButton";
+import InputBase from "@mui/material/InputBase";
 import Tooltip from "@mui/material/Tooltip";
+import Button from "@mui/material/Button";
+import Popover from "@mui/material/Popover";
+import Slider from "@mui/material/Slider";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import AssessmentIcon from "@mui/icons-material/Assessment";
 import HomeIcon from "@mui/icons-material/Home";
+import SettingsIcon from "@mui/icons-material/Settings";
 import ScriptEditor, { DEFAULT_SCRIPT } from "../components/ScriptEditor";
 import RunButton from "../components/RunButton";
 import SaveButton, { type SaveButtonHandle } from "../components/SaveButton";
@@ -33,6 +38,17 @@ function getHashIdFromUrl(): string | null {
   return match ? match[1] : null;
 }
 
+const INTERVAL_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440];
+
+const INTERVAL_MARKS = INTERVAL_STEPS.map((v, i) => ({
+  value: i,
+  label: v < 60 ? `${v}m` : `${v / 60}h`,
+}));
+
+function intervalLabel(minutes: number): string {
+  return minutes < 60 ? `${minutes} min` : `${minutes / 60} hr`;
+}
+
 export default function Playground() {
   const [script, setScript] = useState(DEFAULT_SCRIPT);
   const [environment, setEnvironment] = useState<Environment>("production");
@@ -42,6 +58,8 @@ export default function Playground() {
   const [savedName, setSavedName] = useState<string | null>(null);
   const [hashId, setHashId] = useState<string | null>(null);
   const [justSaved, setJustSaved] = useState(false);
+  const [scheduleInterval, setScheduleInterval] = useState<number | null>(null);
+  const [settingsAnchor, setSettingsAnchor] = useState<HTMLElement | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const saveButtonRef = useRef<SaveButtonHandle>(null);
   const justSavedTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -65,6 +83,7 @@ export default function Playground() {
         setEnvironment(check.environment as Environment);
         setSavedName(check.name);
         setHashId(check.hashId);
+        setScheduleInterval(check.scheduleInterval);
       })
       .catch(() => {
         setSnack({ open: true, message: "Check not found", severity: "error" });
@@ -99,8 +118,8 @@ export default function Playground() {
 
   const handleSave = useCallback((name: string) => {
     setSavedName(name);
-    saveMutation.mutate({ name, script, environment });
-  }, [saveMutation, script, environment]);
+    saveMutation.mutate({ name, script, environment, scheduleInterval, hashId: hashId ?? undefined });
+  }, [saveMutation, script, environment, scheduleInterval, hashId]);
 
   // Cmd+S / Ctrl+S keyboard shortcut
   useEffect(() => {
@@ -128,11 +147,79 @@ export default function Playground() {
           <Typography variant="h6" sx={{ fontWeight: 700, fontSize: 16, letterSpacing: 0.5 }}>
             Shipr
           </Typography>
-          <Typography variant="caption" sx={{ ml: 1, color: "text.disabled" }}>
+          <Typography variant="caption" sx={{ ml: 1, color: "text.disabled", flex: 1 }}>
             Synthetic Monitoring
           </Typography>
+          <Tooltip title="Settings">
+            <IconButton
+              size="small"
+              sx={{ color: settingsAnchor ? "success.main" : "text.secondary", "&:hover": { color: "text.primary" } }}
+              onClick={(e) => setSettingsAnchor(settingsAnchor ? null : e.currentTarget)}
+            >
+              <SettingsIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="All Checks">
+            <IconButton
+              size="small"
+              sx={{ color: "text.secondary", "&:hover": { color: "text.primary" } }}
+              onClick={() => { window.location.href = "/"; }}
+            >
+              <HomeIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
         </Toolbar>
       </AppBar>
+
+      {/* Settings popover */}
+      <Popover
+        open={Boolean(settingsAnchor)}
+        anchorEl={settingsAnchor}
+        onClose={() => setSettingsAnchor(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+        slotProps={{ paper: { sx: { bgcolor: "#161b22", border: 1, borderColor: "divider", p: 3, width: 360 } } }}
+      >
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: 14 }}>
+            Settings
+          </Typography>
+          <Button
+            variant="contained"
+            color="success"
+            size="small"
+            sx={{ textTransform: "none", fontWeight: 600, fontSize: 12 }}
+            onClick={() => {
+              saveButtonRef.current?.trigger();
+              setSettingsAnchor(null);
+            }}
+          >
+            Apply & Close
+          </Button>
+        </Box>
+        <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: 13, mb: 0.5 }}>
+          Schedule Interval
+        </Typography>
+        <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 2 }}>
+          {scheduleInterval != null
+            ? `Runs every ${intervalLabel(scheduleInterval)}`
+            : "No schedule set"}
+        </Typography>
+        <Slider
+          value={scheduleInterval != null ? INTERVAL_STEPS.indexOf(scheduleInterval) : 0}
+          min={0}
+          max={INTERVAL_STEPS.length - 1}
+          step={1}
+          marks={INTERVAL_MARKS}
+          valueLabelDisplay="off"
+          onChange={(_, v) => setScheduleInterval(INTERVAL_STEPS[v as number])}
+          sx={{
+            color: "success.main",
+            "& .MuiSlider-markLabel": { fontSize: 10, color: "text.secondary" },
+            "& .MuiSlider-mark": { bgcolor: "divider" },
+          }}
+        />
+      </Popover>
 
       {(busy || loading) && <LinearProgress color="success" />}
 
@@ -205,19 +292,42 @@ export default function Playground() {
           )}
 
           {/* Editor */}
-          <Paper
-            elevation={0}
-            sx={{
-              flex: 1,
-              display: "flex",
-              flexDirection: "column",
-              bgcolor: "#0d1117",
-              overflow: "hidden",
-              minWidth: 0,
-            }}
-          >
-            <ScriptEditor value={script} onChange={setScript} disabled={busy || loading} />
-          </Paper>
+          <Box sx={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
+            <InputBase
+              value={savedName ?? ""}
+              onChange={(e) => setSavedName(e.target.value)}
+              placeholder="Untitled Check"
+              disabled={busy || loading}
+              sx={{
+                width: "25%",
+                px: 1.5,
+                py: 0.5,
+                mb: 1,
+                fontSize: 14,
+                fontWeight: 500,
+                color: "text.primary",
+                bgcolor: "#0d1117",
+                border: 1,
+                borderColor: "divider",
+                borderRadius: 1,
+                "&:hover": { borderColor: "text.secondary" },
+                "&.Mui-focused": { borderColor: "success.main" },
+              }}
+            />
+            <Paper
+              elevation={0}
+              sx={{
+                flex: 1,
+                display: "flex",
+                flexDirection: "column",
+                bgcolor: "#0d1117",
+                overflow: "hidden",
+                minWidth: 0,
+              }}
+            >
+              <ScriptEditor value={script} onChange={setScript} disabled={busy || loading} />
+            </Paper>
+          </Box>
         </Box>
 
         {/* Controls */}

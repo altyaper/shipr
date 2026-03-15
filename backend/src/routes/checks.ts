@@ -66,7 +66,7 @@ router.get("/job/:jobId", (req: Request, res: Response) => {
 
 // POST /api/checks — save a check
 router.post("/checks", async (req: Request, res: Response) => {
-  const { name, script, environment } = req.body as CreateCheckRequest;
+  const { name, script, environment, scheduleInterval } = req.body as CreateCheckRequest;
 
   if (!name || typeof name !== "string") {
     res.status(400).json({ error: "name is required and must be a string" });
@@ -80,7 +80,7 @@ router.post("/checks", async (req: Request, res: Response) => {
   const env = typeof environment === "string" ? environment : "production";
 
   try {
-    const check = await createCheck(name, script, env);
+    const check = await createCheck(name, script, env, scheduleInterval);
     res.status(201).json({ hashId: check.hashId, id: check.id });
   } catch (err) {
     console.error("[checks] Failed to save check:", err);
@@ -91,7 +91,7 @@ router.post("/checks", async (req: Request, res: Response) => {
 // PUT /api/checks/:hashId — update an existing check
 router.put("/checks/:hashId", async (req: Request, res: Response) => {
   const hashId = req.params.hashId as string;
-  const { name, script, environment } = req.body as CreateCheckRequest;
+  const { name, script, environment, scheduleInterval } = req.body as CreateCheckRequest;
 
   if (!name || typeof name !== "string") {
     res.status(400).json({ error: "name is required and must be a string" });
@@ -105,7 +105,7 @@ router.put("/checks/:hashId", async (req: Request, res: Response) => {
   const env = typeof environment === "string" ? environment : "production";
 
   try {
-    const check = await updateCheck(hashId, name, script, env);
+    const check = await updateCheck(hashId, name, script, env, scheduleInterval);
     if (!check) {
       res.status(404).json({ error: "Check not found" });
       return;
@@ -128,6 +128,7 @@ router.get("/checks", async (_req: Request, res: Response) => {
         name: c.name,
         environment: c.environment,
         previousRunStatus: c.previousRunStatus,
+        scheduleInterval: c.scheduleInterval,
         createdAt: c.createdAt.toISOString(),
         updatedAt: c.updatedAt.toISOString(),
       })),
@@ -156,6 +157,7 @@ router.get("/checks/:hashId", async (req: Request, res: Response) => {
       script: check.scriptContent,
       environment: check.environment,
       previousRunStatus: check.previousRunStatus,
+      scheduleInterval: check.scheduleInterval,
       createdAt: check.createdAt.toISOString(),
       updatedAt: check.updatedAt.toISOString(),
     });

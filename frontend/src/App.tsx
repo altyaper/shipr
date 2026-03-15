@@ -34,8 +34,8 @@ const queryClient = new QueryClient({
 
 function Router() {
   const path = window.location.pathname;
-  if (path === "/checks") return <ChecksList />;
-  return <Playground />;
+  if (path === "/playground" || path.startsWith("/checks/")) return <Playground />;
+  return <ChecksList />;
 }
 
 export default function App() {

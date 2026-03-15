@@ -6,6 +6,7 @@ export interface Check {
   environment: string;
   userId: string;
   previousRunStatus: string | null;
+  scheduleInterval: number | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -14,6 +15,7 @@ export interface CreateCheckRequest {
   name: string;
   script: string;
   environment?: string;
+  scheduleInterval?: number | null;
 }
 
 export interface CreateCheckResponse {
@@ -27,6 +29,7 @@ export interface GetCheckResponse {
   name: string;
   script: string;
   environment: string;
+  scheduleInterval: number | null;
   createdAt: string;
   updatedAt: string;
 }

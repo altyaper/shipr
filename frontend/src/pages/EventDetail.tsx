@@ -1,3 +1,4 @@
+import { useState } from "react";
 import Box from "@mui/material/Box";
 import AppBar from "@mui/material/AppBar";
 import Toolbar from "@mui/material/Toolbar";
@@ -6,11 +7,37 @@ import Chip from "@mui/material/Chip";
 import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
 import Paper from "@mui/material/Paper";
+import IconButton from "@mui/material/IconButton";
+import Collapse from "@mui/material/Collapse";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import AddIcon from "@mui/icons-material/Add";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
+import Editor, { type BeforeMount } from "@monaco-editor/react";
 import { useQuery } from "@tanstack/react-query";
-import { getEvent } from "../services/api";
+import { getEvent, getCheck } from "../services/api";
+import PLAYWRIGHT_TYPES from "../types/playwright.d.ts?raw";
+import NODE_TYPES from "../types/node.d.ts?raw";
+
+const handleBeforeMount: BeforeMount = (monaco) => {
+  monaco.languages.typescript.typescriptDefaults.setCompilerOptions({
+    target: monaco.languages.typescript.ScriptTarget.ESNext,
+    module: monaco.languages.typescript.ModuleKind.ESNext,
+    moduleResolution: monaco.languages.typescript.ModuleResolutionKind.NodeJs,
+    allowNonTsExtensions: true,
+  });
+
+  monaco.languages.typescript.typescriptDefaults.addExtraLib(
+    PLAYWRIGHT_TYPES,
+    "file:///node_modules/@playwright/types/test.d.ts",
+  );
+
+  monaco.languages.typescript.typescriptDefaults.addExtraLib(
+    NODE_TYPES,
+    "file:///node_modules/@types/node/index.d.ts",
+  );
+};
 
 function formatDuration(ms: number | null): string {
   if (ms == null) return "\u2014";
@@ -24,11 +51,18 @@ function formatTimestamp(iso: string): string {
 
 export default function EventDetail() {
   const hashId = window.location.pathname.split("/events/")[1];
+  const [configOpen, setConfigOpen] = useState(false);
 
   const { data: event, isLoading, error } = useQuery({
     queryKey: ["event", hashId],
     queryFn: () => getEvent(hashId),
     enabled: !!hashId,
+  });
+
+  const { data: check } = useQuery({
+    queryKey: ["check", event?.checkHashId],
+    queryFn: () => getCheck(event!.checkHashId),
+    enabled: !!event?.checkHashId,
   });
 
   return (
@@ -141,6 +175,8 @@ export default function EventDetail() {
               </Box>
             </Paper>
 
+
+
             {event.logs && (
               <Paper
                 elevation={0}
@@ -175,6 +211,61 @@ export default function EventDetail() {
                     {event.logs}
                   </Typography>
                 </Box>
+              </Paper>
+            )}
+
+            {check && (
+              <Paper
+                elevation={0}
+                sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider", mt: 3 }}
+              >
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    px: 3,
+                    py: 1.5,
+                    cursor: "pointer",
+                  }}
+                  onClick={() => setConfigOpen((v) => !v)}
+                >
+                  <Typography variant="h6" sx={{ fontWeight: 600, fontSize: 16 }}>
+                    Check run configuration
+                  </Typography>
+                  <IconButton size="small" sx={{ color: "text.secondary" }}>
+                    {configOpen ? <KeyboardArrowUpIcon /> : <KeyboardArrowDownIcon />}
+                  </IconButton>
+                </Box>
+                <Collapse in={configOpen} unmountOnExit>
+                  <Box
+                    sx={{
+                      borderTop: 1,
+                      borderColor: "divider",
+                      height: 400,
+                    }}
+                  >
+                    <Editor
+                      height="100%"
+                      defaultLanguage="typescript"
+                      theme="vs-dark"
+                      beforeMount={handleBeforeMount}
+                      value={check.script}
+                      options={{
+                        readOnly: true,
+                        minimap: { enabled: false },
+                        fontSize: 14,
+                        lineNumbers: "on",
+                        scrollBeyondLastLine: false,
+                        wordWrap: "on",
+                        padding: { top: 12 },
+                        automaticLayout: true,
+                        fixedOverflowWidgets: true,
+                        domReadOnly: true,
+                      }}
+                    />
+                  </Box>
+                </Collapse>
               </Paper>
             )}
           </>

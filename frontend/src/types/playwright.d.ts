@@ -3,61 +3,191 @@
 
 declare module "@playwright/test" {
   export interface Page {
-    goto(url: string, options?: { timeout?: number; waitUntil?: "load" | "domcontentloaded" | "networkidle" | "commit" }): Promise<Response | null>;
-    click(selector: string, options?: { button?: "left" | "right" | "middle"; clickCount?: number; delay?: number; timeout?: number }): Promise<void>;
-    dblclick(selector: string, options?: { button?: "left" | "right" | "middle"; delay?: number; timeout?: number }): Promise<void>;
-    fill(selector: string, value: string, options?: { timeout?: number }): Promise<void>;
-    type(selector: string, text: string, options?: { delay?: number; timeout?: number }): Promise<void>;
-    press(selector: string, key: string, options?: { delay?: number; timeout?: number }): Promise<void>;
+    goto(
+      url: string,
+      options?: {
+        timeout?: number;
+        waitUntil?: "load" | "domcontentloaded" | "networkidle" | "commit";
+      },
+    ): Promise<Response | null>;
+    click(
+      selector: string,
+      options?: {
+        button?: "left" | "right" | "middle";
+        clickCount?: number;
+        delay?: number;
+        timeout?: number;
+      },
+    ): Promise<void>;
+    dblclick(
+      selector: string,
+      options?: {
+        button?: "left" | "right" | "middle";
+        delay?: number;
+        timeout?: number;
+      },
+    ): Promise<void>;
+    fill(
+      selector: string,
+      value: string,
+      options?: { timeout?: number },
+    ): Promise<void>;
+    type(
+      selector: string,
+      text: string,
+      options?: { delay?: number; timeout?: number },
+    ): Promise<void>;
+    press(
+      selector: string,
+      key: string,
+      options?: { delay?: number; timeout?: number },
+    ): Promise<void>;
     check(selector: string, options?: { timeout?: number }): Promise<void>;
     uncheck(selector: string, options?: { timeout?: number }): Promise<void>;
-    selectOption(selector: string, values: string | string[], options?: { timeout?: number }): Promise<string[]>;
+    selectOption(
+      selector: string,
+      values: string | string[],
+      options?: { timeout?: number },
+    ): Promise<string[]>;
     hover(selector: string, options?: { timeout?: number }): Promise<void>;
     focus(selector: string, options?: { timeout?: number }): Promise<void>;
-    waitForSelector(selector: string, options?: { state?: "attached" | "detached" | "visible" | "hidden"; timeout?: number }): Promise<ElementHandle | null>;
+    waitForSelector(
+      selector: string,
+      options?: {
+        state?: "attached" | "detached" | "visible" | "hidden";
+        timeout?: number;
+      },
+    ): Promise<ElementHandle | null>;
     waitForTimeout(timeout: number): Promise<void>;
-    waitForURL(url: string | RegExp, options?: { timeout?: number; waitUntil?: "load" | "domcontentloaded" | "networkidle" | "commit" }): Promise<void>;
-    waitForLoadState(state?: "load" | "domcontentloaded" | "networkidle", options?: { timeout?: number }): Promise<void>;
-    waitForResponse(urlOrPredicate: string | RegExp | ((response: Response) => boolean | Promise<boolean>), options?: { timeout?: number }): Promise<Response>;
-    waitForRequest(urlOrPredicate: string | RegExp | ((request: Request) => boolean | Promise<boolean>), options?: { timeout?: number }): Promise<Request>;
+    waitForURL(
+      url: string | RegExp,
+      options?: {
+        timeout?: number;
+        waitUntil?: "load" | "domcontentloaded" | "networkidle" | "commit";
+      },
+    ): Promise<void>;
+    waitForLoadState(
+      state?: "load" | "domcontentloaded" | "networkidle",
+      options?: { timeout?: number },
+    ): Promise<void>;
+    waitForResponse(
+      urlOrPredicate:
+        | string
+        | RegExp
+        | ((response: Response) => boolean | Promise<boolean>),
+      options?: { timeout?: number },
+    ): Promise<Response>;
+    waitForRequest(
+      urlOrPredicate:
+        | string
+        | RegExp
+        | ((request: Request) => boolean | Promise<boolean>),
+      options?: { timeout?: number },
+    ): Promise<Request>;
     locator(selector: string): Locator;
-    getByRole(role: string, options?: { name?: string | RegExp; exact?: boolean }): Locator;
+    getByRole(
+      role: string,
+      options?: { name?: string | RegExp; exact?: boolean },
+    ): Locator;
     getByText(text: string | RegExp, options?: { exact?: boolean }): Locator;
     getByLabel(text: string | RegExp, options?: { exact?: boolean }): Locator;
-    getByPlaceholder(text: string | RegExp, options?: { exact?: boolean }): Locator;
+    getByPlaceholder(
+      text: string | RegExp,
+      options?: { exact?: boolean },
+    ): Locator;
     getByTestId(testId: string | RegExp): Locator;
     getByAltText(text: string | RegExp, options?: { exact?: boolean }): Locator;
     getByTitle(text: string | RegExp, options?: { exact?: boolean }): Locator;
     title(): Promise<string>;
     url(): string;
     content(): Promise<string>;
-    innerHTML(selector: string, options?: { timeout?: number }): Promise<string>;
-    innerText(selector: string, options?: { timeout?: number }): Promise<string>;
-    textContent(selector: string, options?: { timeout?: number }): Promise<string | null>;
-    getAttribute(selector: string, name: string, options?: { timeout?: number }): Promise<string | null>;
-    isVisible(selector: string, options?: { timeout?: number }): Promise<boolean>;
-    isEnabled(selector: string, options?: { timeout?: number }): Promise<boolean>;
-    isChecked(selector: string, options?: { timeout?: number }): Promise<boolean>;
-    screenshot(options?: { path?: string; fullPage?: boolean; type?: "png" | "jpeg" }): Promise<Buffer>;
-    evaluate<R>(pageFunction: (...args: any[]) => R | Promise<R>, ...args: any[]): Promise<R>;
-    reload(options?: { timeout?: number; waitUntil?: "load" | "domcontentloaded" | "networkidle" | "commit" }): Promise<Response | null>;
-    goBack(options?: { timeout?: number; waitUntil?: "load" | "domcontentloaded" | "networkidle" | "commit" }): Promise<Response | null>;
-    goForward(options?: { timeout?: number; waitUntil?: "load" | "domcontentloaded" | "networkidle" | "commit" }): Promise<Response | null>;
+    innerHTML(
+      selector: string,
+      options?: { timeout?: number },
+    ): Promise<string>;
+    innerText(
+      selector: string,
+      options?: { timeout?: number },
+    ): Promise<string>;
+    textContent(
+      selector: string,
+      options?: { timeout?: number },
+    ): Promise<string | null>;
+    getAttribute(
+      selector: string,
+      name: string,
+      options?: { timeout?: number },
+    ): Promise<string | null>;
+    isVisible(
+      selector: string,
+      options?: { timeout?: number },
+    ): Promise<boolean>;
+    isEnabled(
+      selector: string,
+      options?: { timeout?: number },
+    ): Promise<boolean>;
+    isChecked(
+      selector: string,
+      options?: { timeout?: number },
+    ): Promise<boolean>;
+    screenshot(options?: {
+      path?: string;
+      fullPage?: boolean;
+      type?: "png" | "jpeg";
+    }): Promise<Buffer>;
+    evaluate<R>(
+      pageFunction: (...args: any[]) => R | Promise<R>,
+      ...args: any[]
+    ): Promise<R>;
+    reload(options?: {
+      timeout?: number;
+      waitUntil?: "load" | "domcontentloaded" | "networkidle" | "commit";
+    }): Promise<Response | null>;
+    goBack(options?: {
+      timeout?: number;
+      waitUntil?: "load" | "domcontentloaded" | "networkidle" | "commit";
+    }): Promise<Response | null>;
+    goForward(options?: {
+      timeout?: number;
+      waitUntil?: "load" | "domcontentloaded" | "networkidle" | "commit";
+    }): Promise<Response | null>;
     close(): Promise<void>;
-    setViewportSize(viewportSize: { width: number; height: number }): Promise<void>;
+    setViewportSize(viewportSize: {
+      width: number;
+      height: number;
+    }): Promise<void>;
+    context(): BrowserContext;
     keyboard: Keyboard;
     mouse: Mouse;
   }
 
   export interface Locator {
-    click(options?: { button?: "left" | "right" | "middle"; clickCount?: number; delay?: number; timeout?: number }): Promise<void>;
-    dblclick(options?: { button?: "left" | "right" | "middle"; delay?: number; timeout?: number }): Promise<void>;
+    click(options?: {
+      button?: "left" | "right" | "middle";
+      clickCount?: number;
+      delay?: number;
+      timeout?: number;
+    }): Promise<void>;
+    dblclick(options?: {
+      button?: "left" | "right" | "middle";
+      delay?: number;
+      timeout?: number;
+    }): Promise<void>;
     fill(value: string, options?: { timeout?: number }): Promise<void>;
-    type(text: string, options?: { delay?: number; timeout?: number }): Promise<void>;
-    press(key: string, options?: { delay?: number; timeout?: number }): Promise<void>;
+    type(
+      text: string,
+      options?: { delay?: number; timeout?: number },
+    ): Promise<void>;
+    press(
+      key: string,
+      options?: { delay?: number; timeout?: number },
+    ): Promise<void>;
     check(options?: { timeout?: number }): Promise<void>;
     uncheck(options?: { timeout?: number }): Promise<void>;
-    selectOption(values: string | string[], options?: { timeout?: number }): Promise<string[]>;
+    selectOption(
+      values: string | string[],
+      options?: { timeout?: number },
+    ): Promise<string[]>;
     hover(options?: { timeout?: number }): Promise<void>;
     focus(options?: { timeout?: number }): Promise<void>;
     count(): Promise<number>;
@@ -66,26 +196,48 @@ declare module "@playwright/test" {
     nth(index: number): Locator;
     filter(options: { has?: Locator; hasText?: string | RegExp }): Locator;
     locator(selector: string): Locator;
-    getByRole(role: string, options?: { name?: string | RegExp; exact?: boolean }): Locator;
+    getByRole(
+      role: string,
+      options?: { name?: string | RegExp; exact?: boolean },
+    ): Locator;
     getByText(text: string | RegExp, options?: { exact?: boolean }): Locator;
     getByLabel(text: string | RegExp, options?: { exact?: boolean }): Locator;
-    getByPlaceholder(text: string | RegExp, options?: { exact?: boolean }): Locator;
+    getByPlaceholder(
+      text: string | RegExp,
+      options?: { exact?: boolean },
+    ): Locator;
     getByTestId(testId: string | RegExp): Locator;
     textContent(options?: { timeout?: number }): Promise<string | null>;
     innerText(options?: { timeout?: number }): Promise<string>;
     innerHTML(options?: { timeout?: number }): Promise<string>;
-    getAttribute(name: string, options?: { timeout?: number }): Promise<string | null>;
+    getAttribute(
+      name: string,
+      options?: { timeout?: number },
+    ): Promise<string | null>;
     inputValue(options?: { timeout?: number }): Promise<string>;
     isVisible(options?: { timeout?: number }): Promise<boolean>;
     isEnabled(options?: { timeout?: number }): Promise<boolean>;
     isChecked(options?: { timeout?: number }): Promise<boolean>;
-    waitFor(options?: { state?: "attached" | "detached" | "visible" | "hidden"; timeout?: number }): Promise<void>;
-    screenshot(options?: { path?: string; type?: "png" | "jpeg" }): Promise<Buffer>;
-    evaluate<R>(pageFunction: (element: Element, ...args: any[]) => R | Promise<R>, ...args: any[]): Promise<R>;
+    waitFor(options?: {
+      state?: "attached" | "detached" | "visible" | "hidden";
+      timeout?: number;
+    }): Promise<void>;
+    screenshot(options?: {
+      path?: string;
+      type?: "png" | "jpeg";
+    }): Promise<Buffer>;
+    evaluate<R>(
+      pageFunction: (element: Element, ...args: any[]) => R | Promise<R>,
+      ...args: any[]
+    ): Promise<R>;
   }
 
   export interface ElementHandle {
-    click(options?: { button?: "left" | "right" | "middle"; clickCount?: number; delay?: number }): Promise<void>;
+    click(options?: {
+      button?: "left" | "right" | "middle";
+      clickCount?: number;
+      delay?: number;
+    }): Promise<void>;
     fill(value: string): Promise<void>;
     textContent(): Promise<string | null>;
     innerText(): Promise<string>;
@@ -122,8 +274,20 @@ declare module "@playwright/test" {
   }
 
   export interface Mouse {
-    click(x: number, y: number, options?: { button?: "left" | "right" | "middle"; clickCount?: number; delay?: number }): Promise<void>;
-    dblclick(x: number, y: number, options?: { button?: "left" | "right" | "middle"; delay?: number }): Promise<void>;
+    click(
+      x: number,
+      y: number,
+      options?: {
+        button?: "left" | "right" | "middle";
+        clickCount?: number;
+        delay?: number;
+      },
+    ): Promise<void>;
+    dblclick(
+      x: number,
+      y: number,
+      options?: { button?: "left" | "right" | "middle"; delay?: number },
+    ): Promise<void>;
     move(x: number, y: number, options?: { steps?: number }): Promise<void>;
     down(options?: { button?: "left" | "right" | "middle" }): Promise<void>;
     up(options?: { button?: "left" | "right" | "middle" }): Promise<void>;
@@ -133,13 +297,20 @@ declare module "@playwright/test" {
   export interface BrowserContext {
     newPage(): Promise<Page>;
     close(): Promise<void>;
-    cookies(urls?: string | string[]): Promise<Array<{ name: string; value: string; domain: string; path: string }>>;
+    cookies(
+      urls?: string | string[],
+    ): Promise<
+      Array<{ name: string; value: string; domain: string; path: string }>
+    >;
     clearCookies(): Promise<void>;
     setExtraHTTPHeaders(headers: Record<string, string>): Promise<void>;
+    storageState(options: { path: string }): Promise<void>;
   }
 
   export interface Browser {
-    newContext(options?: { viewport?: { width: number; height: number } }): Promise<BrowserContext>;
+    newContext(options?: {
+      viewport?: { width: number; height: number };
+    }): Promise<BrowserContext>;
     newPage(): Promise<Page>;
     close(): Promise<void>;
   }
@@ -189,7 +360,10 @@ declare module "@playwright/test" {
     dispose(): Promise<void>;
   }
 
-  type TestFunction = (args: TestFixtures, testInfo: TestInfo) => Promise<void> | void;
+  type TestFunction = (
+    args: TestFixtures,
+    testInfo: TestInfo,
+  ) => Promise<void> | void;
 
   interface TestType {
     (title: string, body: TestFunction): void;
@@ -202,7 +376,12 @@ declare module "@playwright/test" {
     afterEach(hook: TestFunction): void;
     beforeAll(hook: TestFunction): void;
     afterAll(hook: TestFunction): void;
-    use(fixtures: Partial<{ viewport: { width: number; height: number }; baseURL: string }>): void;
+    use(
+      fixtures: Partial<{
+        viewport: { width: number; height: number };
+        baseURL: string;
+      }>,
+    ): void;
     step(title: string, body: () => Promise<void> | void): Promise<void>;
   }
 
@@ -215,14 +394,40 @@ declare module "@playwright/test" {
   }
 
   interface PlaywrightExpect {
-    (value: any, messageOrOptions?: string | { message?: string }): ExpectMatchers;
-    (page: Page, messageOrOptions?: string | { message?: string }): PageExpectMatchers;
-    (locator: Locator, messageOrOptions?: string | { message?: string }): LocatorExpectMatchers;
-    (response: Response | APIResponse, messageOrOptions?: string | { message?: string }): ResponseExpectMatchers;
-    soft(value: any, messageOrOptions?: string | { message?: string }): ExpectMatchers;
-    poll(callback: () => any, messageOrOptions?: string | { message?: string; timeout?: number; intervals?: number[] }): ExpectMatchers;
-    extend<T extends Record<string, (...args: any[]) => any>>(matchers: T): PlaywrightExpect;
-    configure(configuration: { message?: string; timeout?: number; soft?: boolean }): PlaywrightExpect;
+    (
+      value: any,
+      messageOrOptions?: string | { message?: string },
+    ): ExpectMatchers;
+    (
+      page: Page,
+      messageOrOptions?: string | { message?: string },
+    ): PageExpectMatchers;
+    (
+      locator: Locator,
+      messageOrOptions?: string | { message?: string },
+    ): LocatorExpectMatchers;
+    (
+      response: Response | APIResponse,
+      messageOrOptions?: string | { message?: string },
+    ): ResponseExpectMatchers;
+    soft(
+      value: any,
+      messageOrOptions?: string | { message?: string },
+    ): ExpectMatchers;
+    poll(
+      callback: () => any,
+      messageOrOptions?:
+        | string
+        | { message?: string; timeout?: number; intervals?: number[] },
+    ): ExpectMatchers;
+    extend<T extends Record<string, (...args: any[]) => any>>(
+      matchers: T,
+    ): PlaywrightExpect;
+    configure(configuration: {
+      message?: string;
+      timeout?: number;
+      soft?: boolean;
+    }): PlaywrightExpect;
   }
 
   interface ExpectMatchers {
@@ -252,9 +457,18 @@ declare module "@playwright/test" {
   }
 
   interface PageExpectMatchers {
-    toHaveTitle(expected: string | RegExp, options?: { timeout?: number }): Promise<void>;
-    toHaveURL(expected: string | RegExp, options?: { timeout?: number }): Promise<void>;
-    toHaveScreenshot(name?: string, options?: { timeout?: number; maxDiffPixels?: number }): Promise<void>;
+    toHaveTitle(
+      expected: string | RegExp,
+      options?: { timeout?: number },
+    ): Promise<void>;
+    toHaveURL(
+      expected: string | RegExp,
+      options?: { timeout?: number },
+    ): Promise<void>;
+    toHaveScreenshot(
+      name?: string,
+      options?: { timeout?: number; maxDiffPixels?: number },
+    ): Promise<void>;
     not: PageExpectMatchers;
   }
 
@@ -263,23 +477,65 @@ declare module "@playwright/test" {
     toBeHidden(options?: { timeout?: number }): Promise<void>;
     toBeEnabled(options?: { timeout?: number }): Promise<void>;
     toBeDisabled(options?: { timeout?: number }): Promise<void>;
-    toBeChecked(options?: { checked?: boolean; timeout?: number }): Promise<void>;
+    toBeChecked(options?: {
+      checked?: boolean;
+      timeout?: number;
+    }): Promise<void>;
     toBeEditable(options?: { timeout?: number }): Promise<void>;
     toBeEmpty(options?: { timeout?: number }): Promise<void>;
     toBeFocused(options?: { timeout?: number }): Promise<void>;
-    toBeAttached(options?: { attached?: boolean; timeout?: number }): Promise<void>;
-    toBeInViewport(options?: { ratio?: number; timeout?: number }): Promise<void>;
-    toContainText(expected: string | RegExp | (string | RegExp)[], options?: { timeout?: number; useInnerText?: boolean }): Promise<void>;
-    toHaveAttribute(name: string, value?: string | RegExp, options?: { timeout?: number }): Promise<void>;
-    toHaveClass(expected: string | RegExp | (string | RegExp)[], options?: { timeout?: number }): Promise<void>;
+    toBeAttached(options?: {
+      attached?: boolean;
+      timeout?: number;
+    }): Promise<void>;
+    toBeInViewport(options?: {
+      ratio?: number;
+      timeout?: number;
+    }): Promise<void>;
+    toContainText(
+      expected: string | RegExp | (string | RegExp)[],
+      options?: { timeout?: number; useInnerText?: boolean },
+    ): Promise<void>;
+    toHaveAttribute(
+      name: string,
+      value?: string | RegExp,
+      options?: { timeout?: number },
+    ): Promise<void>;
+    toHaveClass(
+      expected: string | RegExp | (string | RegExp)[],
+      options?: { timeout?: number },
+    ): Promise<void>;
     toHaveCount(count: number, options?: { timeout?: number }): Promise<void>;
-    toHaveCSS(name: string, value: string | RegExp, options?: { timeout?: number }): Promise<void>;
-    toHaveId(id: string | RegExp, options?: { timeout?: number }): Promise<void>;
-    toHaveJSProperty(name: string, value: any, options?: { timeout?: number }): Promise<void>;
-    toHaveScreenshot(name?: string, options?: { timeout?: number; maxDiffPixels?: number }): Promise<void>;
-    toHaveText(expected: string | RegExp | (string | RegExp)[], options?: { timeout?: number; useInnerText?: boolean }): Promise<void>;
-    toHaveValue(value: string | RegExp, options?: { timeout?: number }): Promise<void>;
-    toHaveValues(values: (string | RegExp)[], options?: { timeout?: number }): Promise<void>;
+    toHaveCSS(
+      name: string,
+      value: string | RegExp,
+      options?: { timeout?: number },
+    ): Promise<void>;
+    toHaveId(
+      id: string | RegExp,
+      options?: { timeout?: number },
+    ): Promise<void>;
+    toHaveJSProperty(
+      name: string,
+      value: any,
+      options?: { timeout?: number },
+    ): Promise<void>;
+    toHaveScreenshot(
+      name?: string,
+      options?: { timeout?: number; maxDiffPixels?: number },
+    ): Promise<void>;
+    toHaveText(
+      expected: string | RegExp | (string | RegExp)[],
+      options?: { timeout?: number; useInnerText?: boolean },
+    ): Promise<void>;
+    toHaveValue(
+      value: string | RegExp,
+      options?: { timeout?: number },
+    ): Promise<void>;
+    toHaveValues(
+      values: (string | RegExp)[],
+      options?: { timeout?: number },
+    ): Promise<void>;
     not: LocatorExpectMatchers;
   }
 

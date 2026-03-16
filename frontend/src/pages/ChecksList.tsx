@@ -16,6 +16,7 @@ import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import AddIcon from "@mui/icons-material/Add";
 import { useQuery } from "@tanstack/react-query";
 import { listChecks } from "../services/api";
+import RunHistoryChart from "../components/RunHistoryChart";
 
 const STATUS_COLOR: Record<string, "success" | "error" | "default"> = {
   completed: "success",
@@ -78,6 +79,7 @@ export default function ChecksList() {
                 <TableRow>
                   <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Name</TableCell>
                   <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Environment</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>History</TableCell>
                   <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Last Run</TableCell>
                   <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Updated</TableCell>
                 </TableRow>
@@ -99,6 +101,9 @@ export default function ChecksList() {
                       <Typography variant="body2" sx={{ color: "text.secondary", textTransform: "capitalize" }}>
                         {check.environment}
                       </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <RunHistoryChart runs={check.recentRuns} />
                     </TableCell>
                     <TableCell>
                       {check.previousRunStatus ? (

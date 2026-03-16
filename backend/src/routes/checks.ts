@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { createJob, getJob } from "../services/jobStore";
 import { addPlaywrightJob } from "../queue/jobQueue";
-import { createCheck, updateCheck, getAllChecks, getCheckByHashId } from "../services/checkRepository";
+import { createCheck, updateCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds } from "../services/checkRepository";
 import { validateScript } from "../services/scriptValidator";
 import type { Job } from "../types/job";
 import type { CreateCheckRequest } from "../types/check";
@@ -121,6 +121,9 @@ router.put("/checks/:hashId", async (req: Request, res: Response) => {
 router.get("/checks", async (_req: Request, res: Response) => {
   try {
     const checks = await getAllChecks();
+    const hashIds = checks.map((c) => c.hashId);
+    const recentRunsMap = await getRecentRunsByCheckIds(hashIds);
+
     res.json(
       checks.map((c) => ({
         hashId: c.hashId,
@@ -131,6 +134,12 @@ router.get("/checks", async (_req: Request, res: Response) => {
         scheduleInterval: c.scheduleInterval,
         createdAt: c.createdAt.toISOString(),
         updatedAt: c.updatedAt.toISOString(),
+        recentRuns: (recentRunsMap.get(c.hashId) ?? []).map((r) => ({
+          id: r.id,
+          status: r.status,
+          durationMs: r.durationMs,
+          createdAt: r.createdAt.toISOString(),
+        })),
       })),
     );
   } catch (err) {

@@ -60,6 +60,13 @@ export interface SavedCheck {
   updatedAt: string;
 }
 
+export interface CheckRun {
+  id: number;
+  status: string;
+  durationMs: number | null;
+  createdAt: string;
+}
+
 export interface CheckSummary {
   hashId: string;
   id: number;
@@ -69,6 +76,7 @@ export interface CheckSummary {
   scheduleInterval: number | null;
   createdAt: string;
   updatedAt: string;
+  recentRuns: CheckRun[];
 }
 
 export async function listChecks(): Promise<CheckSummary[]> {

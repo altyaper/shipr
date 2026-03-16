@@ -10,6 +10,7 @@ import { BullMQAdapter } from "@bull-board/api/bullMQAdapter";
 import { ExpressAdapter } from "@bull-board/express";
 // Side-effect import: starts the BullMQ worker
 import { playwrightQueue } from "./queue/jobQueue";
+import { startSchedulers, stopSchedulers } from "./services/scheduler";
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -35,9 +36,13 @@ app.get("/api/health", (_req, res) => {
 setupWebSocketServer(httpServer);
 
 async function start() {
+  let dbConnected = false;
+  let redisConnected = false;
+
   try {
     await testConnection();
     console.log("[Shipr] Database connected");
+    dbConnected = true;
   } catch (err) {
     console.warn(
       "[Shipr] Database not available, check persistence will be disabled:",
@@ -48,13 +53,32 @@ async function start() {
   try {
     await testRedisConnection();
     console.log("[Shipr] Redis connected");
+    redisConnected = true;
   } catch (err) {
     console.error("[Shipr] Redis not available:", (err as Error).message);
+  }
+
+  if (dbConnected && redisConnected) {
+    startSchedulers();
+  } else {
+    console.warn("[Shipr] Schedulers not started (requires both DB and Redis)");
   }
 
   httpServer.listen(PORT, () => {
     console.log(`[Shipr] Backend running on http://localhost:${PORT}`);
   });
 }
+
+function shutdown() {
+  console.log("[Shipr] Shutting down...");
+  stopSchedulers();
+  httpServer.close(() => {
+    console.log("[Shipr] Server closed");
+    process.exit(0);
+  });
+}
+
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
 
 start();

@@ -7,6 +7,7 @@ export interface Check {
   userId: string;
   previousRunStatus: string | null;
   scheduleInterval: number | null;
+  lastScheduledAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -21,6 +22,14 @@ export interface CreateCheckRequest {
 export interface CreateCheckResponse {
   hashId: string;
   id: number;
+}
+
+export interface CheckRun {
+  id: number;
+  checkHashId: string;
+  status: string;
+  durationMs: number | null;
+  createdAt: Date;
 }
 
 export interface GetCheckResponse {

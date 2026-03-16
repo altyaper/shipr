@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import os from "os";
 import { updateJob } from "./jobStore";
-import { updateRunStatus } from "./checkRepository";
+import { updateRunStatus, recordCheckRun } from "./checkRepository";
 import jobEvents from "./jobEvents";
 import type { JobUpdateEvent } from "./jobEvents";
 import type {
@@ -145,6 +145,8 @@ export function executePlaywrightJobAsync(
     const scriptFile = "check.spec.ts";
     fs.writeFileSync(path.join(tmpDir, scriptFile), script, "utf-8");
 
+    const startTime = Date.now();
+
     const child = spawn(
       "docker",
       [
@@ -231,8 +233,12 @@ export function executePlaywrightJobAsync(
       }
 
       if (checkHashId) {
+        const durationMs = Date.now() - startTime;
         updateRunStatus(checkHashId, status).catch((err) =>
           console.error("[runner] Failed to update check run status:", err),
+        );
+        recordCheckRun(checkHashId, status, durationMs).catch((err) =>
+          console.error("[runner] Failed to record check run:", err),
         );
       }
 
@@ -255,8 +261,12 @@ export function executePlaywrightJobAsync(
       });
 
       if (checkHashId) {
+        const durationMs = Date.now() - startTime;
         updateRunStatus(checkHashId, "failed").catch((e) =>
           console.error("[runner] Failed to update check run status:", e),
+        );
+        recordCheckRun(checkHashId, "failed", durationMs).catch((e) =>
+          console.error("[runner] Failed to record check run:", e),
         );
       }
 

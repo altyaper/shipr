@@ -10,6 +10,8 @@ import type {
   PlaywrightTestReport,
   ReportScreenshot,
   TestStep,
+  ConsoleEntry,
+  NetworkEntry,
 } from "../types/job";
 
 // eslint-disable-next-line no-control-regex
@@ -21,6 +23,68 @@ function stripAnsi(text: string): string {
 
 const DOCKER_IMAGE = "artprod.dev.bloomberg.com/ds/playwright:1.52";
 const CONTAINER_WORK_DIR = "/app/tests";
+const TRACES_FILE = "shipr-traces.json";
+
+// Instrumentation code injected at the top of user scripts to capture console & network
+const INSTRUMENTATION_PREFIX = `
+// --- Shipr instrumentation (auto-injected) ---
+import * as __shiprFs from "fs";
+const __shiprConsole: Array<{ level: string; text: string; timestamp: string }> = [];
+const __shiprNetwork: Array<{ url: string; method: string; status: number; resourceType: string; durationMs: number }> = [];
+const __shiprReqTimings = new Map<string, number>();
+
+test.beforeEach(async ({ page }) => {
+  page.on("console", (msg) => {
+    __shiprConsole.push({
+      level: msg.type(),
+      text: msg.text(),
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  page.on("request", (req) => {
+    __shiprReqTimings.set(req.url() + "|" + req.method(), Date.now());
+  });
+
+  page.on("requestfinished", async (req) => {
+    const res = await req.response();
+    const key = req.url() + "|" + req.method();
+    const startTime = __shiprReqTimings.get(key) ?? Date.now();
+    __shiprNetwork.push({
+      url: req.url(),
+      method: req.method(),
+      status: res ? res.status() : 0,
+      resourceType: req.resourceType(),
+      durationMs: Date.now() - startTime,
+    });
+  });
+
+  page.on("requestfailed", (req) => {
+    const key = req.url() + "|" + req.method();
+    const startTime = __shiprReqTimings.get(key) ?? Date.now();
+    __shiprNetwork.push({
+      url: req.url(),
+      method: req.method(),
+      status: 0,
+      resourceType: req.resourceType(),
+      durationMs: Date.now() - startTime,
+    });
+  });
+});
+
+test.afterAll(async () => {
+  __shiprFs.writeFileSync(
+    "${CONTAINER_WORK_DIR}/${TRACES_FILE}",
+    JSON.stringify({ console: __shiprConsole, network: __shiprNetwork }),
+  );
+});
+// --- End Shipr instrumentation ---
+`;
+
+interface TracesData {
+  console?: ConsoleEntry[];
+  network?: NetworkEntry[];
+}
 
 function emitUpdate(event: JobUpdateEvent): void {
   jobEvents.emit("job:update", event);
@@ -150,7 +214,8 @@ export function executePlaywrightJobAsync(
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "Shipr-"));
     const scriptFile = "check.spec.ts";
-    fs.writeFileSync(path.join(tmpDir, scriptFile), script, "utf-8");
+    const instrumentedScript = INSTRUMENTATION_PREFIX + "\n" + script;
+    fs.writeFileSync(path.join(tmpDir, scriptFile), instrumentedScript, "utf-8");
 
     const startTime = Date.now();
 
@@ -213,6 +278,17 @@ export function executePlaywrightJobAsync(
         report.screenshots = screenshots;
       }
 
+      // Read instrumentation traces (console & network)
+      let traces: TracesData = {};
+      try {
+        const tracesPath = path.join(tmpDir, TRACES_FILE);
+        if (fs.existsSync(tracesPath)) {
+          traces = JSON.parse(fs.readFileSync(tracesPath, "utf-8"));
+        }
+      } catch (e) {
+        console.error("[runner] Failed to parse traces:", e);
+      }
+
       fs.rmSync(tmpDir, { recursive: true, force: true });
 
       const status = code === 0 ? ("completed" as const) : ("failed" as const);
@@ -244,7 +320,7 @@ export function executePlaywrightJobAsync(
         updateRunStatus(checkHashId, status).catch((err) =>
           console.error("[runner] Failed to update check run status:", err),
         );
-        recordCheckRun(checkHashId, status, durationMs, stripAnsi(output), report).catch((err) =>
+        recordCheckRun(checkHashId, status, durationMs, stripAnsi(output), report, traces.console, traces.network).catch((err) =>
           console.error("[runner] Failed to record check run:", err),
         );
       }

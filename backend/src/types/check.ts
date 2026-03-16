@@ -1,4 +1,4 @@
-import type { PlaywrightTestReport } from "./job";
+import type { PlaywrightTestReport, ConsoleEntry, NetworkEntry } from "./job";
 
 export interface Check {
   id: number;
@@ -34,6 +34,8 @@ export interface CheckRun {
   durationMs: number | null;
   logs?: string;
   report?: PlaywrightTestReport;
+  consoleLogs?: ConsoleEntry[];
+  networkLogs?: NetworkEntry[];
   createdAt: Date;
 }
 

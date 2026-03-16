@@ -126,6 +126,20 @@ export async function getCheckRunsRange(hashId: string, start: string, end: stri
 
 // --- Events ---
 
+export interface ConsoleEntry {
+  level: string;
+  text: string;
+  timestamp: string;
+}
+
+export interface NetworkEntry {
+  url: string;
+  method: string;
+  status: number;
+  resourceType: string;
+  durationMs: number;
+}
+
 export interface CheckEvent {
   id: number;
   hashId: string;
@@ -135,6 +149,8 @@ export interface CheckEvent {
   status: string;
   durationMs: number | null;
   logs: string | null;
+  consoleLogs: ConsoleEntry[] | null;
+  networkLogs: NetworkEntry[] | null;
   createdAt: string;
 }
 

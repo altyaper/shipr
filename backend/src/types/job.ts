@@ -30,6 +30,20 @@ export interface PlaywrightTestReport {
   screenshots: ReportScreenshot[];
 }
 
+export interface ConsoleEntry {
+  level: string;
+  text: string;
+  timestamp: string;
+}
+
+export interface NetworkEntry {
+  url: string;
+  method: string;
+  status: number;
+  resourceType: string;
+  durationMs: number;
+}
+
 export interface Job {
   id: string;
   script: string;

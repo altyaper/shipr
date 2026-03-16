@@ -9,6 +9,14 @@ import LinearProgress from "@mui/material/LinearProgress";
 import Paper from "@mui/material/Paper";
 import IconButton from "@mui/material/IconButton";
 import Collapse from "@mui/material/Collapse";
+import Tabs from "@mui/material/Tabs";
+import Tab from "@mui/material/Tab";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import AddIcon from "@mui/icons-material/Add";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
@@ -43,6 +51,7 @@ const handleBeforeMount: BeforeMount = (monaco) => {
 export default function EventDetail() {
   const hashId = window.location.pathname.split("/events/")[1];
   const [configOpen, setConfigOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState(0);
 
   const { data: event, isLoading, error } = useQuery({
     queryKey: ["event", hashId],
@@ -168,42 +177,267 @@ export default function EventDetail() {
 
 
 
-            {event.logs && (
-              <Paper
-                elevation={0}
-                sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider", p: 3 }}
+            <Paper
+              elevation={0}
+              sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider", mb: 3 }}
+            >
+              <Tabs
+                value={activeTab}
+                onChange={(_, v) => setActiveTab(v)}
+                sx={{
+                  borderBottom: 1,
+                  borderColor: "divider",
+                  minHeight: 40,
+                  "& .MuiTab-root": {
+                    textTransform: "none",
+                    fontWeight: 600,
+                    fontSize: 13,
+                    minHeight: 40,
+                    color: "text.secondary",
+                    "&.Mui-selected": { color: "text.primary" },
+                  },
+                  "& .MuiTabs-indicator": { bgcolor: "success.main" },
+                }}
               >
-                <Typography variant="h6" sx={{ fontWeight: 600, mb: 2, fontSize: 16 }}>
-                  Logs
-                </Typography>
-                <Box
-                  sx={{
-                    bgcolor: "#010409",
-                    borderRadius: 1,
-                    border: 1,
-                    borderColor: "divider",
-                    p: 2,
-                    maxHeight: 500,
-                    overflow: "auto",
-                  }}
-                >
-                  <Typography
-                    variant="body2"
-                    component="pre"
+                <Tab label="Logs" />
+                <Tab
+                  label={`Console${event.consoleLogs?.length ? ` (${event.consoleLogs.length})` : ""}`}
+                />
+                <Tab
+                  label={`Network${event.networkLogs?.length ? ` (${event.networkLogs.length})` : ""}`}
+                />
+              </Tabs>
+
+              {/* Logs tab */}
+              {activeTab === 0 && event.logs && (
+                <Box sx={{ p: 3 }}>
+                  <Box
                     sx={{
-                      fontFamily: "monospace",
-                      fontSize: 12,
-                      whiteSpace: "pre-wrap",
-                      wordBreak: "break-all",
-                      color: "text.secondary",
-                      m: 0,
+                      bgcolor: "#010409",
+                      borderRadius: 1,
+                      border: 1,
+                      borderColor: "divider",
+                      p: 2,
+                      maxHeight: 500,
+                      overflow: "auto",
                     }}
                   >
-                    {event.logs}
-                  </Typography>
+                    <Typography
+                      variant="body2"
+                      component="pre"
+                      sx={{
+                        fontFamily: "monospace",
+                        fontSize: 12,
+                        whiteSpace: "pre-wrap",
+                        wordBreak: "break-all",
+                        color: "text.secondary",
+                        m: 0,
+                      }}
+                    >
+                      {event.logs}
+                    </Typography>
+                  </Box>
                 </Box>
-              </Paper>
-            )}
+              )}
+
+              {/* Console tab */}
+              {activeTab === 1 && (
+                <Box sx={{ p: 3 }}>
+                  {event.consoleLogs && event.consoleLogs.length > 0 ? (
+                    <Box
+                      sx={{
+                        bgcolor: "#010409",
+                        borderRadius: 1,
+                        border: 1,
+                        borderColor: "divider",
+                        maxHeight: 500,
+                        overflow: "auto",
+                      }}
+                    >
+                      {event.consoleLogs.map((entry, i) => (
+                        <Box
+                          key={i}
+                          sx={{
+                            display: "flex",
+                            gap: 1.5,
+                            px: 2,
+                            py: 0.75,
+                            borderBottom: i < event.consoleLogs!.length - 1 ? 1 : 0,
+                            borderColor: "divider",
+                            "&:hover": { bgcolor: "rgba(255,255,255,0.02)" },
+                          }}
+                        >
+                          <Chip
+                            label={entry.level}
+                            size="small"
+                            sx={{
+                              height: 20,
+                              fontSize: 11,
+                              fontWeight: 600,
+                              fontFamily: "monospace",
+                              bgcolor:
+                                entry.level === "error"
+                                  ? "rgba(248,81,73,0.15)"
+                                  : entry.level === "warning"
+                                    ? "rgba(210,153,34,0.15)"
+                                    : "rgba(255,255,255,0.06)",
+                              color:
+                                entry.level === "error"
+                                  ? "#f85149"
+                                  : entry.level === "warning"
+                                    ? "#d29922"
+                                    : "text.secondary",
+                            }}
+                          />
+                          <Typography
+                            variant="body2"
+                            sx={{
+                              fontFamily: "monospace",
+                              fontSize: 12,
+                              color: "text.secondary",
+                              flex: 1,
+                              whiteSpace: "pre-wrap",
+                              wordBreak: "break-all",
+                            }}
+                          >
+                            {entry.text}
+                          </Typography>
+                          <Typography
+                            variant="body2"
+                            sx={{
+                              fontFamily: "monospace",
+                              fontSize: 11,
+                              color: "text.disabled",
+                              whiteSpace: "nowrap",
+                              flexShrink: 0,
+                            }}
+                          >
+                            {new Date(entry.timestamp).toLocaleTimeString()}
+                          </Typography>
+                        </Box>
+                      ))}
+                    </Box>
+                  ) : (
+                    <Typography variant="body2" sx={{ color: "text.disabled" }}>
+                      No console output captured.
+                    </Typography>
+                  )}
+                </Box>
+              )}
+
+              {/* Network tab */}
+              {activeTab === 2 && (
+                <Box sx={{ p: 3 }}>
+                  {event.networkLogs && event.networkLogs.length > 0 ? (
+                    <TableContainer
+                      sx={{
+                        bgcolor: "#010409",
+                        borderRadius: 1,
+                        border: 1,
+                        borderColor: "divider",
+                        maxHeight: 500,
+                      }}
+                    >
+                      <Table size="small" stickyHeader>
+                        <TableHead>
+                          <TableRow>
+                            {["URL", "Method", "Status", "Type", "Duration"].map((h) => (
+                              <TableCell
+                                key={h}
+                                sx={{
+                                  bgcolor: "#161b22",
+                                  color: "text.secondary",
+                                  fontWeight: 600,
+                                  fontSize: 12,
+                                  borderBottom: 1,
+                                  borderColor: "divider",
+                                }}
+                              >
+                                {h}
+                              </TableCell>
+                            ))}
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {event.networkLogs.map((entry, i) => (
+                            <TableRow
+                              key={i}
+                              sx={{ "&:hover": { bgcolor: "rgba(255,255,255,0.02)" } }}
+                            >
+                              <TableCell
+                                sx={{
+                                  fontFamily: "monospace",
+                                  fontSize: 12,
+                                  color: "text.secondary",
+                                  maxWidth: 400,
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  whiteSpace: "nowrap",
+                                  borderColor: "divider",
+                                }}
+                              >
+                                {entry.url}
+                              </TableCell>
+                              <TableCell
+                                sx={{
+                                  fontFamily: "monospace",
+                                  fontSize: 12,
+                                  color: "text.secondary",
+                                  borderColor: "divider",
+                                }}
+                              >
+                                {entry.method}
+                              </TableCell>
+                              <TableCell
+                                sx={{
+                                  fontFamily: "monospace",
+                                  fontSize: 12,
+                                  borderColor: "divider",
+                                  color:
+                                    entry.status === 0
+                                      ? "#f85149"
+                                      : entry.status >= 400
+                                        ? "#f85149"
+                                        : entry.status >= 300
+                                          ? "#d29922"
+                                          : "#3fb950",
+                                }}
+                              >
+                                {entry.status === 0 ? "Failed" : entry.status}
+                              </TableCell>
+                              <TableCell
+                                sx={{
+                                  fontFamily: "monospace",
+                                  fontSize: 12,
+                                  color: "text.secondary",
+                                  borderColor: "divider",
+                                }}
+                              >
+                                {entry.resourceType}
+                              </TableCell>
+                              <TableCell
+                                sx={{
+                                  fontFamily: "monospace",
+                                  fontSize: 12,
+                                  color: "text.secondary",
+                                  borderColor: "divider",
+                                }}
+                              >
+                                {entry.durationMs}ms
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  ) : (
+                    <Typography variant="body2" sx={{ color: "text.disabled" }}>
+                      No network requests captured.
+                    </Typography>
+                  )}
+                </Box>
+              )}
+            </Paper>
 
             {check && (
               <Paper

@@ -1,24 +1,26 @@
 import crypto from "crypto";
-import pool from "../config/database";
+import { Op, QueryTypes } from "sequelize";
+import sequelize from "../config/database";
+import { Check as CheckModel, CheckRun as CheckRunModel } from "../models";
 import type { Check, CheckRun } from "../types/check";
 
 function generateHashId(): string {
   return crypto.randomBytes(16).toString("base64url");
 }
 
-function rowToCheck(row: Record<string, unknown>): Check {
+function modelToCheck(m: CheckModel): Check {
   return {
-    id: row.id as number,
-    hashId: row.hash_id as string,
-    name: row.name as string,
-    scriptContent: row.script_content as string,
-    environment: row.environment as string,
-    userId: row.user_id as string,
-    previousRunStatus: (row.previous_run_status as string) || null,
-    scheduleInterval: row.schedule_interval != null ? (row.schedule_interval as number) : null,
-    lastScheduledAt: row.last_scheduled_at ? (row.last_scheduled_at as Date) : null,
-    createdAt: row.created_at as Date,
-    updatedAt: row.updated_at as Date,
+    id: m.id,
+    hashId: m.hashId,
+    name: m.name,
+    scriptContent: m.scriptContent,
+    environment: m.environment,
+    userId: m.userId,
+    previousRunStatus: m.previousRunStatus || null,
+    scheduleInterval: m.scheduleInterval != null ? m.scheduleInterval : null,
+    lastScheduledAt: m.lastScheduledAt ? m.lastScheduledAt : null,
+    createdAt: m.createdAt,
+    updatedAt: m.updatedAt,
   };
 }
 
@@ -31,31 +33,29 @@ export async function createCheck(
   const hashId = generateHashId();
   const userId = "anonymous";
 
-  const result = await pool.query(
-    `INSERT INTO checks (hash_id, name, script_content, environment, user_id, schedule_interval)
-     VALUES ($1, $2, $3, $4, $5, $6)
-     RETURNING *`,
-    [hashId, name, scriptContent, environment, userId, scheduleInterval === undefined ? 5 : scheduleInterval],
-  );
+  const instance = await CheckModel.create({
+    hashId,
+    name,
+    scriptContent,
+    environment,
+    userId,
+    scheduleInterval: scheduleInterval === undefined ? 5 : scheduleInterval,
+  });
 
-  return rowToCheck(result.rows[0]);
+  return modelToCheck(instance);
 }
 
 export async function getCheckByHashId(hashId: string): Promise<Check | null> {
-  const result = await pool.query(
-    `SELECT * FROM checks WHERE hash_id = $1`,
-    [hashId],
-  );
-
-  if (result.rows.length === 0) return null;
-  return rowToCheck(result.rows[0]);
+  const instance = await CheckModel.findOne({ where: { hashId } });
+  if (!instance) return null;
+  return modelToCheck(instance);
 }
 
 export async function getAllChecks(): Promise<Check[]> {
-  const result = await pool.query(
-    `SELECT * FROM checks ORDER BY updated_at DESC`,
-  );
-  return result.rows.map(rowToCheck);
+  const instances = await CheckModel.findAll({
+    order: [["updated_at", "DESC"]],
+  });
+  return instances.map(modelToCheck);
 }
 
 export async function updateCheck(
@@ -65,32 +65,40 @@ export async function updateCheck(
   environment: string,
   scheduleInterval?: number | null,
 ): Promise<Check | null> {
-  const result = await pool.query(
-    `UPDATE checks SET name = $1, script_content = $2, environment = $3, schedule_interval = $4, updated_at = NOW()
-     WHERE hash_id = $5
-     RETURNING *`,
-    [name, scriptContent, environment, scheduleInterval ?? null, hashId],
-  );
+  const instance = await CheckModel.findOne({ where: { hashId } });
+  if (!instance) return null;
 
-  if (result.rows.length === 0) return null;
-  return rowToCheck(result.rows[0]);
+  instance.name = name;
+  instance.scriptContent = scriptContent;
+  instance.environment = environment;
+  instance.scheduleInterval = scheduleInterval ?? null;
+  await instance.save();
+
+  return modelToCheck(instance);
 }
 
 export async function updateRunStatus(hashId: string, status: string): Promise<void> {
-  await pool.query(
-    `UPDATE checks SET previous_run_status = $1 WHERE hash_id = $2`,
-    [status, hashId],
+  await CheckModel.update(
+    { previousRunStatus: status },
+    { where: { hashId } },
   );
 }
 
 export async function getChecksDueForInterval(intervalMinutes: number): Promise<Check[]> {
-  const result = await pool.query(
-    `SELECT * FROM checks
-     WHERE schedule_interval = $1
-       AND (last_scheduled_at IS NULL OR last_scheduled_at < NOW() - INTERVAL '1 minute' * $1)`,
-    [intervalMinutes],
-  );
-  return result.rows.map(rowToCheck);
+  const instances = await CheckModel.findAll({
+    where: {
+      scheduleInterval: intervalMinutes,
+      [Op.or]: [
+        { lastScheduledAt: null },
+        {
+          lastScheduledAt: {
+            [Op.lt]: sequelize.literal(`NOW() - INTERVAL '1 minute' * ${Number(intervalMinutes)}`),
+          },
+        },
+      ],
+    },
+  });
+  return instances.map(modelToCheck);
 }
 
 export async function recordCheckRun(
@@ -98,10 +106,7 @@ export async function recordCheckRun(
   status: string,
   durationMs: number | null,
 ): Promise<void> {
-  await pool.query(
-    `INSERT INTO check_runs (check_hash_id, status, duration_ms) VALUES ($1, $2, $3)`,
-    [checkHashId, status, durationMs],
-  );
+  await CheckRunModel.create({ checkHashId, status, durationMs });
 }
 
 export async function getRecentRunsByCheckIds(
@@ -111,31 +116,40 @@ export async function getRecentRunsByCheckIds(
   const result = new Map<string, CheckRun[]>();
   if (hashIds.length === 0) return result;
 
-  const rows = await pool.query(
+  const rows = await sequelize.query<{
+    id: number;
+    check_hash_id: string;
+    status: string;
+    duration_ms: number | null;
+    created_at: Date;
+  }>(
     `SELECT cr.*
-     FROM unnest($1::text[]) AS cid(hash_id)
+     FROM unnest(:hashIds::text[]) AS cid(hash_id)
      CROSS JOIN LATERAL (
        SELECT id, check_hash_id, status, duration_ms, created_at
        FROM check_runs
        WHERE check_hash_id = cid.hash_id
        ORDER BY created_at DESC
-       LIMIT $2
+       LIMIT :limit
      ) cr
      ORDER BY cr.check_hash_id, cr.created_at ASC`,
-    [hashIds, limit],
+    {
+      replacements: { hashIds, limit },
+      type: QueryTypes.SELECT,
+    },
   );
 
-  for (const row of rows.rows) {
-    const hashId = row.check_hash_id as string;
+  for (const row of rows) {
+    const hashId = row.check_hash_id;
     if (!result.has(hashId)) {
       result.set(hashId, []);
     }
     result.get(hashId)!.push({
-      id: row.id as number,
+      id: row.id,
       checkHashId: hashId,
-      status: row.status as string,
-      durationMs: row.duration_ms != null ? (row.duration_ms as number) : null,
-      createdAt: row.created_at as Date,
+      status: row.status,
+      durationMs: row.duration_ms != null ? row.duration_ms : null,
+      createdAt: row.created_at,
     });
   }
 
@@ -144,8 +158,8 @@ export async function getRecentRunsByCheckIds(
 
 export async function markChecksScheduled(hashIds: string[]): Promise<void> {
   if (hashIds.length === 0) return;
-  await pool.query(
-    `UPDATE checks SET last_scheduled_at = NOW() WHERE hash_id = ANY($1)`,
-    [hashIds],
+  await CheckModel.update(
+    { lastScheduledAt: new Date() },
+    { where: { hashId: { [Op.in]: hashIds } } },
   );
 }

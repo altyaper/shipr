@@ -1,0 +1,76 @@
+import { DataTypes, Model, Sequelize } from "sequelize";
+
+export class Check extends Model {
+  declare id: number;
+  declare hashId: string;
+  declare name: string;
+  declare scriptContent: string;
+  declare environment: string;
+  declare userId: string;
+  declare previousRunStatus: string | null;
+  declare scheduleInterval: number | null;
+  declare lastScheduledAt: Date | null;
+  declare createdAt: Date;
+  declare updatedAt: Date;
+}
+
+export function initCheck(sequelize: Sequelize): typeof Check {
+  Check.init(
+    {
+      id: {
+        type: DataTypes.INTEGER,
+        autoIncrement: true,
+        primaryKey: true,
+      },
+      hashId: {
+        type: DataTypes.STRING(32),
+        unique: true,
+        allowNull: false,
+        field: "hash_id",
+      },
+      name: {
+        type: DataTypes.STRING(255),
+        allowNull: false,
+      },
+      scriptContent: {
+        type: DataTypes.TEXT,
+        allowNull: false,
+        field: "script_content",
+      },
+      environment: {
+        type: DataTypes.STRING(50),
+        allowNull: false,
+        defaultValue: "production",
+      },
+      userId: {
+        type: DataTypes.STRING(255),
+        allowNull: false,
+        defaultValue: "anonymous",
+        field: "user_id",
+      },
+      previousRunStatus: {
+        type: DataTypes.STRING,
+        allowNull: true,
+        field: "previous_run_status",
+      },
+      scheduleInterval: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+        field: "schedule_interval",
+      },
+      lastScheduledAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+        field: "last_scheduled_at",
+      },
+    },
+    {
+      sequelize,
+      tableName: "checks",
+      underscored: true,
+      timestamps: true,
+    },
+  );
+
+  return Check;
+}

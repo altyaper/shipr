@@ -215,12 +215,14 @@ declare module "@playwright/test" {
   }
 
   interface PlaywrightExpect {
-    (value: any): ExpectMatchers;
-    (page: Page): PageExpectMatchers;
-    (locator: Locator): LocatorExpectMatchers;
-    (response: Response | APIResponse): ResponseExpectMatchers;
-    soft(value: any): ExpectMatchers;
-    poll(callback: () => any, options?: { timeout?: number; intervals?: number[] }): ExpectMatchers;
+    (value: any, messageOrOptions?: string | { message?: string }): ExpectMatchers;
+    (page: Page, messageOrOptions?: string | { message?: string }): PageExpectMatchers;
+    (locator: Locator, messageOrOptions?: string | { message?: string }): LocatorExpectMatchers;
+    (response: Response | APIResponse, messageOrOptions?: string | { message?: string }): ResponseExpectMatchers;
+    soft(value: any, messageOrOptions?: string | { message?: string }): ExpectMatchers;
+    poll(callback: () => any, messageOrOptions?: string | { message?: string; timeout?: number; intervals?: number[] }): ExpectMatchers;
+    extend<T extends Record<string, (...args: any[]) => any>>(matchers: T): PlaywrightExpect;
+    configure(configuration: { message?: string; timeout?: number; soft?: boolean }): PlaywrightExpect;
   }
 
   interface ExpectMatchers {

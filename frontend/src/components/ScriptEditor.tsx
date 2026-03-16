@@ -21,7 +21,7 @@ const handleBeforeMount: BeforeMount = (monaco) => {
 
   monaco.languages.typescript.typescriptDefaults.addExtraLib(
     PLAYWRIGHT_TYPES,
-    "file:///node_modules/@playwright/test/index.d.ts",
+    "file:///node_modules/@playwright/types/test.d.ts",
   );
 
   monaco.languages.typescript.typescriptDefaults.addExtraLib(
@@ -64,6 +64,7 @@ export default function ScriptEditor({ value, onChange, disabled }: ScriptEditor
           wordWrap: "on",
           padding: { top: 12 },
           automaticLayout: true,
+          fixedOverflowWidgets: true,
         }}
       />
     </Box>

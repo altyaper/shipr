@@ -62,11 +62,13 @@ export default function CheckPage() {
   }, [selectedBucketIndex]);
 
   const filteredRuns = useMemo(() => {
-    if (!selectedBucket) return allRuns;
-    return allRuns.filter((r) => {
-      const t = new Date(r.createdAt).getTime();
-      return t >= selectedBucket.startMs && t < selectedBucket.endMs;
-    });
+    const runs = selectedBucket
+      ? allRuns.filter((r) => {
+          const t = new Date(r.createdAt).getTime();
+          return t >= selectedBucket.startMs && t < selectedBucket.endMs;
+        })
+      : allRuns;
+    return [...runs].reverse();
   }, [allRuns, selectedBucket]);
 
   const handleRunNow = async () => {

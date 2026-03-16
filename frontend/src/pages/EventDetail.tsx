@@ -199,7 +199,6 @@ export default function EventDetail() {
                   "& .MuiTabs-indicator": { bgcolor: "success.main" },
                 }}
               >
-                <Tab label="Logs" />
                 <Tab
                   label={`Console${event.consoleLogs?.length ? ` (${event.consoleLogs.length})` : ""}`}
                 />
@@ -208,40 +207,8 @@ export default function EventDetail() {
                 />
               </Tabs>
 
-              {/* Logs tab */}
-              {activeTab === 0 && event.logs && (
-                <Box sx={{ p: 3 }}>
-                  <Box
-                    sx={{
-                      bgcolor: "#010409",
-                      borderRadius: 1,
-                      border: 1,
-                      borderColor: "divider",
-                      p: 2,
-                      maxHeight: 500,
-                      overflow: "auto",
-                    }}
-                  >
-                    <Typography
-                      variant="body2"
-                      component="pre"
-                      sx={{
-                        fontFamily: "monospace",
-                        fontSize: 12,
-                        whiteSpace: "pre-wrap",
-                        wordBreak: "break-all",
-                        color: "text.secondary",
-                        m: 0,
-                      }}
-                    >
-                      {event.logs}
-                    </Typography>
-                  </Box>
-                </Box>
-              )}
-
               {/* Console tab */}
-              {activeTab === 1 && (
+              {activeTab === 0 && (
                 <Box sx={{ p: 3 }}>
                   {event.consoleLogs && event.consoleLogs.length > 0 ? (
                     <Box
@@ -326,7 +293,7 @@ export default function EventDetail() {
               )}
 
               {/* Network tab */}
-              {activeTab === 2 && (
+              {activeTab === 1 && (
                 <Box sx={{ p: 3 }}>
                   {event.networkLogs && event.networkLogs.length > 0 ? (
                     <TableContainer
@@ -438,6 +405,43 @@ export default function EventDetail() {
                 </Box>
               )}
             </Paper>
+
+            {event.logs && (
+              <Paper
+                elevation={0}
+                sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider", mb: 3, p: 3 }}
+              >
+                <Typography variant="h6" sx={{ fontWeight: 600, mb: 2, fontSize: 16 }}>
+                  Logs
+                </Typography>
+                <Box
+                  sx={{
+                    bgcolor: "#010409",
+                    borderRadius: 1,
+                    border: 1,
+                    borderColor: "divider",
+                    p: 2,
+                    maxHeight: 500,
+                    overflow: "auto",
+                  }}
+                >
+                  <Typography
+                    variant="body2"
+                    component="pre"
+                    sx={{
+                      fontFamily: "monospace",
+                      fontSize: 12,
+                      whiteSpace: "pre-wrap",
+                      wordBreak: "break-all",
+                      color: "text.secondary",
+                      m: 0,
+                    }}
+                  >
+                    {event.logs}
+                  </Typography>
+                </Box>
+              </Paper>
+            )}
 
             {check && (
               <Paper

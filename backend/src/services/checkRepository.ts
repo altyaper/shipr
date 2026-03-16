@@ -1,4 +1,4 @@
-import crypto from "crypto";
+import { v4 as uuidv4 } from "uuid";
 import { Op, QueryTypes } from "sequelize";
 import sequelize from "../config/database";
 import { Check as CheckModel, CheckRun as CheckRunModel } from "../models";
@@ -6,7 +6,7 @@ import type { Check, CheckRun } from "../types/check";
 import type { PlaywrightTestReport } from "../types/job";
 
 function generateHashId(): string {
-  return crypto.randomBytes(16).toString("base64url");
+  return uuidv4();
 }
 
 function modelToCheck(m: CheckModel): Check {
@@ -109,7 +109,8 @@ export async function recordCheckRun(
   logs?: string,
   report?: PlaywrightTestReport,
 ): Promise<void> {
-  await CheckRunModel.create({ checkHashId, status, durationMs, logs, report });
+  const hashId = generateHashId();
+  await CheckRunModel.create({ hashId, checkHashId, status, durationMs, logs, report });
 }
 
 export async function getCheckRunById(runId: number): Promise<CheckRun | null> {
@@ -117,6 +118,7 @@ export async function getCheckRunById(runId: number): Promise<CheckRun | null> {
   if (!instance) return null;
   return {
     id: instance.id,
+    hashId: instance.hashId,
     checkHashId: instance.checkHashId,
     status: instance.status,
     durationMs: instance.durationMs,
@@ -135,6 +137,7 @@ export async function getRecentRunsByCheckIds(
 
   const rows = await sequelize.query<{
     id: number;
+    hash_id: string;
     check_hash_id: string;
     status: string;
     duration_ms: number | null;
@@ -143,7 +146,7 @@ export async function getRecentRunsByCheckIds(
     `SELECT cr.*
      FROM unnest(ARRAY[:hashIds]::text[]) AS cid(hash_id)
      CROSS JOIN LATERAL (
-       SELECT id, check_hash_id, status, duration_ms, created_at
+       SELECT id, hash_id, check_hash_id, status, duration_ms, created_at
        FROM check_runs
        WHERE check_hash_id = cid.hash_id
        ORDER BY created_at DESC
@@ -157,13 +160,14 @@ export async function getRecentRunsByCheckIds(
   );
 
   for (const row of rows) {
-    const hashId = row.check_hash_id;
-    if (!result.has(hashId)) {
-      result.set(hashId, []);
+    const checkHashId = row.check_hash_id;
+    if (!result.has(checkHashId)) {
+      result.set(checkHashId, []);
     }
-    result.get(hashId)!.push({
+    result.get(checkHashId)!.push({
       id: row.id,
-      checkHashId: hashId,
+      hashId: row.hash_id,
+      checkHashId,
       status: row.status,
       durationMs: row.duration_ms != null ? row.duration_ms : null,
       createdAt: row.created_at,
@@ -183,6 +187,7 @@ export async function markChecksScheduled(hashIds: string[]): Promise<void> {
 
 export interface CheckEvent {
   id: number;
+  hashId: string;
   checkHashId: string;
   checkName: string;
   checkEnvironment: string;
@@ -195,6 +200,7 @@ export interface CheckEvent {
 export async function getEvents(): Promise<CheckEvent[]> {
   const rows = await sequelize.query<{
     id: number;
+    hash_id: string;
     check_hash_id: string;
     check_name: string;
     check_environment: string;
@@ -204,6 +210,7 @@ export async function getEvents(): Promise<CheckEvent[]> {
     created_at: Date;
   }>(
     `SELECT cr.id,
+            cr.hash_id,
             cr.check_hash_id,
             c.name  AS check_name,
             c.environment AS check_environment,
@@ -220,6 +227,7 @@ export async function getEvents(): Promise<CheckEvent[]> {
 
   return rows.map((r) => ({
     id: r.id,
+    hashId: r.hash_id,
     checkHashId: r.check_hash_id,
     checkName: r.check_name,
     checkEnvironment: r.check_environment,
@@ -228,4 +236,48 @@ export async function getEvents(): Promise<CheckEvent[]> {
     logs: r.logs,
     createdAt: r.created_at,
   }));
+}
+
+export async function getEventByHashId(hashId: string): Promise<CheckEvent | null> {
+  const rows = await sequelize.query<{
+    id: number;
+    hash_id: string;
+    check_hash_id: string;
+    check_name: string;
+    check_environment: string;
+    status: string;
+    duration_ms: number | null;
+    logs: string | null;
+    created_at: Date;
+  }>(
+    `SELECT cr.id,
+            cr.hash_id,
+            cr.check_hash_id,
+            c.name  AS check_name,
+            c.environment AS check_environment,
+            cr.status,
+            cr.duration_ms,
+            cr.logs,
+            cr.created_at
+     FROM check_runs cr
+     JOIN checks c ON c.hash_id = cr.check_hash_id
+     WHERE cr.hash_id = :hashId
+     LIMIT 1`,
+    { replacements: { hashId }, type: QueryTypes.SELECT },
+  );
+
+  if (rows.length === 0) return null;
+
+  const r = rows[0];
+  return {
+    id: r.id,
+    hashId: r.hash_id,
+    checkHashId: r.check_hash_id,
+    checkName: r.check_name,
+    checkEnvironment: r.check_environment,
+    status: r.status,
+    durationMs: r.duration_ms,
+    logs: r.logs,
+    createdAt: r.created_at,
+  };
 }

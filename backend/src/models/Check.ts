@@ -23,7 +23,7 @@ export function initCheck(sequelize: Sequelize): typeof Check {
         primaryKey: true,
       },
       hashId: {
-        type: DataTypes.STRING(32),
+        type: DataTypes.STRING(64),
         unique: true,
         allowNull: false,
         field: "hash_id",

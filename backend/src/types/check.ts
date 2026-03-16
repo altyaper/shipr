@@ -28,6 +28,7 @@ export interface CreateCheckResponse {
 
 export interface CheckRun {
   id: number;
+  hashId: string;
   checkHashId: string;
   status: string;
   durationMs: number | null;

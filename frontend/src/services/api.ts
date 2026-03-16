@@ -103,6 +103,7 @@ export async function getCheck(hashId: string): Promise<SavedCheck> {
 
 export interface CheckEvent {
   id: number;
+  hashId: string;
   checkHashId: string;
   checkName: string;
   checkEnvironment: string;
@@ -114,5 +115,10 @@ export interface CheckEvent {
 
 export async function listEvents(): Promise<CheckEvent[]> {
   const { data } = await client.get<CheckEvent[]>("/events");
+  return data;
+}
+
+export async function getEvent(hashId: string): Promise<CheckEvent> {
+  const { data } = await client.get<CheckEvent>(`/events/${hashId}`);
   return data;
 }

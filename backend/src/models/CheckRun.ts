@@ -3,6 +3,7 @@ import type { PlaywrightTestReport } from "../types/job";
 
 export class CheckRun extends Model {
   declare id: number;
+  declare hashId: string;
   declare checkHashId: string;
   declare status: string;
   declare durationMs: number | null;
@@ -19,8 +20,14 @@ export function initCheckRun(sequelize: Sequelize): typeof CheckRun {
         autoIncrement: true,
         primaryKey: true,
       },
+      hashId: {
+        type: DataTypes.STRING(64),
+        allowNull: false,
+        unique: true,
+        field: "hash_id",
+      },
       checkHashId: {
-        type: DataTypes.STRING(32),
+        type: DataTypes.STRING(64),
         allowNull: false,
         field: "check_hash_id",
         references: {

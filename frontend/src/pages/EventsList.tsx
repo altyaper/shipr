@@ -13,8 +13,6 @@ import TableRow from "@mui/material/TableRow";
 import Chip from "@mui/material/Chip";
 import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
-import Collapse from "@mui/material/Collapse";
-import IconButton from "@mui/material/IconButton";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import AddIcon from "@mui/icons-material/Add";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
@@ -22,8 +20,6 @@ import CancelIcon from "@mui/icons-material/Cancel";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 import { useQuery } from "@tanstack/react-query";
 import { listEvents, type CheckEvent } from "../services/api";
 
@@ -49,37 +45,15 @@ function formatDuration(ms: number | null): string {
 }
 
 function EventRow({ event }: { event: CheckEvent }) {
-  const [open, setOpen] = useState(false);
-
   return (
     <>
       <TableRow
         hover
-        sx={{ cursor: "pointer", "&:last-child td": { borderBottom: event.logs && open ? 1 : 0 } }}
+        sx={{ cursor: "pointer", "& td": { borderBottom: event.status === "failed" && event.logs ? 0 : undefined } }}
         onClick={() => {
-          if (event.logs) {
-            setOpen((v) => !v);
-          } else {
-            window.location.href = `/checks/${event.checkHashId}`;
-          }
+          window.location.href = `/events/${event.hashId}`;
         }}
       >
-        <TableCell sx={{ width: 40, pr: 0 }}>
-          {event.logs ? (
-            <IconButton
-              size="small"
-              onClick={(e) => {
-                e.stopPropagation();
-                setOpen((v) => !v);
-              }}
-              sx={{ color: "text.secondary" }}
-            >
-              {open ? <KeyboardArrowUpIcon fontSize="small" /> : <KeyboardArrowDownIcon fontSize="small" />}
-            </IconButton>
-          ) : (
-            <Box sx={{ width: 30 }} />
-          )}
-        </TableCell>
         <TableCell>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             {event.status === "completed" && (
@@ -132,39 +106,70 @@ function EventRow({ event }: { event: CheckEvent }) {
           </Typography>
         </TableCell>
       </TableRow>
-      {event.logs && (
+      {event.status === "failed" && event.logs && (
         <TableRow>
-          <TableCell colSpan={6} sx={{ py: 0, borderBottom: open ? 1 : 0, borderColor: "divider" }}>
-            <Collapse in={open} timeout="auto" unmountOnExit>
-              <Box
+          <TableCell colSpan={5} sx={{ pt: 0, pb: 1.5, px: 2 }}>
+            <Box
+              sx={{
+                position: "relative",
+                bgcolor: "#010409",
+                borderRadius: 1,
+                border: 1,
+                borderColor: "divider",
+                maxHeight: 120,
+                overflow: "hidden",
+              }}
+            >
+              <Typography
+                variant="body2"
+                component="pre"
                 sx={{
-                  py: 1.5,
-                  px: 2,
-                  my: 1,
-                  bgcolor: "#010409",
-                  borderRadius: 1,
-                  border: 1,
-                  borderColor: "divider",
-                  maxHeight: 240,
-                  overflow: "auto",
+                  fontFamily: "monospace",
+                  fontSize: 11,
+                  lineHeight: 1.5,
+                  whiteSpace: "pre-wrap",
+                  wordBreak: "break-all",
+                  color: "text.secondary",
+                  m: 0,
+                  px: 1.5,
+                  py: 1,
                 }}
               >
-                <Typography
-                  variant="body2"
-                  component="pre"
+                {event.logs}
+              </Typography>
+              <Box
+                sx={{
+                  position: "absolute",
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  height: 48,
+                  background: "linear-gradient(transparent, #010409)",
+                  display: "flex",
+                  alignItems: "flex-end",
+                  justifyContent: "center",
+                  pb: 0.5,
+                }}
+              >
+                <Button
+                  size="small"
+                  href={`/events/${event.hashId}`}
+                  onClick={(e: React.MouseEvent) => e.stopPropagation()}
                   sx={{
-                    fontFamily: "monospace",
-                    fontSize: 12,
-                    whiteSpace: "pre-wrap",
-                    wordBreak: "break-all",
+                    textTransform: "none",
                     color: "text.secondary",
-                    m: 0,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    minHeight: 0,
+                    py: 0.25,
+                    px: 1.5,
+                    "&:hover": { color: "text.primary", bgcolor: "action.hover" },
                   }}
                 >
-                  {event.logs}
-                </Typography>
+                  Show more
+                </Button>
               </Box>
-            </Collapse>
+            </Box>
           </TableCell>
         </TableRow>
       )}
@@ -284,7 +289,6 @@ export default function EventsList() {
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell sx={{ width: 40, pr: 0 }} />
                   <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Check Name</TableCell>
                   <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Environment</TableCell>
                   <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Status</TableCell>

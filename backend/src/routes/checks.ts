@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { createJob, getJob } from "../services/jobStore";
 import { addPlaywrightJob } from "../queue/jobQueue";
-import { createCheck, updateCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents } from "../services/checkRepository";
+import { createCheck, updateCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId } from "../services/checkRepository";
 import { validateScript } from "../services/scriptValidator";
 import type { Job } from "../types/job";
 import type { CreateCheckRequest } from "../types/check";
@@ -71,6 +71,7 @@ router.get("/events", async (_req: Request, res: Response) => {
     res.json(
       events.map((e) => ({
         id: e.id,
+        hashId: e.hashId,
         checkHashId: e.checkHashId,
         checkName: e.checkName,
         checkEnvironment: e.checkEnvironment,
@@ -83,6 +84,34 @@ router.get("/events", async (_req: Request, res: Response) => {
   } catch (err) {
     console.error("[events] Failed to list events:", err);
     res.status(500).json({ error: "Failed to list events" });
+  }
+});
+
+// GET /api/events/:hashId — retrieve a single event by its hash ID
+router.get("/events/:hashId", async (req: Request, res: Response) => {
+  const hashId = req.params.hashId as string;
+
+  try {
+    const event = await getEventByHashId(hashId);
+    if (!event) {
+      res.status(404).json({ error: "Event not found" });
+      return;
+    }
+
+    res.json({
+      id: event.id,
+      hashId: event.hashId,
+      checkHashId: event.checkHashId,
+      checkName: event.checkName,
+      checkEnvironment: event.checkEnvironment,
+      status: event.status,
+      durationMs: event.durationMs,
+      logs: event.logs,
+      createdAt: event.createdAt.toISOString(),
+    });
+  } catch (err) {
+    console.error("[events] Failed to get event:", err);
+    res.status(500).json({ error: "Failed to get event" });
   }
 });
 

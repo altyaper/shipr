@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider, createTheme, CssBaseline } from "@mui/material";
 import Playground from "./pages/Playground";
 import ChecksList from "./pages/ChecksList";
+import EventsList from "./pages/EventsList";
 
 const darkTheme = createTheme({
   palette: {
@@ -35,6 +36,7 @@ const queryClient = new QueryClient({
 function Router() {
   const path = window.location.pathname;
   if (path === "/playground" || path.startsWith("/checks/")) return <Playground />;
+  if (path === "/events") return <EventsList />;
   return <ChecksList />;
 }
 

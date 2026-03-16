@@ -12,6 +12,13 @@ import type {
   TestStep,
 } from "../types/job";
 
+// eslint-disable-next-line no-control-regex
+const ANSI_RE = /\x1b\[[0-9;]*m/g;
+
+function stripAnsi(text: string): string {
+  return text.replace(ANSI_RE, "");
+}
+
 const DOCKER_IMAGE = "artprod.dev.bloomberg.com/ds/playwright:1.52";
 const CONTAINER_WORK_DIR = "/app/tests";
 
@@ -237,7 +244,7 @@ export function executePlaywrightJobAsync(
         updateRunStatus(checkHashId, status).catch((err) =>
           console.error("[runner] Failed to update check run status:", err),
         );
-        recordCheckRun(checkHashId, status, durationMs).catch((err) =>
+        recordCheckRun(checkHashId, status, durationMs, stripAnsi(output), report).catch((err) =>
           console.error("[runner] Failed to record check run:", err),
         );
       }
@@ -265,7 +272,7 @@ export function executePlaywrightJobAsync(
         updateRunStatus(checkHashId, "failed").catch((e) =>
           console.error("[runner] Failed to update check run status:", e),
         );
-        recordCheckRun(checkHashId, "failed", durationMs).catch((e) =>
+        recordCheckRun(checkHashId, "failed", durationMs, stripAnsi(errorLogs)).catch((e) =>
           console.error("[runner] Failed to record check run:", e),
         );
       }

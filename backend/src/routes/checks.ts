@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { createJob, getJob } from "../services/jobStore";
 import { addPlaywrightJob } from "../queue/jobQueue";
-import { createCheck, updateCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds } from "../services/checkRepository";
+import { createCheck, updateCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents } from "../services/checkRepository";
 import { validateScript } from "../services/scriptValidator";
 import type { Job } from "../types/job";
 import type { CreateCheckRequest } from "../types/check";
@@ -62,6 +62,28 @@ router.get("/job/:jobId", (req: Request, res: Response) => {
     error: job.error || undefined,
     report: job.report || undefined,
   });
+});
+
+// GET /api/events — list recent check run events
+router.get("/events", async (_req: Request, res: Response) => {
+  try {
+    const events = await getEvents();
+    res.json(
+      events.map((e) => ({
+        id: e.id,
+        checkHashId: e.checkHashId,
+        checkName: e.checkName,
+        checkEnvironment: e.checkEnvironment,
+        status: e.status,
+        durationMs: e.durationMs,
+        logs: e.logs,
+        createdAt: e.createdAt.toISOString(),
+      })),
+    );
+  } catch (err) {
+    console.error("[events] Failed to list events:", err);
+    res.status(500).json({ error: "Failed to list events" });
+  }
 });
 
 // POST /api/checks — save a check
@@ -145,6 +167,44 @@ router.get("/checks", async (_req: Request, res: Response) => {
   } catch (err) {
     console.error("[checks] Failed to list checks:", err);
     res.status(500).json({ error: "Failed to list checks" });
+  }
+});
+
+// GET /api/checks/:hashId/runs/:runId — retrieve a single run's full event data
+router.get("/checks/:hashId/runs/:runId", async (req: Request, res: Response) => {
+  const hashId = req.params.hashId as string;
+  const runIdNum = Number(req.params.runId);
+
+  if (!Number.isInteger(runIdNum) || runIdNum <= 0) {
+    res.status(400).json({ error: "Invalid run ID" });
+    return;
+  }
+
+  try {
+    const check = await getCheckByHashId(hashId);
+    if (!check) {
+      res.status(404).json({ error: "Check not found" });
+      return;
+    }
+
+    const run = await getCheckRunById(runIdNum);
+    if (!run || run.checkHashId !== hashId) {
+      res.status(404).json({ error: "Run not found" });
+      return;
+    }
+
+    res.json({
+      id: run.id,
+      checkHashId: run.checkHashId,
+      status: run.status,
+      durationMs: run.durationMs,
+      logs: run.logs,
+      report: run.report,
+      createdAt: run.createdAt,
+    });
+  } catch (err) {
+    console.error("[checks] Failed to get check run:", err);
+    res.status(500).json({ error: "Failed to get check run" });
   }
 });
 

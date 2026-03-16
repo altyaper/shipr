@@ -1,3 +1,5 @@
+import type { PlaywrightTestReport } from "./job";
+
 export interface Check {
   id: number;
   hashId: string;
@@ -29,6 +31,8 @@ export interface CheckRun {
   checkHashId: string;
   status: string;
   durationMs: number | null;
+  logs?: string;
+  report?: PlaywrightTestReport;
   createdAt: Date;
 }
 

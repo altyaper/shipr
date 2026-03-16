@@ -89,9 +89,25 @@ export default function ChecksList() {
       <AppBar position="static" elevation={0} sx={{ bgcolor: "#161b22", borderBottom: 1, borderColor: "divider" }}>
         <Toolbar variant="dense">
           <MonitorHeartIcon sx={{ mr: 1.5, color: "success.main" }} />
-          <Typography variant="h6" sx={{ fontWeight: 700, fontSize: 16, letterSpacing: 0.5, flex: 1 }}>
+          <Typography variant="h6" sx={{ fontWeight: 700, fontSize: 16, letterSpacing: 0.5 }}>
             Shipr
           </Typography>
+          <Box sx={{ display: "flex", gap: 1, ml: 3, flex: 1 }}>
+            <Button
+              size="small"
+              href="/"
+              sx={{ textTransform: "none", fontWeight: 600, color: "text.primary" }}
+            >
+              Checks
+            </Button>
+            <Button
+              size="small"
+              href="/events"
+              sx={{ textTransform: "none", fontWeight: 600, color: "text.secondary", "&:hover": { color: "text.primary" } }}
+            >
+              Events
+            </Button>
+          </Box>
           <Button
             variant="contained"
             color="success"

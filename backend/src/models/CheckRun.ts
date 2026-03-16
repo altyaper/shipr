@@ -1,10 +1,13 @@
 import { DataTypes, Model, Sequelize } from "sequelize";
+import type { PlaywrightTestReport } from "../types/job";
 
 export class CheckRun extends Model {
   declare id: number;
   declare checkHashId: string;
   declare status: string;
   declare durationMs: number | null;
+  declare logs: string | null;
+  declare report: PlaywrightTestReport | null;
   declare createdAt: Date;
 }
 
@@ -34,6 +37,14 @@ export function initCheckRun(sequelize: Sequelize): typeof CheckRun {
         type: DataTypes.INTEGER,
         allowNull: true,
         field: "duration_ms",
+      },
+      logs: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+      },
+      report: {
+        type: DataTypes.JSONB,
+        allowNull: true,
       },
     },
     {

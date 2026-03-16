@@ -98,3 +98,21 @@ export async function getCheck(hashId: string): Promise<SavedCheck> {
   const { data } = await client.get<SavedCheck>(`/checks/${hashId}`);
   return data;
 }
+
+// --- Events ---
+
+export interface CheckEvent {
+  id: number;
+  checkHashId: string;
+  checkName: string;
+  checkEnvironment: string;
+  status: string;
+  durationMs: number | null;
+  logs: string | null;
+  createdAt: string;
+}
+
+export async function listEvents(): Promise<CheckEvent[]> {
+  const { data } = await client.get<CheckEvent[]>("/events");
+  return data;
+}

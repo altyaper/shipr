@@ -15,7 +15,6 @@ import Popover from "@mui/material/Popover";
 import Slider from "@mui/material/Slider";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import AssessmentIcon from "@mui/icons-material/Assessment";
-import HomeIcon from "@mui/icons-material/Home";
 import SettingsIcon from "@mui/icons-material/Settings";
 import ScriptEditor, { DEFAULT_SCRIPT } from "../components/ScriptEditor";
 import RunButton from "../components/RunButton";
@@ -147,9 +146,22 @@ export default function Playground() {
           <Typography variant="h6" sx={{ fontWeight: 700, fontSize: 16, letterSpacing: 0.5 }}>
             Shipr
           </Typography>
-          <Typography variant="caption" sx={{ ml: 1, color: "text.disabled", flex: 1 }}>
-            Synthetic Monitoring
-          </Typography>
+          <Box sx={{ display: "flex", gap: 1, ml: 3, flex: 1 }}>
+            <Button
+              size="small"
+              href="/"
+              sx={{ textTransform: "none", fontWeight: 600, color: "text.secondary", "&:hover": { color: "text.primary" } }}
+            >
+              Checks
+            </Button>
+            <Button
+              size="small"
+              href="/events"
+              sx={{ textTransform: "none", fontWeight: 600, color: "text.secondary", "&:hover": { color: "text.primary" } }}
+            >
+              Events
+            </Button>
+          </Box>
           <Tooltip title="Settings">
             <IconButton
               size="small"
@@ -157,15 +169,6 @@ export default function Playground() {
               onClick={(e) => setSettingsAnchor(settingsAnchor ? null : e.currentTarget)}
             >
               <SettingsIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title="All Checks">
-            <IconButton
-              size="small"
-              sx={{ color: "text.secondary", "&:hover": { color: "text.primary" } }}
-              onClick={() => { window.location.href = "/"; }}
-            >
-              <HomeIcon fontSize="small" />
             </IconButton>
           </Tooltip>
         </Toolbar>

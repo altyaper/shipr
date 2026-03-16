@@ -3,6 +3,7 @@ import { Op, QueryTypes } from "sequelize";
 import sequelize from "../config/database";
 import { Check as CheckModel, CheckRun as CheckRunModel } from "../models";
 import type { Check, CheckRun } from "../types/check";
+import type { PlaywrightTestReport } from "../types/job";
 
 function generateHashId(): string {
   return crypto.randomBytes(16).toString("base64url");
@@ -105,8 +106,24 @@ export async function recordCheckRun(
   checkHashId: string,
   status: string,
   durationMs: number | null,
+  logs?: string,
+  report?: PlaywrightTestReport,
 ): Promise<void> {
-  await CheckRunModel.create({ checkHashId, status, durationMs });
+  await CheckRunModel.create({ checkHashId, status, durationMs, logs, report });
+}
+
+export async function getCheckRunById(runId: number): Promise<CheckRun | null> {
+  const instance = await CheckRunModel.findOne({ where: { id: runId } });
+  if (!instance) return null;
+  return {
+    id: instance.id,
+    checkHashId: instance.checkHashId,
+    status: instance.status,
+    durationMs: instance.durationMs,
+    logs: instance.logs ?? undefined,
+    report: instance.report ?? undefined,
+    createdAt: instance.createdAt,
+  };
 }
 
 export async function getRecentRunsByCheckIds(
@@ -162,4 +179,53 @@ export async function markChecksScheduled(hashIds: string[]): Promise<void> {
     { lastScheduledAt: new Date() },
     { where: { hashId: { [Op.in]: hashIds } } },
   );
+}
+
+export interface CheckEvent {
+  id: number;
+  checkHashId: string;
+  checkName: string;
+  checkEnvironment: string;
+  status: string;
+  durationMs: number | null;
+  logs: string | null;
+  createdAt: Date;
+}
+
+export async function getEvents(): Promise<CheckEvent[]> {
+  const rows = await sequelize.query<{
+    id: number;
+    check_hash_id: string;
+    check_name: string;
+    check_environment: string;
+    status: string;
+    duration_ms: number | null;
+    logs: string | null;
+    created_at: Date;
+  }>(
+    `SELECT cr.id,
+            cr.check_hash_id,
+            c.name  AS check_name,
+            c.environment AS check_environment,
+            cr.status,
+            cr.duration_ms,
+            cr.logs,
+            cr.created_at
+     FROM check_runs cr
+     JOIN checks c ON c.hash_id = cr.check_hash_id
+     ORDER BY cr.created_at DESC
+     LIMIT 100`,
+    { type: QueryTypes.SELECT },
+  );
+
+  return rows.map((r) => ({
+    id: r.id,
+    checkHashId: r.check_hash_id,
+    checkName: r.check_name,
+    checkEnvironment: r.check_environment,
+    status: r.status,
+    durationMs: r.duration_ms,
+    logs: r.logs,
+    createdAt: r.created_at,
+  }));
 }

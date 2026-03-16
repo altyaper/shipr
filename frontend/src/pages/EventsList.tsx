@@ -4,12 +4,6 @@ import AppBar from "@mui/material/AppBar";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import Paper from "@mui/material/Paper";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableContainer from "@mui/material/TableContainer";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
 import Chip from "@mui/material/Chip";
 import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
@@ -39,141 +33,141 @@ function timeAgo(iso: string): string {
 }
 
 function formatDuration(ms: number | null): string {
-  if (ms == null) return "—";
+  if (ms == null) return "\u2014";
   if (ms < 1000) return `${ms}ms`;
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
-function EventRow({ event }: { event: CheckEvent }) {
+function EventCard({ event }: { event: CheckEvent }) {
   return (
-    <>
-      <TableRow
-        hover
-        sx={{ cursor: "pointer", "& td": { borderBottom: event.status === "failed" && event.logs ? 0 : undefined } }}
-        onClick={() => {
-          window.location.href = `/events/${event.hashId}`;
-        }}
-      >
-        <TableCell>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            {event.status === "completed" && (
-              <CheckCircleIcon sx={{ fontSize: 18, color: "success.main", flexShrink: 0 }} />
-            )}
-            {event.status === "failed" && (
-              <CancelIcon sx={{ fontSize: 18, color: "error.main", flexShrink: 0 }} />
-            )}
-            {event.status !== "completed" && event.status !== "failed" && (
-              <Box sx={{ width: 18, height: 18, flexShrink: 0 }} />
-            )}
-            <Typography
-              variant="body2"
-              sx={{
-                fontWeight: 500,
-                color: "text.primary",
-                textDecoration: "none",
-                "&:hover": { textDecoration: "underline" },
-              }}
-              component="a"
-              href={`/checks/${event.checkHashId}`}
-              onClick={(e: React.MouseEvent) => e.stopPropagation()}
-            >
-              {event.checkName}
-            </Typography>
-          </Box>
-        </TableCell>
-        <TableCell>
-          <Typography variant="body2" sx={{ color: "text.secondary", textTransform: "capitalize" }}>
-            {event.checkEnvironment}
+    <Paper
+      elevation={0}
+      sx={{
+        bgcolor: "#0d1117",
+        border: 1,
+        borderColor: "divider",
+        p: 2,
+        cursor: "pointer",
+        transition: "border-color 0.15s",
+        "&:hover": { borderColor: "text.secondary" },
+      }}
+      onClick={() => {
+        window.location.href = `/events/${event.hashId}`;
+      }}
+    >
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: event.status === "failed" && event.logs ? 1.5 : 0 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+          {event.status === "completed" && (
+            <CheckCircleIcon sx={{ fontSize: 18, color: "success.main", flexShrink: 0 }} />
+          )}
+          {event.status === "failed" && (
+            <CancelIcon sx={{ fontSize: 18, color: "error.main", flexShrink: 0 }} />
+          )}
+          {event.status !== "completed" && event.status !== "failed" && (
+            <Box sx={{ width: 18, height: 18, flexShrink: 0 }} />
+          )}
+          <Typography
+            variant="body2"
+            sx={{
+              fontWeight: 600,
+              color: "text.primary",
+              textDecoration: "none",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              "&:hover": { textDecoration: "underline" },
+            }}
+            component="a"
+            href={`/checks/${event.checkHashId}`}
+            onClick={(e: React.MouseEvent) => e.stopPropagation()}
+          >
+            {event.checkName}
           </Typography>
-        </TableCell>
-        <TableCell>
           <Chip
             label={event.status}
             color={event.status === "completed" ? "success" : event.status === "failed" ? "error" : "default"}
             size="small"
             variant="outlined"
-            sx={{ textTransform: "capitalize" }}
+            sx={{ textTransform: "capitalize", flexShrink: 0 }}
           />
-        </TableCell>
-        <TableCell>
+        </Box>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0, ml: 2 }}>
+          <Typography variant="body2" sx={{ color: "text.secondary", textTransform: "capitalize" }}>
+            {event.checkEnvironment}
+          </Typography>
           <Typography variant="body2" sx={{ color: "text.secondary", fontFamily: "monospace", fontSize: 13 }}>
             {formatDuration(event.durationMs)}
           </Typography>
-        </TableCell>
-        <TableCell>
           <Typography variant="caption" sx={{ color: "text.secondary" }}>
             {timeAgo(event.createdAt)}
           </Typography>
-        </TableCell>
-      </TableRow>
+        </Box>
+      </Box>
+
       {event.status === "failed" && event.logs && (
-        <TableRow>
-          <TableCell colSpan={5} sx={{ pt: 0, pb: 1.5, px: 2 }}>
-            <Box
+        <Box
+          sx={{
+            position: "relative",
+            bgcolor: "#010409",
+            borderRadius: 1,
+            border: 1,
+            borderColor: "divider",
+            maxHeight: 180,
+            overflow: "hidden",
+          }}
+        >
+          <Typography
+            variant="body2"
+            component="pre"
+            sx={{
+              fontFamily: "monospace",
+              fontSize: 11,
+              lineHeight: 1.5,
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-all",
+              color: "text.secondary",
+              m: 0,
+              px: 1.5,
+              py: 1,
+            }}
+          >
+            {event.logs}
+          </Typography>
+          <Box
+            sx={{
+              position: "absolute",
+              bottom: 0,
+              left: 0,
+              right: 0,
+              height: 48,
+              background: "linear-gradient(transparent, #010409)",
+              display: "flex",
+              alignItems: "flex-end",
+              justifyContent: "center",
+              pb: 0.5,
+            }}
+          >
+            <Button
+              size="small"
+              href={`/events/${event.hashId}`}
+              onClick={(e: React.MouseEvent) => e.stopPropagation()}
               sx={{
-                position: "relative",
-                bgcolor: "#010409",
-                borderRadius: 1,
-                border: 1,
-                borderColor: "divider",
-                maxHeight: 120,
-                overflow: "hidden",
+                textTransform: "none",
+                color: "text.secondary",
+                fontSize: 11,
+                fontWeight: 600,
+                minHeight: 0,
+                py: 0.25,
+                px: 1.5,
+                "&:hover": { color: "text.primary", bgcolor: "action.hover" },
               }}
             >
-              <Typography
-                variant="body2"
-                component="pre"
-                sx={{
-                  fontFamily: "monospace",
-                  fontSize: 11,
-                  lineHeight: 1.5,
-                  whiteSpace: "pre-wrap",
-                  wordBreak: "break-all",
-                  color: "text.secondary",
-                  m: 0,
-                  px: 1.5,
-                  py: 1,
-                }}
-              >
-                {event.logs}
-              </Typography>
-              <Box
-                sx={{
-                  position: "absolute",
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  height: 48,
-                  background: "linear-gradient(transparent, #010409)",
-                  display: "flex",
-                  alignItems: "flex-end",
-                  justifyContent: "center",
-                  pb: 0.5,
-                }}
-              >
-                <Button
-                  size="small"
-                  href={`/events/${event.hashId}`}
-                  onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                  sx={{
-                    textTransform: "none",
-                    color: "text.secondary",
-                    fontSize: 11,
-                    fontWeight: 600,
-                    minHeight: 0,
-                    py: 0.25,
-                    px: 1.5,
-                    "&:hover": { color: "text.primary", bgcolor: "action.hover" },
-                  }}
-                >
-                  Show more
-                </Button>
-              </Box>
-            </Box>
-          </TableCell>
-        </TableRow>
+              Show more
+            </Button>
+          </Box>
+        </Box>
       )}
-    </>
+    </Paper>
   );
 }
 
@@ -285,24 +279,11 @@ export default function EventsList() {
         )}
 
         {filteredEvents.length > 0 && (
-          <TableContainer component={Paper} elevation={0} sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider" }}>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Check Name</TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Environment</TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Status</TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Duration</TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Time</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {filteredEvents.map((event) => (
-                  <EventRow key={event.id} event={event} />
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+            {filteredEvents.map((event) => (
+              <EventCard key={event.id} event={event} />
+            ))}
+          </Box>
         )}
 
         {events && events.length > 0 && filteredEvents.length === 0 && (

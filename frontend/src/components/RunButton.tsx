@@ -25,7 +25,7 @@ export default function RunButton({ onClick, loading, disabled }: RunButtonProps
       disabled={disabled}
       sx={{ fontWeight: 600, textTransform: "none", px: 3 }}
     >
-      {loading ? "Running..." : "Run Check"}
+      {loading ? "Scheduling..." : "Schedule now"}
     </Button>
   );
 }

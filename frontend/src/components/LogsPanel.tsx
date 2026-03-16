@@ -85,7 +85,7 @@ export default function LogsPanel({ logs, status }: LogsPanelProps) {
               variant="body2"
               sx={{ color: "text.disabled", fontFamily: "inherit" }}
             >
-              Click "Run Check" to execute your Playwright script...
+              Click "Schedule now" to execute your Playwright script...
             </Typography>
           )}
         </Box>

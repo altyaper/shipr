@@ -124,7 +124,7 @@ export async function getRecentRunsByCheckIds(
     created_at: Date;
   }>(
     `SELECT cr.*
-     FROM unnest(:hashIds::text[]) AS cid(hash_id)
+     FROM unnest(ARRAY[:hashIds]::text[]) AS cid(hash_id)
      CROSS JOIN LATERAL (
        SELECT id, check_hash_id, status, duration_ms, created_at
        FROM check_runs

@@ -202,25 +202,36 @@ router.get("/checks", async (_req: Request, res: Response) => {
 // GET /api/checks/:hashId/runs — list runs within a time window
 router.get("/checks/:hashId/runs", async (req: Request, res: Response) => {
   const hashId = req.params.hashId as string;
-  const period = (req.query.period as string) || "24h";
-
-  const periodMs: Record<string, number> = {
-    "1h": 60 * 60 * 1000,
-    "3h": 3 * 60 * 60 * 1000,
-    "24h": 24 * 60 * 60 * 1000,
-    "7d": 7 * 24 * 60 * 60 * 1000,
-    "30d": 30 * 24 * 60 * 60 * 1000,
-  };
-
-  const ms = periodMs[period];
-  if (!ms) {
-    res.status(400).json({ error: "Invalid period. Use 1h, 3h, 24h, 7d, or 30d" });
-    return;
-  }
 
   try {
-    const since = new Date(Date.now() - ms);
-    const runs = await getCheckRuns(hashId, since);
+    let since: Date;
+    let until: Date | undefined;
+
+    if (req.query.start && req.query.end) {
+      since = new Date(req.query.start as string);
+      until = new Date(req.query.end as string);
+      if (isNaN(since.getTime()) || isNaN(until.getTime())) {
+        res.status(400).json({ error: "Invalid start or end date" });
+        return;
+      }
+    } else {
+      const period = (req.query.period as string) || "24h";
+      const periodMs: Record<string, number> = {
+        "1h": 60 * 60 * 1000,
+        "3h": 3 * 60 * 60 * 1000,
+        "24h": 24 * 60 * 60 * 1000,
+        "7d": 7 * 24 * 60 * 60 * 1000,
+        "30d": 30 * 24 * 60 * 60 * 1000,
+      };
+      const ms = periodMs[period];
+      if (!ms) {
+        res.status(400).json({ error: "Invalid period. Use 1h, 3h, 24h, 7d, or 30d" });
+        return;
+      }
+      since = new Date(Date.now() - ms);
+    }
+
+    const runs = await getCheckRuns(hashId, since, until);
     res.json(
       runs.map((r) => ({
         status: r.status,

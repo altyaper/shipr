@@ -291,22 +291,32 @@ export interface CheckRunSummary {
 export async function getCheckRuns(
   checkHashId: string,
   since: Date,
+  until?: Date,
 ): Promise<CheckRunSummary[]> {
+  const query = until
+    ? `SELECT status, created_at, duration_ms
+       FROM check_runs
+       WHERE check_hash_id = :checkHashId
+         AND created_at >= :since
+         AND created_at <= :until
+       ORDER BY created_at ASC`
+    : `SELECT status, created_at, duration_ms
+       FROM check_runs
+       WHERE check_hash_id = :checkHashId
+         AND created_at >= :since
+       ORDER BY created_at ASC`;
+
+  const replacements: Record<string, string> = {
+    checkHashId,
+    since: since.toISOString(),
+  };
+  if (until) replacements.until = until.toISOString();
+
   const rows = await sequelize.query<{
     status: string;
     created_at: Date;
     duration_ms: number | null;
-  }>(
-    `SELECT status, created_at, duration_ms
-     FROM check_runs
-     WHERE check_hash_id = :checkHashId
-       AND created_at >= :since
-     ORDER BY created_at ASC`,
-    {
-      replacements: { checkHashId, since: since.toISOString() },
-      type: QueryTypes.SELECT,
-    },
-  );
+  }>(query, { replacements, type: QueryTypes.SELECT });
 
   return rows.map((r) => ({
     status: r.status,

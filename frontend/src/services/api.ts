@@ -116,6 +116,13 @@ export async function getCheckRuns(hashId: string, period: RunPeriod): Promise<C
   return data;
 }
 
+export async function getCheckRunsRange(hashId: string, start: string, end: string): Promise<CheckRunPoint[]> {
+  const { data } = await client.get<CheckRunPoint[]>(`/checks/${hashId}/runs`, {
+    params: { start, end },
+  });
+  return data;
+}
+
 // --- Events ---
 
 export interface CheckEvent {

@@ -15,7 +15,7 @@ import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import HourglassEmptyIcon from "@mui/icons-material/HourglassEmpty";
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { getCheck, runCheck, type CheckRunPoint } from "../services/api";
 import CheckRunsChart, { type BucketData } from "../components/CheckRunsChart";
 import { formatDuration, timeAgo } from "../utils/dateUtils";
@@ -33,6 +33,7 @@ function getStatusConfig(status: string) {
 
 export default function CheckPage() {
   const { hashId } = useParams<{ hashId: string }>();
+  const navigate = useNavigate();
 
   const { data: check, isLoading } = useQuery({
     queryKey: ["check", hashId],
@@ -195,8 +196,9 @@ export default function CheckPage() {
               const cfg = getStatusConfig(run.status);
               return (
                 <Paper
-                  key={i}
+                  key={run.hashId}
                   elevation={0}
+                  onClick={() => navigate(`/events/${run.hashId}`)}
                   sx={{
                     bgcolor: "#161b22",
                     border: 1,
@@ -208,6 +210,8 @@ export default function CheckPage() {
                     display: "flex",
                     alignItems: "center",
                     gap: 1,
+                    cursor: "pointer",
+                    "&:hover": { borderColor: "text.disabled" },
                   }}
                 >
                   <Box sx={{ color: cfg.color, display: "flex", alignItems: "center" }}>

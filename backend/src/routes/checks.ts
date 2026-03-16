@@ -234,6 +234,7 @@ router.get("/checks/:hashId/runs", async (req: Request, res: Response) => {
     const runs = await getCheckRuns(hashId, since, until);
     res.json(
       runs.map((r) => ({
+        hashId: r.hashId,
         status: r.status,
         durationMs: r.durationMs,
         createdAt: r.createdAt.toISOString(),

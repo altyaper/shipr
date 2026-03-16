@@ -7,8 +7,10 @@ import Paper from "@mui/material/Paper";
 import LinearProgress from "@mui/material/LinearProgress";
 import Popover from "@mui/material/Popover";
 import IconButton from "@mui/material/IconButton";
+import Button from "@mui/material/Button";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import CloseIcon from "@mui/icons-material/Close";
 import {
   BarChart,
   Bar,
@@ -24,7 +26,7 @@ import { getCheckRuns, getCheckRunsRange, type RunPeriod, type CheckRunPoint } f
 
 export type { RunPeriod, CheckRunPoint };
 
-type Mode = RunPeriod | "custom";
+type Mode = RunPeriod | "custom" | "today";
 
 const PERIODS: { value: RunPeriod; label: string }[] = [
   { value: "1h", label: "1hr" },
@@ -381,6 +383,20 @@ function CalendarRangePicker({ rangeStart, rangeEnd, onSelect }: CalendarRangePi
 
 // --------------- main component ---------------
 
+const toggleSx = {
+  textTransform: "none",
+  px: 1.5,
+  py: 0.25,
+  fontSize: 12,
+  fontWeight: 600,
+  color: "text.secondary",
+  borderColor: "divider",
+  "&.Mui-selected": {
+    bgcolor: "action.selected",
+    color: "text.primary",
+  },
+} as const;
+
 interface CheckRunsChartProps {
   checkHashId: string;
   selectedBucketIndex?: number | null;
@@ -396,17 +412,23 @@ export default function CheckRunsChart({ checkHashId, selectedBucketIndex, onBuc
   const customBtnRef = useRef<HTMLButtonElement>(null);
 
   const isCustom = mode === "custom";
+  const isToday = mode === "today";
+  const isRange = isCustom || isToday;
   const customValid = isCustom && rangeStart !== null && rangeEnd !== null && rangeStart < rangeEnd;
-  const customStartIso = customValid ? rangeStart!.toISOString() : "";
-  const customEndIso = customValid ? rangeEnd!.toISOString() : "";
+
+  const todayStart = useMemo(() => startOfDay(new Date()).toISOString(), [isToday]); // eslint-disable-line react-hooks/exhaustive-deps
+  const todayEnd = useMemo(() => new Date().toISOString(), [isToday]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const rangeStartIso = isCustom && customValid ? rangeStart!.toISOString() : isToday ? todayStart : "";
+  const rangeEndIso = isCustom && customValid ? rangeEnd!.toISOString() : isToday ? todayEnd : "";
 
   const { data: runs, isLoading } = useQuery({
     queryKey: isCustom
-      ? ["checkRuns", checkHashId, "custom", customStartIso, customEndIso]
+      ? ["checkRuns", checkHashId, "custom", rangeStartIso, rangeEndIso]
       : ["checkRuns", checkHashId, mode],
     queryFn: () =>
-      isCustom
-        ? getCheckRunsRange(checkHashId, customStartIso, customEndIso)
+      isRange
+        ? getCheckRunsRange(checkHashId, rangeStartIso, rangeEndIso)
         : getCheckRuns(checkHashId, mode as RunPeriod),
     enabled: !!checkHashId && (!isCustom || !!customValid),
   });
@@ -414,16 +436,16 @@ export default function CheckRunsChart({ checkHashId, selectedBucketIndex, onBuc
   const buckets = useMemo(() => {
     if (!runs) return [];
     let b: BucketData[];
-    if (isCustom && rangeStart && rangeEnd) {
-      b = bucketizeCustom(runs, rangeStart.getTime(), rangeEnd.getTime());
-    } else if (!isCustom) {
+    if (isRange && rangeStartIso && rangeEndIso) {
+      b = bucketizeCustom(runs, new Date(rangeStartIso).getTime(), new Date(rangeEndIso).getTime());
+    } else if (!isRange) {
       b = bucketize(runs, mode as RunPeriod);
     } else {
       return [];
     }
     onRunsLoaded?.(runs, mode);
     return b;
-  }, [runs, mode, isCustom, rangeStart, rangeEnd, onRunsLoaded]);
+  }, [runs, mode, isRange, rangeStartIso, rangeEndIso, onRunsLoaded]);
 
   const yTicks = useMemo(() => {
     let m = 0;
@@ -473,54 +495,48 @@ export default function CheckRunsChart({ checkHashId, selectedBucketIndex, onBuc
         <Typography variant="body1" sx={{ fontWeight: 600 }}>
           Run History
         </Typography>
-        <ToggleButtonGroup
-          value={mode}
-          exclusive
-          onChange={handleModeChange}
-          size="small"
-        >
-          <ToggleButton
-            ref={customBtnRef}
-            value="custom"
-            onClick={() => { if (isCustom) setPopoverOpen((o) => !o); }}
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <ToggleButtonGroup
+            value={mode}
+            exclusive
+            onChange={handleModeChange}
+            size="small"
+          >
+            <ToggleButton
+              ref={customBtnRef}
+              value="custom"
+              onClick={() => { if (isCustom) setPopoverOpen((o) => !o); }}
+              sx={toggleSx}
+            >
+              Custom
+            </ToggleButton>
+            <ToggleButton value="today" sx={toggleSx}>
+              Today
+            </ToggleButton>
+            {PERIODS.map((p) => (
+              <ToggleButton key={p.value} value={p.value} sx={toggleSx}>
+                {p.label}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+          <Button
+            size="small"
+            onClick={() => { setMode("24h"); setPopoverOpen(false); }}
+            startIcon={<CloseIcon sx={{ fontSize: 14 }} />}
             sx={{
               textTransform: "none",
-              px: 1.5,
-              py: 0.25,
               fontSize: 12,
               fontWeight: 600,
-              color: "text.secondary",
-              borderColor: "divider",
-              "&.Mui-selected": {
-                bgcolor: "action.selected",
-                color: "text.primary",
-              },
+              color: "text.disabled",
+              px: 1,
+              minWidth: 0,
+              visibility: isCustom && customValid ? "visible" : "hidden",
+              "&:hover": { color: "text.primary", bgcolor: "transparent" },
             }}
           >
-            Custom
-          </ToggleButton>
-          {PERIODS.map((p) => (
-            <ToggleButton
-              key={p.value}
-              value={p.value}
-              sx={{
-                textTransform: "none",
-                px: 1.5,
-                py: 0.25,
-                fontSize: 12,
-                fontWeight: 600,
-                color: "text.secondary",
-                borderColor: "divider",
-                "&.Mui-selected": {
-                  bgcolor: "action.selected",
-                  color: "text.primary",
-                },
-              }}
-            >
-              {p.label}
-            </ToggleButton>
-          ))}
-        </ToggleButtonGroup>
+            Clear all
+          </Button>
+        </Box>
 
         <Popover
           open={popoverOpen && isCustom}

@@ -283,6 +283,7 @@ export async function getEventByHashId(hashId: string): Promise<CheckEvent | nul
 }
 
 export interface CheckRunSummary {
+  hashId: string;
   status: string;
   createdAt: Date;
   durationMs: number | null;
@@ -294,13 +295,13 @@ export async function getCheckRuns(
   until?: Date,
 ): Promise<CheckRunSummary[]> {
   const query = until
-    ? `SELECT status, created_at, duration_ms
+    ? `SELECT hash_id, status, created_at, duration_ms
        FROM check_runs
        WHERE check_hash_id = :checkHashId
          AND created_at >= :since
          AND created_at <= :until
        ORDER BY created_at ASC`
-    : `SELECT status, created_at, duration_ms
+    : `SELECT hash_id, status, created_at, duration_ms
        FROM check_runs
        WHERE check_hash_id = :checkHashId
          AND created_at >= :since
@@ -313,12 +314,14 @@ export async function getCheckRuns(
   if (until) replacements.until = until.toISOString();
 
   const rows = await sequelize.query<{
+    hash_id: string;
     status: string;
     created_at: Date;
     duration_ms: number | null;
   }>(query, { replacements, type: QueryTypes.SELECT });
 
   return rows.map((r) => ({
+    hashId: r.hash_id,
     status: r.status,
     createdAt: r.created_at,
     durationMs: r.duration_ms,

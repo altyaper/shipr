@@ -104,6 +104,7 @@ export async function getCheck(hashId: string): Promise<SavedCheck> {
 export type RunPeriod = "1h" | "3h" | "24h" | "7d" | "30d";
 
 export interface CheckRunPoint {
+  hashId: string;
   status: string;
   durationMs: number | null;
   createdAt: string;

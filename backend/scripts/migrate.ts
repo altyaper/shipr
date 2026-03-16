@@ -11,8 +11,11 @@ const pool = new Pool({
 });
 
 async function migrate() {
-  const migrationsDir = path.join(__dirname, "..", "migrations");
-  const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
+  const migrationsDir = path.join(__dirname, "migrations");
+  const files = fs
+    .readdirSync(migrationsDir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
 
   console.log(`[migrate] Found ${files.length} migration(s)`);
 

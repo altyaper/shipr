@@ -1,5 +1,7 @@
-import Editor from "@monaco-editor/react";
+import Editor, { type BeforeMount } from "@monaco-editor/react";
 import Box from "@mui/material/Box";
+import PLAYWRIGHT_TYPES from "../types/playwright.d.ts?raw";
+import NODE_TYPES from "../types/node.d.ts?raw";
 
 const DEFAULT_SCRIPT = `import { test, expect } from '@playwright/test';
 
@@ -8,6 +10,25 @@ test('basic check', async ({ page }) => {
   await expect(page).toHaveTitle(/Example/);
 });
 `;
+
+const handleBeforeMount: BeforeMount = (monaco) => {
+  monaco.languages.typescript.typescriptDefaults.setCompilerOptions({
+    target: monaco.languages.typescript.ScriptTarget.ESNext,
+    module: monaco.languages.typescript.ModuleKind.ESNext,
+    moduleResolution: monaco.languages.typescript.ModuleResolutionKind.NodeJs,
+    allowNonTsExtensions: true,
+  });
+
+  monaco.languages.typescript.typescriptDefaults.addExtraLib(
+    PLAYWRIGHT_TYPES,
+    "file:///node_modules/@playwright/test/index.d.ts",
+  );
+
+  monaco.languages.typescript.typescriptDefaults.addExtraLib(
+    NODE_TYPES,
+    "file:///node_modules/@types/node/index.d.ts",
+  );
+};
 
 interface ScriptEditorProps {
   value: string;
@@ -32,6 +53,7 @@ export default function ScriptEditor({ value, onChange, disabled }: ScriptEditor
         height="100%"
         defaultLanguage="typescript"
         theme="vs-dark"
+        beforeMount={handleBeforeMount}
         value={value}
         onChange={(v) => onChange(v ?? "")}
         options={{

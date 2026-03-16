@@ -3,9 +3,17 @@ import Box from "@mui/material/Box";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
-import Tooltip from "@mui/material/Tooltip";
 import Paper from "@mui/material/Paper";
 import LinearProgress from "@mui/material/LinearProgress";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  type TooltipProps,
+} from "recharts";
 import { useQuery } from "@tanstack/react-query";
 import { getCheckRuns, type RunPeriod, type CheckRunPoint } from "../services/api";
 
@@ -26,34 +34,45 @@ const PERIOD_MS: Record<RunPeriod, number> = {
 };
 
 const BUCKET_COUNTS: Record<RunPeriod, number> = {
-  "1h": 12,   // 5-min buckets
-  "3h": 18,   // 10-min buckets
-  "24h": 24,  // 1-hour buckets
-  "7d": 28,   // 6-hour buckets
-  "30d": 30,  // 1-day buckets
+  "1h": 12,
+  "3h": 18,
+  "24h": 24,
+  "7d": 28,
+  "30d": 30,
 };
 
-interface Bucket {
-  start: Date;
-  end: Date;
+interface BucketData {
+  label: string;
   completed: number;
   failed: number;
   other: number;
   total: number;
 }
 
-function bucketize(runs: CheckRunPoint[], period: RunPeriod): Bucket[] {
+function formatTickLabel(date: Date, period: RunPeriod): string {
+  if (period === "30d" || period === "7d") {
+    return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+  return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
+function bucketize(runs: CheckRunPoint[], period: RunPeriod): BucketData[] {
   const now = Date.now();
   const windowMs = PERIOD_MS[period];
   const bucketCount = BUCKET_COUNTS[period];
   const bucketMs = windowMs / bucketCount;
   const windowStart = now - windowMs;
 
-  const buckets: Bucket[] = [];
+  const buckets: BucketData[] = [];
   for (let i = 0; i < bucketCount; i++) {
     const start = new Date(windowStart + i * bucketMs);
-    const end = new Date(windowStart + (i + 1) * bucketMs);
-    buckets.push({ start, end, completed: 0, failed: 0, other: 0, total: 0 });
+    buckets.push({
+      label: formatTickLabel(start, period),
+      completed: 0,
+      failed: 0,
+      other: 0,
+      total: 0,
+    });
   }
 
   for (const run of runs) {
@@ -69,24 +88,61 @@ function bucketize(runs: CheckRunPoint[], period: RunPeriod): Bucket[] {
   return buckets;
 }
 
-function formatBucketLabel(bucket: Bucket, period: RunPeriod): string {
-  const opts: Intl.DateTimeFormatOptions =
-    period === "30d"
-      ? { month: "short", day: "numeric" }
-      : period === "7d"
-        ? { weekday: "short", hour: "2-digit", minute: "2-digit" }
-        : { hour: "2-digit", minute: "2-digit" };
-  return bucket.start.toLocaleString(undefined, opts);
+function niceMax(value: number): number {
+  if (value <= 0) return 4;
+  if (value <= 4) return 4;
+  if (value <= 10) return 10;
+  if (value <= 20) return 20;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(value)));
+  const normalized = value / magnitude;
+  if (normalized <= 2) return 2 * magnitude;
+  if (normalized <= 5) return 5 * magnitude;
+  return 10 * magnitude;
 }
 
-function formatBucketTooltip(bucket: Bucket, period: RunPeriod): string {
-  const time = formatBucketLabel(bucket, period);
-  if (bucket.total === 0) return `${time}\nNo runs`;
-  const lines = [time, `${bucket.total} run${bucket.total > 1 ? "s" : ""}`];
-  if (bucket.completed > 0) lines.push(`${bucket.completed} completed`);
-  if (bucket.failed > 0) lines.push(`${bucket.failed} failed`);
-  if (bucket.other > 0) lines.push(`${bucket.other} other`);
-  return lines.join("\n");
+function niceTicks(maxVal: number): number[] {
+  const top = niceMax(maxVal);
+  const mid = top / 2;
+  return [0, mid, top];
+}
+
+function CustomTooltip({ active, payload }: TooltipProps<number, string>) {
+  if (!active || !payload || payload.length === 0) return null;
+  const data = payload[0].payload as BucketData;
+
+  return (
+    <Box
+      sx={{
+        bgcolor: "#161b22",
+        border: 1,
+        borderColor: "divider",
+        borderRadius: 1,
+        px: 1.5,
+        py: 1,
+        fontSize: 11,
+      }}
+    >
+      <Typography sx={{ fontWeight: 600, fontSize: 11, mb: 0.5 }}>
+        {data.label}
+      </Typography>
+      {data.total === 0 ? (
+        <Typography sx={{ color: "text.disabled", fontSize: 11 }}>No runs</Typography>
+      ) : (
+        <>
+          <Typography sx={{ fontSize: 11 }}>{data.total} run{data.total > 1 ? "s" : ""}</Typography>
+          {data.completed > 0 && (
+            <Typography sx={{ color: "#3fb950", fontSize: 11 }}>{data.completed} completed</Typography>
+          )}
+          {data.failed > 0 && (
+            <Typography sx={{ color: "#f85149", fontSize: 11 }}>{data.failed} failed</Typography>
+          )}
+          {data.other > 0 && (
+            <Typography sx={{ color: "#848d97", fontSize: 11 }}>{data.other} other</Typography>
+          )}
+        </>
+      )}
+    </Box>
+  );
 }
 
 interface CheckRunsChartProps {
@@ -107,13 +163,18 @@ export default function CheckRunsChart({ checkHashId }: CheckRunsChartProps) {
     return bucketize(runs, period);
   }, [runs, period]);
 
-  const maxTotal = useMemo(() => {
+  const yTicks = useMemo(() => {
     let m = 0;
     for (const b of buckets) {
       if (b.total > m) m = b.total;
     }
-    return m;
+    return niceTicks(m);
   }, [buckets]);
+
+  const yMax = yTicks[yTicks.length - 1] || 4;
+
+  // Show ~6 evenly spaced x-axis labels
+  const xTickInterval = Math.max(0, Math.floor(buckets.length / 6) - 1);
 
   return (
     <Paper
@@ -163,88 +224,33 @@ export default function CheckRunsChart({ checkHashId }: CheckRunsChartProps) {
       )}
 
       {!isLoading && buckets.length > 0 && (
-        <Box sx={{ display: "flex", alignItems: "flex-end", gap: "2px", height: 120 }}>
-          {buckets.map((bucket, i) => {
-            const barHeight = maxTotal > 0 && bucket.total > 0
-              ? Math.max(4, (bucket.total / maxTotal) * 100)
-              : 0;
-            const completedPct = bucket.total > 0 ? (bucket.completed / bucket.total) * 100 : 0;
-            const failedPct = bucket.total > 0 ? (bucket.failed / bucket.total) * 100 : 0;
-
-            return (
-              <Tooltip
-                key={i}
-                title={
-                  <Box sx={{ whiteSpace: "pre-line", fontSize: 11 }}>
-                    {formatBucketTooltip(bucket, period)}
-                  </Box>
-                }
-                arrow
-              >
-                <Box
-                  sx={{
-                    flex: 1,
-                    height: "100%",
-                    display: "flex",
-                    flexDirection: "column",
-                    justifyContent: "flex-end",
-                    cursor: "default",
-                  }}
-                >
-                  {bucket.total > 0 ? (
-                    <Box
-                      sx={{
-                        height: `${barHeight}%`,
-                        borderRadius: "2px",
-                        overflow: "hidden",
-                        display: "flex",
-                        flexDirection: "column",
-                        minHeight: 4,
-                        transition: "height 0.2s",
-                      }}
-                    >
-                      {failedPct > 0 && (
-                        <Box
-                          sx={{
-                            flex: `0 0 ${failedPct}%`,
-                            bgcolor: "#f85149",
-                            minHeight: 1,
-                          }}
-                        />
-                      )}
-                      {completedPct > 0 && (
-                        <Box
-                          sx={{
-                            flex: `0 0 ${completedPct}%`,
-                            bgcolor: "#3fb950",
-                            minHeight: 1,
-                          }}
-                        />
-                      )}
-                      {bucket.other > 0 && (
-                        <Box
-                          sx={{
-                            flex: `0 0 ${((bucket.other / bucket.total) * 100)}%`,
-                            bgcolor: "#848d97",
-                            minHeight: 1,
-                          }}
-                        />
-                      )}
-                    </Box>
-                  ) : (
-                    <Box
-                      sx={{
-                        height: 2,
-                        borderRadius: "1px",
-                        bgcolor: "#21262d",
-                      }}
-                    />
-                  )}
-                </Box>
-              </Tooltip>
-            );
-          })}
-        </Box>
+        <ResponsiveContainer width="100%" height={180}>
+          <BarChart data={buckets} barCategoryGap="20%">
+            <XAxis
+              dataKey="label"
+              tick={{ fill: "#848d97", fontSize: 11 }}
+              tickLine={false}
+              axisLine={{ stroke: "#30363d" }}
+              interval={xTickInterval}
+            />
+            <YAxis
+              domain={[0, yMax]}
+              ticks={yTicks}
+              tick={{ fill: "#848d97", fontSize: 11 }}
+              tickLine={false}
+              axisLine={{ stroke: "#30363d" }}
+              width={36}
+              allowDecimals={false}
+            />
+            <Tooltip
+              content={<CustomTooltip />}
+              cursor={{ fill: "rgba(255,255,255,0.04)" }}
+            />
+            <Bar dataKey="completed" stackId="runs" fill="#3fb950" radius={[0, 0, 0, 0]} />
+            <Bar dataKey="failed" stackId="runs" fill="#f85149" radius={[2, 2, 0, 0]} />
+            <Bar dataKey="other" stackId="runs" fill="#848d97" radius={[2, 2, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
       )}
     </Paper>
   );

@@ -17,6 +17,7 @@ import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 import Editor, { type BeforeMount } from "@monaco-editor/react";
 import { useQuery } from "@tanstack/react-query";
 import { getEvent, getCheck } from "../services/api";
+import { formatDuration, formatTimestamp } from "../utils/dateUtils";
 import PLAYWRIGHT_TYPES from "../types/playwright.d.ts?raw";
 import NODE_TYPES from "../types/node.d.ts?raw";
 
@@ -38,16 +39,6 @@ const handleBeforeMount: BeforeMount = (monaco) => {
     "file:///node_modules/@types/node/index.d.ts",
   );
 };
-
-function formatDuration(ms: number | null): string {
-  if (ms == null) return "\u2014";
-  if (ms < 1000) return `${ms}ms`;
-  return `${(ms / 1000).toFixed(1)}s`;
-}
-
-function formatTimestamp(iso: string): string {
-  return new Date(iso).toLocaleString();
-}
 
 export default function EventDetail() {
   const hashId = window.location.pathname.split("/events/")[1];

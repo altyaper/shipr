@@ -13,6 +13,7 @@ import TimerOffIcon from "@mui/icons-material/TimerOff";
 import PhotoIcon from "@mui/icons-material/Photo";
 import type { PlaywrightTestReport, TestStep } from "../services/websocket";
 import { stripAnsi } from "../utils/stripAnsi";
+import { formatDuration } from "../utils/dateUtils";
 
 interface TestReportProps {
   report: PlaywrightTestReport | null;
@@ -31,11 +32,6 @@ function statusIcon(status: TestStatus) {
     case "skipped":
       return <SkipNextIcon sx={{ fontSize: 18, color: "text.disabled" }} />;
   }
-}
-
-function formatDuration(ms: number): string {
-  if (ms < 1000) return `${ms}ms`;
-  return `${(ms / 1000).toFixed(1)}s`;
 }
 
 function categorizeSteps(steps: TestStep[]): {

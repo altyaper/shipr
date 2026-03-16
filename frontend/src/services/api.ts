@@ -99,6 +99,23 @@ export async function getCheck(hashId: string): Promise<SavedCheck> {
   return data;
 }
 
+// --- Check Runs ---
+
+export type RunPeriod = "1h" | "3h" | "24h" | "7d" | "30d";
+
+export interface CheckRunPoint {
+  status: string;
+  durationMs: number | null;
+  createdAt: string;
+}
+
+export async function getCheckRuns(hashId: string, period: RunPeriod): Promise<CheckRunPoint[]> {
+  const { data } = await client.get<CheckRunPoint[]>(`/checks/${hashId}/runs`, {
+    params: { period },
+  });
+  return data;
+}
+
 // --- Events ---
 
 export interface CheckEvent {

@@ -281,3 +281,36 @@ export async function getEventByHashId(hashId: string): Promise<CheckEvent | nul
     createdAt: r.created_at,
   };
 }
+
+export interface CheckRunSummary {
+  status: string;
+  createdAt: Date;
+  durationMs: number | null;
+}
+
+export async function getCheckRuns(
+  checkHashId: string,
+  since: Date,
+): Promise<CheckRunSummary[]> {
+  const rows = await sequelize.query<{
+    status: string;
+    created_at: Date;
+    duration_ms: number | null;
+  }>(
+    `SELECT status, created_at, duration_ms
+     FROM check_runs
+     WHERE check_hash_id = :checkHashId
+       AND created_at >= :since
+     ORDER BY created_at ASC`,
+    {
+      replacements: { checkHashId, since: since.toISOString() },
+      type: QueryTypes.SELECT,
+    },
+  );
+
+  return rows.map((r) => ({
+    status: r.status,
+    createdAt: r.created_at,
+    durationMs: r.duration_ms,
+  }));
+}

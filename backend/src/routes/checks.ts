@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { createJob, getJob } from "../services/jobStore";
 import { addPlaywrightJob } from "../queue/jobQueue";
-import { createCheck, updateCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId } from "../services/checkRepository";
+import { createCheck, updateCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId, getCheckRuns } from "../services/checkRepository";
 import { validateScript } from "../services/scriptValidator";
 import type { Job } from "../types/job";
 import type { CreateCheckRequest } from "../types/check";
@@ -196,6 +196,41 @@ router.get("/checks", async (_req: Request, res: Response) => {
   } catch (err) {
     console.error("[checks] Failed to list checks:", err);
     res.status(500).json({ error: "Failed to list checks" });
+  }
+});
+
+// GET /api/checks/:hashId/runs — list runs within a time window
+router.get("/checks/:hashId/runs", async (req: Request, res: Response) => {
+  const hashId = req.params.hashId as string;
+  const period = (req.query.period as string) || "24h";
+
+  const periodMs: Record<string, number> = {
+    "1h": 60 * 60 * 1000,
+    "3h": 3 * 60 * 60 * 1000,
+    "24h": 24 * 60 * 60 * 1000,
+    "7d": 7 * 24 * 60 * 60 * 1000,
+    "30d": 30 * 24 * 60 * 60 * 1000,
+  };
+
+  const ms = periodMs[period];
+  if (!ms) {
+    res.status(400).json({ error: "Invalid period. Use 1h, 3h, 24h, 7d, or 30d" });
+    return;
+  }
+
+  try {
+    const since = new Date(Date.now() - ms);
+    const runs = await getCheckRuns(hashId, since);
+    res.json(
+      runs.map((r) => ({
+        status: r.status,
+        durationMs: r.durationMs,
+        createdAt: r.createdAt.toISOString(),
+      })),
+    );
+  } catch (err) {
+    console.error("[checks] Failed to get check runs:", err);
+    res.status(500).json({ error: "Failed to get check runs" });
   }
 });
 

@@ -14,6 +14,7 @@ import Tooltip from "@mui/material/Tooltip";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
 import ListAltIcon from "@mui/icons-material/ListAlt";
+import NotificationsIcon from "@mui/icons-material/Notifications";
 import AddIcon from "@mui/icons-material/Add";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
@@ -38,6 +39,12 @@ const NAV_ITEMS = [
     icon: <ListAltIcon />,
     path: "/events",
     isActive: (pathname: string) => pathname.startsWith("/events"),
+  },
+  {
+    label: "Alerts",
+    icon: <NotificationsIcon />,
+    path: "/alerts",
+    isActive: (pathname: string) => pathname.startsWith("/alerts"),
   },
 ];
 

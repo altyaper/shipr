@@ -167,9 +167,7 @@ export default function EventDetail() {
 
   // Console filters
   const [consoleFilter, setConsoleFilter] = useState("");
-  const [consoleLevels, setConsoleLevels] = useState<Set<string>>(
-    new Set(["error", "warning", "info", "log", "debug"]),
-  );
+  const [consoleLevels, setConsoleLevels] = useState<Set<string>>(new Set());
 
   // Network filters
   const [networkFilter, setNetworkFilter] = useState("");
@@ -206,7 +204,7 @@ export default function EventDetail() {
     if (!logs) return [];
     const filterLower = consoleFilter.toLowerCase();
     return logs.filter((entry) => {
-      if (!consoleLevels.has(entry.level)) return false;
+      if (consoleLevels.size > 0 && !consoleLevels.has(entry.level)) return false;
       if (!filterLower) return true;
       return entry.text.toLowerCase().includes(filterLower);
     });
@@ -529,6 +527,8 @@ export default function EventDetail() {
                                 size="small"
                                 sx={{
                                   height: 20,
+                                  minWidth: 62,
+                                  justifyContent: "flex-start",
                                   fontSize: 11,
                                   fontWeight: 600,
                                   fontFamily: "monospace",

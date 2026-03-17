@@ -12,19 +12,21 @@ import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
+import FactCheckIcon from "@mui/icons-material/FactCheck";
 import ListAltIcon from "@mui/icons-material/ListAlt";
 import AddIcon from "@mui/icons-material/Add";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import { Outlet, useLocation } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
+const STORAGE_KEY = "shipr-sidebar-collapsed";
 const EXPANDED_WIDTH = 220;
 const COLLAPSED_WIDTH = 64;
 
 const NAV_ITEMS = [
   {
     label: "Checks",
-    icon: <MonitorHeartIcon />,
+    icon: <FactCheckIcon />,
     path: "/",
     isActive: (pathname: string) =>
       pathname === "/" ||
@@ -40,8 +42,17 @@ const NAV_ITEMS = [
 ];
 
 export default function Layout() {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(STORAGE_KEY) === "true");
   const location = useLocation();
+  const navigate = useNavigate();
+
+  const toggleCollapsed = () => {
+    setCollapsed((v) => {
+      const next = !v;
+      localStorage.setItem(STORAGE_KEY, String(next));
+      return next;
+    });
+  };
   const sidebarWidth = collapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH;
   const isPlayground =
     location.pathname === "/playground" ||
@@ -99,7 +110,7 @@ export default function Layout() {
             const button = (
               <ListItemButton
                 key={item.label}
-                href={item.path}
+                onClick={() => navigate(item.path)}
                 selected={active}
                 sx={{
                   mx: 1,
@@ -149,7 +160,7 @@ export default function Layout() {
         <Box sx={{ borderTop: 1, borderColor: "divider", p: 1, display: "flex", justifyContent: "center" }}>
           <IconButton
             size="small"
-            onClick={() => setCollapsed((v) => !v)}
+            onClick={toggleCollapsed}
             sx={{ color: "text.secondary", "&:hover": { color: "text.primary" } }}
           >
             {collapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}

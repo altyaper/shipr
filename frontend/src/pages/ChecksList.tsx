@@ -33,29 +33,49 @@ import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { listChecks, deleteCheck, getCheck, runCheck, getJobStatus, saveCheck, type CheckSummary } from "../services/api";
+import { listChecks, deleteCheck, getCheck, runCheck, getJobStatus, saveCheck, type CheckSummary, type CheckRun } from "../services/api";
 import RunHistoryChart from "../components/RunHistoryChart";
 import { timeAgo } from "../utils/dateUtils";
 
 type StatusFilter = "all" | "completed" | "failed";
 
-const STATUS_COLOR: Record<string, "success" | "error" | "default"> = {
-  completed: "success",
-  failed: "error",
-};
+const MS_24H = 24 * 60 * 60 * 1000;
+const MS_7D = 7 * 24 * 60 * 60 * 1000;
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+function getRunsInWindow(runs: CheckRun[], windowMs: number): CheckRun[] {
+  const cutoff = Date.now() - windowMs;
+  return runs.filter((r) => new Date(r.createdAt).getTime() >= cutoff);
 }
 
-function getLastRunTime(check: CheckSummary): string | null {
-  if (check.recentRuns.length === 0) return null;
-  return check.recentRuns[check.recentRuns.length - 1].createdAt;
+function successRate(runs: CheckRun[]): number | null {
+  if (runs.length === 0) return null;
+  const passed = runs.filter((r) => r.status === "completed").length;
+  return Math.round((passed / runs.length) * 100);
+}
+
+function avgDuration(runs: CheckRun[]): number | null {
+  const withDuration = runs.filter((r) => r.durationMs != null);
+  if (withDuration.length === 0) return null;
+  const sum = withDuration.reduce((s, r) => s + r.durationMs!, 0);
+  return Math.round(sum / withDuration.length);
+}
+
+function formatAvgDuration(ms: number): string {
+  if (ms < 1000) return `${ms}ms`;
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+
+function formatFrequency(minutes: number | null): string {
+  if (minutes == null) return "\u2014";
+  if (minutes < 60) return `${minutes}m`;
+  const hours = minutes / 60;
+  return hours % 1 === 0 ? `${hours}h` : `${hours.toFixed(1)}h`;
+}
+
+function rateColor(rate: number): string {
+  if (rate >= 95) return "#3fb950";
+  if (rate >= 80) return "#d29922";
+  return "#f85149";
 }
 
 export default function ChecksList() {
@@ -217,10 +237,11 @@ export default function ChecksList() {
               <TableHead>
                 <TableRow>
                   <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Name</TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Environment</TableCell>
                   <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>History</TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Last Run</TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Updated</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>24h</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>7d</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Avg</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Frequency</TableCell>
                   <TableCell sx={{ width: 48 }} />
                 </TableRow>
               </TableHead>
@@ -248,7 +269,7 @@ export default function ChecksList() {
                             {check.name}
                           </Typography>
                           {(() => {
-                            const lastRun = getLastRunTime(check);
+                            const lastRun = check.recentRuns.length > 0 ? check.recentRuns[check.recentRuns.length - 1].createdAt : null;
                             return lastRun ? (
                               <Typography variant="caption" sx={{ color: "text.disabled", lineHeight: 1 }}>
                                 Ran {timeAgo(lastRun)}
@@ -263,31 +284,47 @@ export default function ChecksList() {
                       </Box>
                     </TableCell>
                     <TableCell>
-                      <Typography variant="body2" sx={{ color: "text.secondary", textTransform: "capitalize" }}>
-                        {check.environment}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
                       <RunHistoryChart runs={check.recentRuns} />
                     </TableCell>
                     <TableCell>
-                      {check.previousRunStatus ? (
-                        <Chip
-                          label={check.previousRunStatus}
-                          color={STATUS_COLOR[check.previousRunStatus] ?? "default"}
-                          size="small"
-                          variant="outlined"
-                          sx={{ textTransform: "capitalize" }}
-                        />
-                      ) : (
-                        <Typography variant="caption" sx={{ color: "text.disabled" }}>
-                          Never
-                        </Typography>
-                      )}
+                      {(() => {
+                        const rate = successRate(getRunsInWindow(check.recentRuns, MS_24H));
+                        return rate != null ? (
+                          <Typography variant="body2" sx={{ fontWeight: 600, fontFamily: "monospace", fontSize: 13, color: rateColor(rate) }}>
+                            {rate}%
+                          </Typography>
+                        ) : (
+                          <Typography variant="caption" sx={{ color: "text.disabled" }}>{"\u2014"}</Typography>
+                        );
+                      })()}
                     </TableCell>
                     <TableCell>
-                      <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                        {formatDate(check.updatedAt)}
+                      {(() => {
+                        const rate = successRate(getRunsInWindow(check.recentRuns, MS_7D));
+                        return rate != null ? (
+                          <Typography variant="body2" sx={{ fontWeight: 600, fontFamily: "monospace", fontSize: 13, color: rateColor(rate) }}>
+                            {rate}%
+                          </Typography>
+                        ) : (
+                          <Typography variant="caption" sx={{ color: "text.disabled" }}>{"\u2014"}</Typography>
+                        );
+                      })()}
+                    </TableCell>
+                    <TableCell>
+                      {(() => {
+                        const avg = avgDuration(getRunsInWindow(check.recentRuns, MS_24H));
+                        return avg != null ? (
+                          <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 13, color: "text.secondary" }}>
+                            {formatAvgDuration(avg)}
+                          </Typography>
+                        ) : (
+                          <Typography variant="caption" sx={{ color: "text.disabled" }}>{"\u2014"}</Typography>
+                        );
+                      })()}
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 13, color: "text.secondary" }}>
+                        {formatFrequency(check.scheduleInterval)}
                       </Typography>
                     </TableCell>
                     <TableCell sx={{ px: 0.5 }}>

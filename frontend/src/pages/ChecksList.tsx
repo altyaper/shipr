@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback, useRef } from "react";
 import Box from "@mui/material/Box";
 import AppBar from "@mui/material/AppBar";
 import Toolbar from "@mui/material/Toolbar";
@@ -12,7 +12,17 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Chip from "@mui/material/Chip";
 import Button from "@mui/material/Button";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
+import CircularProgress from "@mui/material/CircularProgress";
 import LinearProgress from "@mui/material/LinearProgress";
+import IconButton from "@mui/material/IconButton";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
+import ListItemIcon from "@mui/material/ListItemIcon";
+import ListItemText from "@mui/material/ListItemText";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import AddIcon from "@mui/icons-material/Add";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
@@ -20,8 +30,12 @@ import CancelIcon from "@mui/icons-material/Cancel";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
-import { useQuery } from "@tanstack/react-query";
-import { listChecks, type CheckSummary } from "../services/api";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
+import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import DeleteIcon from "@mui/icons-material/Delete";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
+import { listChecks, deleteCheck, getCheck, runCheck, getJobStatus, saveCheck, type CheckSummary } from "../services/api";
 import RunHistoryChart from "../components/RunHistoryChart";
 import { timeAgo } from "../utils/dateUtils";
 
@@ -47,12 +61,72 @@ function getLastRunTime(check: CheckSummary): string | null {
 }
 
 export default function ChecksList() {
+  const queryClient = useQueryClient();
   const { data: checks, isLoading } = useQuery({
     queryKey: ["checks"],
     queryFn: listChecks,
   });
 
   const [filter, setFilter] = useState<StatusFilter>("all");
+  const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
+  const [menuCheckId, setMenuCheckId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CheckSummary | null>(null);
+
+  const deleteMutation = useMutation({
+    mutationFn: (hashId: string) => deleteCheck(hashId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["checks"] });
+      setDeleteTarget(null);
+    },
+  });
+
+  const duplicateMutation = useMutation({
+    mutationFn: async (hashId: string) => {
+      const check = await getCheck(hashId);
+      await saveCheck({
+        name: `${check.name} (copy)`,
+        script: check.script,
+        environment: check.environment,
+        scheduleInterval: check.scheduleInterval,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["checks"] });
+    },
+  });
+
+  const [runningChecks, setRunningChecks] = useState<Set<string>>(new Set());
+  const runningRef = useRef(runningChecks);
+  runningRef.current = runningChecks;
+
+  const scheduleCheck = useCallback(async (hashId: string) => {
+    if (runningRef.current.has(hashId)) return;
+    setRunningChecks((prev) => new Set(prev).add(hashId));
+    try {
+      const check = await getCheck(hashId);
+      const { jobId } = await runCheck({
+        script: check.script,
+        environment: check.environment,
+        checkHashId: hashId,
+      });
+      // Poll for completion
+      const poll = async () => {
+        for (;;) {
+          const result = await getJobStatus(jobId);
+          if (result.status === "completed" || result.status === "failed") break;
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+      };
+      await poll();
+    } finally {
+      setRunningChecks((prev) => {
+        const next = new Set(prev);
+        next.delete(hashId);
+        return next;
+      });
+      queryClient.invalidateQueries({ queryKey: ["checks"] });
+    }
+  }, [queryClient]);
 
   const counts = useMemo(() => {
     if (!checks) return { total: 0, passing: 0, failing: 0 };
@@ -163,6 +237,7 @@ export default function ChecksList() {
                   <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>History</TableCell>
                   <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Last Run</TableCell>
                   <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Updated</TableCell>
+                  <TableCell sx={{ width: 48 }} />
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -175,13 +250,13 @@ export default function ChecksList() {
                   >
                     <TableCell>
                       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        {check.previousRunStatus === "completed" && (
+                        {runningChecks.has(check.hashId) ? (
+                          <CircularProgress size={18} thickness={5} sx={{ color: "warning.main", flexShrink: 0 }} />
+                        ) : check.previousRunStatus === "completed" ? (
                           <CheckCircleIcon sx={{ fontSize: 18, color: "success.main", flexShrink: 0 }} />
-                        )}
-                        {check.previousRunStatus === "failed" && (
+                        ) : check.previousRunStatus === "failed" ? (
                           <CancelIcon sx={{ fontSize: 18, color: "error.main", flexShrink: 0 }} />
-                        )}
-                        {!check.previousRunStatus && (
+                        ) : (
                           <Box sx={{ width: 18, height: 18, flexShrink: 0 }} />
                         )}
                         <Box>
@@ -231,12 +306,94 @@ export default function ChecksList() {
                         {formatDate(check.updatedAt)}
                       </Typography>
                     </TableCell>
+                    <TableCell sx={{ px: 0.5 }}>
+                      <IconButton
+                        size="small"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setMenuAnchor(e.currentTarget);
+                          setMenuCheckId(check.hashId);
+                        }}
+                        sx={{ color: "text.secondary", "&:hover": { color: "text.primary" } }}
+                      >
+                        <MoreVertIcon fontSize="small" />
+                      </IconButton>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </TableContainer>
         )}
+
+        <Menu
+          anchorEl={menuAnchor}
+          open={Boolean(menuAnchor)}
+          onClose={() => { setMenuAnchor(null); setMenuCheckId(null); }}
+          slotProps={{ paper: { sx: { bgcolor: "#161b22", border: 1, borderColor: "divider", minWidth: 180 } } }}
+        >
+          <MenuItem
+            disabled={Boolean(menuCheckId && runningChecks.has(menuCheckId))}
+            onClick={() => {
+              const id = menuCheckId;
+              setMenuAnchor(null);
+              setMenuCheckId(null);
+              if (id) scheduleCheck(id);
+            }}
+          >
+            <ListItemIcon><PlayArrowIcon fontSize="small" sx={{ color: "success.main" }} /></ListItemIcon>
+            <ListItemText>Schedule now</ListItemText>
+          </MenuItem>
+          <MenuItem onClick={() => {
+            const id = menuCheckId;
+            setMenuAnchor(null);
+            setMenuCheckId(null);
+            if (id) duplicateMutation.mutate(id);
+          }}>
+            <ListItemIcon><ContentCopyIcon fontSize="small" sx={{ color: "text.secondary" }} /></ListItemIcon>
+            <ListItemText>Duplicate</ListItemText>
+          </MenuItem>
+          <MenuItem onClick={() => {
+            const target = checks?.find((c) => c.hashId === menuCheckId) ?? null;
+            setMenuAnchor(null);
+            setMenuCheckId(null);
+            setDeleteTarget(target);
+          }}>
+            <ListItemIcon><DeleteIcon fontSize="small" sx={{ color: "error.main" }} /></ListItemIcon>
+            <ListItemText sx={{ color: "error.main" }}>Delete check</ListItemText>
+          </MenuItem>
+        </Menu>
+
+        <Dialog
+          open={Boolean(deleteTarget)}
+          onClose={() => { if (!deleteMutation.isPending) setDeleteTarget(null); }}
+          slotProps={{ paper: { sx: { bgcolor: "#161b22", border: 1, borderColor: "divider", minWidth: 360 } } }}
+        >
+          <DialogTitle sx={{ fontWeight: 700, fontSize: 16 }}>Delete check</DialogTitle>
+          <DialogContent>
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
+              Are you sure you want to delete <strong>{deleteTarget?.name}</strong>? All associated runs and events will be permanently removed.
+            </Typography>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button
+              onClick={() => setDeleteTarget(null)}
+              disabled={deleteMutation.isPending}
+              sx={{ textTransform: "none", color: "text.secondary" }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="contained"
+              color="error"
+              onClick={() => { if (deleteTarget) deleteMutation.mutate(deleteTarget.hashId); }}
+              disabled={deleteMutation.isPending}
+              sx={{ textTransform: "none", fontWeight: 600 }}
+            >
+              {deleteMutation.isPending ? "Deleting…" : "Delete"}
+            </Button>
+          </DialogActions>
+        </Dialog>
 
         {checks && checks.length > 0 && filteredChecks.length === 0 && (
           <Typography variant="body2" sx={{ color: "text.disabled", mt: 1 }}>

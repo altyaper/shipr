@@ -94,6 +94,10 @@ export async function saveCheck(payload: SaveCheckRequest): Promise<SaveCheckRes
   return data;
 }
 
+export async function deleteCheck(hashId: string): Promise<void> {
+  await client.delete(`/checks/${hashId}`);
+}
+
 export async function getCheck(hashId: string): Promise<SavedCheck> {
   const { data } = await client.get<SavedCheck>(`/checks/${hashId}`);
   return data;

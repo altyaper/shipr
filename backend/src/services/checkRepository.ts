@@ -78,6 +78,14 @@ export async function updateCheck(
   return modelToCheck(instance);
 }
 
+export async function deleteCheck(hashId: string): Promise<boolean> {
+  const instance = await CheckModel.findOne({ where: { hashId } });
+  if (!instance) return false;
+  await CheckRunModel.destroy({ where: { checkHashId: hashId } });
+  await instance.destroy();
+  return true;
+}
+
 export async function updateRunStatus(hashId: string, status: string): Promise<void> {
   await CheckModel.update(
     { previousRunStatus: status },
@@ -102,6 +110,12 @@ export async function getChecksDueForInterval(intervalMinutes: number): Promise<
   return instances.map(modelToCheck);
 }
 
+/** Strip \u0000 null bytes that PostgreSQL JSONB cannot store. */
+function sanitizeJsonb<T>(data: T): T {
+  if (data == null) return data;
+  return JSON.parse(JSON.stringify(data).replace(/\\u0000/g, ""));
+}
+
 export async function recordCheckRun(
   checkHashId: string,
   status: string,
@@ -113,7 +127,17 @@ export async function recordCheckRun(
   navigations?: NavigationEntry[],
 ): Promise<void> {
   const hashId = generateHashId();
-  await CheckRunModel.create({ hashId, checkHashId, status, durationMs, logs, report, consoleLogs, networkLogs, navigations });
+  await CheckRunModel.create({
+    hashId,
+    checkHashId,
+    status,
+    durationMs,
+    logs: logs?.replace(/\u0000/g, ""),
+    report: sanitizeJsonb(report),
+    consoleLogs: sanitizeJsonb(consoleLogs),
+    networkLogs: sanitizeJsonb(networkLogs),
+    navigations: sanitizeJsonb(navigations),
+  });
 }
 
 export async function getCheckRunById(runId: number): Promise<CheckRun | null> {

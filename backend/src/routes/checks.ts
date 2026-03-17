@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { createJob, getJob } from "../services/jobStore";
 import { addPlaywrightJob } from "../queue/jobQueue";
-import { createCheck, updateCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId, getCheckRuns } from "../services/checkRepository";
+import { createCheck, updateCheck, deleteCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId, getCheckRuns } from "../services/checkRepository";
 import { validateScript } from "../services/scriptValidator";
 import type { Job } from "../types/job";
 import type { CreateCheckRequest } from "../types/check";
@@ -168,6 +168,23 @@ router.put("/checks/:hashId", async (req: Request, res: Response) => {
   } catch (err) {
     console.error("[checks] Failed to update check:", err);
     res.status(500).json({ error: "Failed to update check" });
+  }
+});
+
+// DELETE /api/checks/:hashId — delete a check and its runs
+router.delete("/checks/:hashId", async (req: Request, res: Response) => {
+  const hashId = req.params.hashId as string;
+
+  try {
+    const deleted = await deleteCheck(hashId);
+    if (!deleted) {
+      res.status(404).json({ error: "Check not found" });
+      return;
+    }
+    res.status(204).end();
+  } catch (err) {
+    console.error("[checks] Failed to delete check:", err);
+    res.status(500).json({ error: "Failed to delete check" });
   }
 });
 

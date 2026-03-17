@@ -84,6 +84,12 @@ declare module "@playwright/test" {
         | ((request: Request) => boolean | Promise<boolean>),
       options?: { timeout?: number },
     ): Promise<Request>;
+    waitForEvent(
+      event: string,
+      optionsOrPredicate?:
+        | { predicate?: (data: any) => boolean | Promise<boolean>; timeout?: number }
+        | ((data: any) => boolean | Promise<boolean>),
+    ): Promise<any>;
     locator(selector: string): Locator;
     getByRole(
       role: string,

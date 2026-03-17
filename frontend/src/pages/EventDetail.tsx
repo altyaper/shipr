@@ -3,14 +3,12 @@ import Box from "@mui/material/Box";
 import AppBar from "@mui/material/AppBar";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
-import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
 import Paper from "@mui/material/Paper";
 import IconButton from "@mui/material/IconButton";
 import Collapse from "@mui/material/Collapse";
-import FormControlLabel from "@mui/material/FormControlLabel";
 import InputBase from "@mui/material/InputBase";
 import Tooltip from "@mui/material/Tooltip";
 import Tabs from "@mui/material/Tabs";
@@ -70,12 +68,12 @@ const CONSOLE_LEVELS = [
 ];
 
 const NETWORK_TYPES: { key: string; label: string; resourceTypes: string[] }[] = [
+  { key: "xhr", label: "Fetch/XHR", resourceTypes: ["xhr", "fetch"] },
   { key: "document", label: "Doc", resourceTypes: ["document"] },
-  { key: "xhr", label: "XHR", resourceTypes: ["xhr", "fetch"] },
-  { key: "script", label: "JS", resourceTypes: ["script"] },
   { key: "stylesheet", label: "CSS", resourceTypes: ["stylesheet"] },
-  { key: "image", label: "Img", resourceTypes: ["image"] },
+  { key: "script", label: "JS", resourceTypes: ["script"] },
   { key: "font", label: "Font", resourceTypes: ["font"] },
+  { key: "image", label: "Img", resourceTypes: ["image"] },
   { key: "media", label: "Media", resourceTypes: ["media"] },
   { key: "websocket", label: "WS", resourceTypes: ["websocket"] },
   { key: "other", label: "Other", resourceTypes: ["texttrack", "eventsource", "manifest", "other"] },
@@ -169,14 +167,13 @@ export default function EventDetail() {
 
   // Console filters
   const [consoleFilter, setConsoleFilter] = useState("");
-  const [consoleInvert, setConsoleInvert] = useState(false);
   const [consoleLevels, setConsoleLevels] = useState<Set<string>>(
     new Set(["error", "warning", "info", "log", "debug"]),
   );
 
   // Network filters
   const [networkFilter, setNetworkFilter] = useState("");
-  const [networkInvert, setNetworkInvert] = useState(false);
+  const [networkErrorsOnly, setNetworkErrorsOnly] = useState(false);
   const [networkTypes, setNetworkTypes] = useState<Set<string>>(
     new Set(NETWORK_TYPES.map((t) => t.key)),
   );
@@ -211,25 +208,27 @@ export default function EventDetail() {
     return logs.filter((entry) => {
       if (!consoleLevels.has(entry.level)) return false;
       if (!filterLower) return true;
-      const matches = entry.text.toLowerCase().includes(filterLower);
-      return consoleInvert ? !matches : matches;
+      return entry.text.toLowerCase().includes(filterLower);
     });
-  }, [event?.consoleLogs, consoleLevels, consoleFilter, consoleInvert]);
+  }, [event?.consoleLogs, consoleLevels, consoleFilter]);
 
   const filteredNetworkLogs = useMemo(() => {
     const logs = event?.networkLogs;
     if (!logs) return [];
     const filterLower = networkFilter.toLowerCase();
     return logs.filter((entry) => {
+      if (networkErrorsOnly) {
+        const s = Number(entry.status) || 0;
+        if (s !== 0 && s < 400) return false;
+      }
       const rt = entry.resourceType?.toLowerCase() ?? "";
       const typeEnabled = enabledResourceTypes.has(rt) ||
         (!ALL_NETWORK_RESOURCE_TYPES.has(rt) && networkTypes.has("other"));
       if (!typeEnabled) return false;
       if (!filterLower) return true;
-      const matches = entry.url.toLowerCase().includes(filterLower);
-      return networkInvert ? !matches : matches;
+      return entry.url.toLowerCase().includes(filterLower);
     });
-  }, [event?.networkLogs, enabledResourceTypes, networkTypes, networkFilter, networkInvert]);
+  }, [event?.networkLogs, networkErrorsOnly, enabledResourceTypes, networkTypes, networkFilter]);
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100vh", bgcolor: "background.default" }}>
@@ -316,7 +315,7 @@ export default function EventDetail() {
                   const offset = -d.getTimezoneOffset();
                   const sign = offset >= 0 ? "+" : "-";
                   const absH = Math.floor(Math.abs(offset) / 60);
-                  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+                  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
                   return `${months[d.getMonth()]} ${d.getDate()} ${d.toLocaleTimeString()} (UTC${sign}${absH})`;
                 })()}
               </Typography>
@@ -451,70 +450,54 @@ export default function EventDetail() {
                   {event.consoleLogs && event.consoleLogs.length > 0 ? (
                     <>
                       {/* Console filter bar */}
-                      <Box sx={{ bgcolor: "#161b22", borderRadius: 1, p: 1.5, mb: 2 }}>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1 }}>
-                          <InputBase
-                            placeholder="Filter console output…"
-                            value={consoleFilter}
-                            onChange={(e) => setConsoleFilter(e.target.value)}
-                            sx={{
-                              flex: 1,
-                              bgcolor: "#010409",
-                              borderRadius: 1,
-                              px: 1.5,
-                              py: 0.25,
-                              fontFamily: "monospace",
-                              fontSize: 12,
-                              color: "text.primary",
-                              border: 1,
-                              borderColor: "divider",
-                            }}
-                          />
-                          <FormControlLabel
-                            control={
-                              <Checkbox
-                                checked={consoleInvert}
-                                onChange={(e) => setConsoleInvert(e.target.checked)}
-                                size="small"
-                                sx={{ color: "text.secondary", "&.Mui-checked": { color: "text.primary" } }}
-                              />
-                            }
-                            label="Invert"
-                            sx={{ mr: 0, "& .MuiFormControlLabel-label": { fontSize: 12, color: "text.secondary" } }}
-                          />
-                        </Box>
-                        <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap" }}>
-                          {CONSOLE_LEVELS.map((lvl) => {
-                            const count = event.consoleLogs!.filter((e) => e.level === lvl.key).length;
-                            const active = consoleLevels.has(lvl.key);
-                            return (
-                              <Chip
-                                key={lvl.key}
-                                label={`${lvl.label} (${count})`}
-                                size="small"
-                                variant={active ? "filled" : "outlined"}
-                                onClick={() =>
-                                  setConsoleLevels((prev) => {
-                                    const next = new Set(prev);
-                                    if (next.has(lvl.key)) next.delete(lvl.key);
-                                    else next.add(lvl.key);
-                                    return next;
-                                  })
-                                }
-                                sx={{
-                                  height: 24,
-                                  fontSize: 11,
-                                  fontWeight: 600,
-                                  fontFamily: "monospace",
-                                  cursor: "pointer",
-                                  ...(active
-                                    ? { bgcolor: `${lvl.color}26`, color: lvl.color, borderColor: `${lvl.color}40` }
-                                    : { color: "text.disabled", borderColor: "divider" }),
-                                }}
-                              />
-                            );
-                          })}
-                        </Box>
+                      <Box sx={{ bgcolor: "#161b22", borderRadius: 1, p: 1.5, mb: 2, display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                        <InputBase
+                          placeholder="Filter…"
+                          value={consoleFilter}
+                          onChange={(e) => setConsoleFilter(e.target.value)}
+                          sx={{
+                            width: 220,
+                            bgcolor: "#010409",
+                            borderRadius: 1,
+                            px: 1.5,
+                            py: 0.25,
+                            fontFamily: "monospace",
+                            fontSize: 12,
+                            color: "text.primary",
+                            border: 1,
+                            borderColor: "divider",
+                          }}
+                        />
+                        {CONSOLE_LEVELS.map((lvl) => {
+                          const count = event.consoleLogs!.filter((e) => e.level === lvl.key).length;
+                          const active = consoleLevels.has(lvl.key);
+                          return (
+                            <Chip
+                              key={lvl.key}
+                              label={`${lvl.label} (${count})`}
+                              size="small"
+                              variant={active ? "filled" : "outlined"}
+                              onClick={() =>
+                                setConsoleLevels((prev) => {
+                                  const next = new Set(prev);
+                                  if (next.has(lvl.key)) next.delete(lvl.key);
+                                  else next.add(lvl.key);
+                                  return next;
+                                })
+                              }
+                              sx={{
+                                height: 24,
+                                fontSize: 11,
+                                fontWeight: 600,
+                                fontFamily: "monospace",
+                                cursor: "pointer",
+                                ...(active
+                                  ? { bgcolor: `${lvl.color}26`, color: lvl.color, borderColor: `${lvl.color}40` }
+                                  : { color: "text.disabled", borderColor: "divider" }),
+                              }}
+                            />
+                          );
+                        })}
                       </Box>
 
                       {filteredConsoleLogs.length > 0 ? (
@@ -607,87 +590,105 @@ export default function EventDetail() {
 
               {/* Network tab */}
               {activeTab === 2 && (
-                <Box sx={{ p: 3 }}>
+                <Box>
                   {event.networkLogs && event.networkLogs.length > 0 ? (
                     <>
                       {/* Network filter bar */}
-                      <Box sx={{ bgcolor: "#161b22", borderRadius: 1, p: 1.5, mb: 2 }}>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1 }}>
-                          <InputBase
-                            placeholder="Filter by URL…"
-                            value={networkFilter}
-                            onChange={(e) => setNetworkFilter(e.target.value)}
-                            sx={{
-                              flex: 1,
-                              bgcolor: "#010409",
-                              borderRadius: 1,
-                              px: 1.5,
-                              py: 0.25,
-                              fontFamily: "monospace",
-                              fontSize: 12,
-                              color: "text.primary",
-                              border: 1,
-                              borderColor: "divider",
-                            }}
-                          />
-                          <FormControlLabel
-                            control={
-                              <Checkbox
-                                checked={networkInvert}
-                                onChange={(e) => setNetworkInvert(e.target.checked)}
-                                size="small"
-                                sx={{ color: "text.secondary", "&.Mui-checked": { color: "text.primary" } }}
-                              />
-                            }
-                            label="Invert"
-                            sx={{ mr: 0, "& .MuiFormControlLabel-label": { fontSize: 12, color: "text.secondary" } }}
-                          />
-                        </Box>
-                        <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap" }}>
-                          {NETWORK_TYPES.map((typ) => {
-                            const count = event.networkLogs!.filter((e) => {
-                              const rt = e.resourceType?.toLowerCase() ?? "";
-                              return typ.resourceTypes.includes(rt) ||
-                                (typ.key === "other" && !ALL_NETWORK_RESOURCE_TYPES.has(rt) && !typ.resourceTypes.includes(rt));
-                            }).length;
-                            const active = networkTypes.has(typ.key);
-                            return (
-                              <Chip
-                                key={typ.key}
-                                label={`${typ.label} (${count})`}
-                                size="small"
-                                variant={active ? "filled" : "outlined"}
-                                onClick={() =>
-                                  setNetworkTypes((prev) => {
-                                    const next = new Set(prev);
-                                    if (next.has(typ.key)) next.delete(typ.key);
-                                    else next.add(typ.key);
-                                    return next;
-                                  })
-                                }
-                                sx={{
-                                  height: 24,
-                                  fontSize: 11,
-                                  fontWeight: 600,
-                                  fontFamily: "monospace",
-                                  cursor: "pointer",
-                                  ...(active
-                                    ? { bgcolor: "rgba(139,148,158,0.15)", color: "#c9d1d9", borderColor: "rgba(139,148,158,0.4)" }
-                                    : { color: "text.disabled", borderColor: "divider" }),
-                                }}
-                              />
-                            );
-                          })}
-                        </Box>
+                      <Box sx={{ bgcolor: "#161b22", borderBottom: 1, borderColor: "divider", px: 2, py: 1, display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap" }}>
+                        <InputBase
+                          placeholder="Filter…"
+                          value={networkFilter}
+                          onChange={(e) => setNetworkFilter(e.target.value)}
+                          sx={{
+                            width: 180,
+                            bgcolor: "#010409",
+                            borderRadius: 1,
+                            px: 1.5,
+                            py: 0.25,
+                            fontFamily: "monospace",
+                            fontSize: 12,
+                            color: "text.primary",
+                            border: 1,
+                            borderColor: "divider",
+                            mr: 0.5,
+                          }}
+                        />
+                        <Chip
+                          label="Errors only"
+                          size="small"
+                          variant={networkErrorsOnly ? "filled" : "outlined"}
+                          onClick={() => setNetworkErrorsOnly((v) => !v)}
+                          sx={{
+                            height: 24,
+                            fontSize: 11,
+                            fontWeight: 600,
+                            fontFamily: "monospace",
+                            cursor: "pointer",
+                            ...(networkErrorsOnly
+                              ? { bgcolor: "rgba(248,81,73,0.15)", color: "#f85149", borderColor: "rgba(248,81,73,0.4)" }
+                              : { color: "text.disabled", borderColor: "divider" }),
+                          }}
+                        />
+                        {(() => {
+                          const allActive = networkTypes.size === NETWORK_TYPES.length;
+                          return (
+                            <Chip
+                              label="All"
+                              size="small"
+                              variant={allActive ? "filled" : "outlined"}
+                              onClick={() =>
+                                setNetworkTypes(
+                                  allActive ? new Set() : new Set(NETWORK_TYPES.map((t) => t.key)),
+                                )
+                              }
+                              sx={{
+                                height: 24,
+                                fontSize: 11,
+                                fontWeight: 600,
+                                fontFamily: "monospace",
+                                cursor: "pointer",
+                                ...(allActive
+                                  ? { bgcolor: "rgba(139,148,158,0.15)", color: "#c9d1d9", borderColor: "rgba(139,148,158,0.4)" }
+                                  : { color: "text.disabled", borderColor: "divider" }),
+                              }}
+                            />
+                          );
+                        })()}
+                        {NETWORK_TYPES.map((typ) => {
+                          const active = networkTypes.has(typ.key);
+                          return (
+                            <Chip
+                              key={typ.key}
+                              label={typ.label}
+                              size="small"
+                              variant={active ? "filled" : "outlined"}
+                              onClick={() =>
+                                setNetworkTypes((prev) => {
+                                  const next = new Set(prev);
+                                  if (next.has(typ.key)) next.delete(typ.key);
+                                  else next.add(typ.key);
+                                  return next;
+                                })
+                              }
+                              sx={{
+                                height: 24,
+                                fontSize: 11,
+                                fontWeight: 600,
+                                fontFamily: "monospace",
+                                cursor: "pointer",
+                                ...(active
+                                  ? { bgcolor: "rgba(139,148,158,0.15)", color: "#c9d1d9", borderColor: "rgba(139,148,158,0.4)" }
+                                  : { color: "text.disabled", borderColor: "divider" }),
+                              }}
+                            />
+                          );
+                        })}
                       </Box>
 
                       {filteredNetworkLogs.length > 0 ? (
                         <TableContainer
                           sx={{
                             bgcolor: "#010409",
-                            borderRadius: 1,
-                            border: 1,
-                            borderColor: "divider",
                             maxHeight: 500,
                           }}
                         >
@@ -784,13 +785,13 @@ export default function EventDetail() {
                           </Table>
                         </TableContainer>
                       ) : (
-                        <Typography variant="body2" sx={{ color: "text.disabled" }}>
+                        <Typography variant="body2" sx={{ color: "text.disabled", p: 3 }}>
                           No entries match the current filters.
                         </Typography>
                       )}
                     </>
                   ) : (
-                    <Typography variant="body2" sx={{ color: "text.disabled" }}>
+                    <Typography variant="body2" sx={{ color: "text.disabled", p: 3 }}>
                       No network requests captured.
                     </Typography>
                   )}

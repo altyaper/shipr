@@ -73,12 +73,16 @@ export default function CheckPage() {
 
   const handleRunNow = async () => {
     if (!check) return;
-    await runCheck({
-      script: check.script,
-      environment: check.environment,
-      checkHashId: check.hashId,
-    });
-    window.location.href = "/events";
+    try {
+      await runCheck({
+        script: check.script,
+        environment: check.environment,
+        checkHashId: check.hashId,
+      });
+      navigate("/events");
+    } catch (err) {
+      console.error("[CheckPage] Failed to schedule check:", err);
+    }
   };
 
   return (

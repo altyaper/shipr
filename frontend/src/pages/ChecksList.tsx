@@ -107,6 +107,8 @@ export default function ChecksList() {
         script: check.script,
         environment: check.environment,
         scheduleInterval: check.scheduleInterval,
+        alertPolicy: check.alertPolicy,
+        alertConfig: check.alertConfig,
       });
     },
     onSuccess: () => {

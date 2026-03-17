@@ -11,6 +11,14 @@ import Tooltip from "@mui/material/Tooltip";
 import Button from "@mui/material/Button";
 import Popover from "@mui/material/Popover";
 import Slider from "@mui/material/Slider";
+import Accordion from "@mui/material/Accordion";
+import AccordionSummary from "@mui/material/AccordionSummary";
+import AccordionDetails from "@mui/material/AccordionDetails";
+import TextField from "@mui/material/TextField";
+import RadioGroup from "@mui/material/RadioGroup";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import Radio from "@mui/material/Radio";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AssessmentIcon from "@mui/icons-material/Assessment";
 import SettingsIcon from "@mui/icons-material/Settings";
 import ScriptEditor, { DEFAULT_SCRIPT } from "../components/ScriptEditor";
@@ -21,7 +29,7 @@ import LogsPanel from "../components/LogsPanel";
 import TestReport from "../components/TestReport";
 import { useRunCheck } from "../hooks/useRunCheck";
 import { useSaveCheck } from "../hooks/useSaveCheck";
-import { getCheck } from "../services/api";
+import { getCheck, type AlertPolicy } from "../services/api";
 
 interface SnackState {
   open: boolean;
@@ -57,6 +65,10 @@ export default function Playground() {
   const [scheduleInterval, setScheduleInterval] = useState<number | null>(null);
   const [settingsAnchor, setSettingsAnchor] = useState<HTMLElement | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [alertPolicy, setAlertPolicy] = useState<AlertPolicy>("global");
+  const [consecutiveFailures, setConsecutiveFailures] = useState(1);
+  const [maxReminders, setMaxReminders] = useState(3);
+  const [reminderInterval, setReminderInterval] = useState(15);
   const saveButtonRef = useRef<SaveButtonHandle>(null);
   const justSavedTimer = useRef<ReturnType<typeof setTimeout>>();
 
@@ -80,6 +92,12 @@ export default function Playground() {
         setSavedName(check.name);
         setHashId(check.hashId);
         setScheduleInterval(check.scheduleInterval);
+        setAlertPolicy(check.alertPolicy ?? "global");
+        if (check.alertConfig) {
+          setConsecutiveFailures(check.alertConfig.consecutiveFailures);
+          setMaxReminders(check.alertConfig.maxReminders);
+          setReminderInterval(check.alertConfig.reminderIntervalMinutes);
+        }
       })
       .catch(() => {
         setSnack({ open: true, message: "Check not found", severity: "error" });
@@ -114,8 +132,18 @@ export default function Playground() {
 
   const handleSave = useCallback((name: string) => {
     setSavedName(name);
-    saveMutation.mutate({ name, script, environment, scheduleInterval, hashId: hashId ?? undefined });
-  }, [saveMutation, script, environment, scheduleInterval, hashId]);
+    saveMutation.mutate({
+      name,
+      script,
+      environment,
+      scheduleInterval,
+      alertPolicy,
+      alertConfig: alertPolicy === "custom"
+        ? { consecutiveFailures, maxReminders, reminderIntervalMinutes: reminderInterval }
+        : null,
+      hashId: hashId ?? undefined,
+    });
+  }, [saveMutation, script, environment, scheduleInterval, alertPolicy, consecutiveFailures, maxReminders, reminderInterval, hashId]);
 
   // Cmd+S / Ctrl+S keyboard shortcut
   useEffect(() => {
@@ -143,9 +171,9 @@ export default function Playground() {
         onClose={() => setSettingsAnchor(null)}
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
         transformOrigin={{ vertical: "top", horizontal: "right" }}
-        slotProps={{ paper: { sx: { bgcolor: "#161b22", border: 1, borderColor: "divider", p: 3, width: 360 } } }}
+        slotProps={{ paper: { sx: { bgcolor: "#161b22", border: 1, borderColor: "divider", p: 2, width: 360 } } }}
       >
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1.5 }}>
           <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: 14 }}>
             Settings
           </Typography>
@@ -162,28 +190,127 @@ export default function Playground() {
             Apply & Close
           </Button>
         </Box>
-        <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: 13, mb: 0.5 }}>
-          Schedule Interval
-        </Typography>
-        <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 2 }}>
-          {scheduleInterval != null
-            ? `Runs every ${intervalLabel(scheduleInterval)}`
-            : "No schedule set"}
-        </Typography>
-        <Slider
-          value={scheduleInterval != null ? INTERVAL_STEPS.indexOf(scheduleInterval) : 0}
-          min={0}
-          max={INTERVAL_STEPS.length - 1}
-          step={1}
-          marks={INTERVAL_MARKS}
-          valueLabelDisplay="off"
-          onChange={(_, v) => setScheduleInterval(INTERVAL_STEPS[v as number])}
+
+        {/* Frequency */}
+        <Accordion
+          defaultExpanded
+          disableGutters
           sx={{
-            color: "success.main",
-            "& .MuiSlider-markLabel": { fontSize: 10, color: "text.secondary" },
-            "& .MuiSlider-mark": { bgcolor: "divider" },
+            bgcolor: "transparent",
+            backgroundImage: "none",
+            boxShadow: "none",
+            "&::before": { display: "none" },
           }}
-        />
+        >
+          <AccordionSummary
+            expandIcon={<ExpandMoreIcon sx={{ color: "text.secondary", fontSize: 18 }} />}
+            sx={{ minHeight: 36, px: 0, "& .MuiAccordionSummary-content": { my: 0.5 } }}
+          >
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: 13 }}>
+              Frequency
+            </Typography>
+          </AccordionSummary>
+          <AccordionDetails sx={{ px: 0, pt: 0, pb: 1 }}>
+            <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 2 }}>
+              {scheduleInterval != null
+                ? `Runs every ${intervalLabel(scheduleInterval)}`
+                : "No schedule set"}
+            </Typography>
+            <Slider
+              value={scheduleInterval != null ? INTERVAL_STEPS.indexOf(scheduleInterval) : 0}
+              min={0}
+              max={INTERVAL_STEPS.length - 1}
+              step={1}
+              marks={INTERVAL_MARKS}
+              valueLabelDisplay="off"
+              onChange={(_, v) => setScheduleInterval(INTERVAL_STEPS[v as number])}
+              sx={{
+                color: "success.main",
+                "& .MuiSlider-markLabel": { fontSize: 10, color: "text.secondary" },
+                "& .MuiSlider-mark": { bgcolor: "divider" },
+              }}
+            />
+          </AccordionDetails>
+        </Accordion>
+
+        {/* Alerts */}
+        <Accordion
+          disableGutters
+          sx={{
+            bgcolor: "transparent",
+            backgroundImage: "none",
+            boxShadow: "none",
+            "&::before": { display: "none" },
+          }}
+        >
+          <AccordionSummary
+            expandIcon={<ExpandMoreIcon sx={{ color: "text.secondary", fontSize: 18 }} />}
+            sx={{ minHeight: 36, px: 0, "& .MuiAccordionSummary-content": { my: 0.5 } }}
+          >
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: 13 }}>
+              Alerts
+            </Typography>
+          </AccordionSummary>
+          <AccordionDetails sx={{ px: 0, pt: 0, pb: 1 }}>
+            <RadioGroup
+              value={alertPolicy}
+              onChange={(e) => setAlertPolicy(e.target.value as AlertPolicy)}
+            >
+              <FormControlLabel
+                value="global"
+                control={<Radio size="small" sx={{ color: "text.secondary", "&.Mui-checked": { color: "success.main" } }} />}
+                label={
+                  <Typography variant="body2" sx={{ fontSize: 13 }}>
+                    Use global defaults
+                  </Typography>
+                }
+              />
+              <FormControlLabel
+                value="custom"
+                control={<Radio size="small" sx={{ color: "text.secondary", "&.Mui-checked": { color: "success.main" } }} />}
+                label={
+                  <Typography variant="body2" sx={{ fontSize: 13 }}>
+                    Custom for this check
+                  </Typography>
+                }
+              />
+            </RadioGroup>
+            {alertPolicy === "custom" && (
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 1.5, pl: 3.5 }}>
+                <TextField
+                  label="Consecutive failures"
+                  type="number"
+                  size="small"
+                  value={consecutiveFailures}
+                  onChange={(e) => setConsecutiveFailures(Math.max(1, Number(e.target.value)))}
+                  inputProps={{ min: 1 }}
+                  fullWidth
+                  sx={{ "& .MuiInputBase-root": { bgcolor: "#0d1117", fontSize: 13 } }}
+                />
+                <TextField
+                  label="Max reminders"
+                  type="number"
+                  size="small"
+                  value={maxReminders}
+                  onChange={(e) => setMaxReminders(Math.max(0, Number(e.target.value)))}
+                  inputProps={{ min: 0 }}
+                  fullWidth
+                  sx={{ "& .MuiInputBase-root": { bgcolor: "#0d1117", fontSize: 13 } }}
+                />
+                <TextField
+                  label="Reminder interval (minutes)"
+                  type="number"
+                  size="small"
+                  value={reminderInterval}
+                  onChange={(e) => setReminderInterval(Math.max(1, Number(e.target.value)))}
+                  inputProps={{ min: 1 }}
+                  fullWidth
+                  sx={{ "& .MuiInputBase-root": { bgcolor: "#0d1117", fontSize: 13 } }}
+                />
+              </Box>
+            )}
+          </AccordionDetails>
+        </Accordion>
       </Popover>
 
       {(busy || loading) && <LinearProgress color="success" />}

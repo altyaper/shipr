@@ -40,6 +40,8 @@ export interface SaveCheckRequest {
   script: string;
   environment: string;
   scheduleInterval?: number | null;
+  alertPolicy?: AlertPolicy;
+  alertConfig?: CheckAlertConfig | null;
   hashId?: string;
 }
 
@@ -56,6 +58,8 @@ export interface SavedCheck {
   environment: string;
   previousRunStatus: string | null;
   scheduleInterval: number | null;
+  alertPolicy: AlertPolicy;
+  alertConfig: CheckAlertConfig | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -201,5 +205,42 @@ export async function listEvents(): Promise<CheckEvent[]> {
 
 export async function getEvent(hashId: string): Promise<CheckEvent> {
   const { data } = await client.get<CheckEvent>(`/events/${hashId}`);
+  return data;
+}
+
+// --- Check Alert Override ---
+
+export type AlertPolicy = "global" | "custom";
+
+export interface CheckAlertConfig {
+  consecutiveFailures: number;
+  maxReminders: number;
+  reminderIntervalMinutes: number;
+}
+
+// --- Alerts ---
+
+export type AlertChannelType = "email";
+
+export interface AlertChannel {
+  id: string;
+  type: AlertChannelType;
+  destination: string;
+  enabled: boolean;
+}
+
+export interface AlertsConfig {
+  escalation: { consecutiveFailures: number };
+  reminders: { maxReminders: number; intervalMinutes: number };
+  channels: AlertChannel[];
+}
+
+export async function getAlertsConfig(): Promise<AlertsConfig> {
+  const { data } = await client.get<AlertsConfig>("/alerts/config");
+  return data;
+}
+
+export async function saveAlertsConfig(payload: AlertsConfig): Promise<AlertsConfig> {
+  const { data } = await client.put<AlertsConfig>("/alerts/config", payload);
   return data;
 }

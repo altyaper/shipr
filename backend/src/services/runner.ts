@@ -232,7 +232,11 @@ export function executePlaywrightJobAsync(
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "Shipr-"));
     const scriptFile = "check.spec.ts";
     const instrumentedScript = INSTRUMENTATION_PREFIX + "\n" + script;
-    fs.writeFileSync(path.join(tmpDir, scriptFile), instrumentedScript, "utf-8");
+    fs.writeFileSync(
+      path.join(tmpDir, scriptFile),
+      instrumentedScript,
+      "utf-8",
+    );
 
     const startTime = Date.now();
 
@@ -337,7 +341,16 @@ export function executePlaywrightJobAsync(
         updateRunStatus(checkHashId, status).catch((err) =>
           console.error("[runner] Failed to update check run status:", err),
         );
-        recordCheckRun(checkHashId, status, durationMs, stripAnsi(output), report, traces.console, traces.network, traces.navigations).catch((err) =>
+        recordCheckRun(
+          checkHashId,
+          status,
+          durationMs,
+          stripAnsi(output),
+          report,
+          traces.console,
+          traces.network,
+          traces.navigations,
+        ).catch((err) =>
           console.error("[runner] Failed to record check run:", err),
         );
       }
@@ -365,7 +378,12 @@ export function executePlaywrightJobAsync(
         updateRunStatus(checkHashId, "failed").catch((e) =>
           console.error("[runner] Failed to update check run status:", e),
         );
-        recordCheckRun(checkHashId, "failed", durationMs, stripAnsi(errorLogs)).catch((e) =>
+        recordCheckRun(
+          checkHashId,
+          "failed",
+          durationMs,
+          stripAnsi(errorLogs),
+        ).catch((e) =>
           console.error("[runner] Failed to record check run:", e),
         );
       }

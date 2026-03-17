@@ -22,12 +22,19 @@ import TableRow from "@mui/material/TableRow";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import AddIcon from "@mui/icons-material/Add";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
+import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import ScienceIcon from "@mui/icons-material/Science";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import CancelIcon from "@mui/icons-material/Cancel";
+import SkipNextIcon from "@mui/icons-material/SkipNext";
+import TimerOffIcon from "@mui/icons-material/TimerOff";
 import Editor, { type BeforeMount } from "@monaco-editor/react";
 import { useQuery } from "@tanstack/react-query";
-import { getEvent, getCheck, type NavigationEntry } from "../services/api";
+import { getEvent, getCheck, type NavigationEntry, type TestStep } from "../services/api";
 import { formatDuration } from "../utils/dateUtils";
 import PLAYWRIGHT_TYPES from "../types/playwright.d.ts?raw";
 import NODE_TYPES from "../types/node.d.ts?raw";
@@ -82,6 +89,78 @@ const NETWORK_TYPES: { key: string; label: string; resourceTypes: string[] }[] =
 const ALL_NETWORK_RESOURCE_TYPES = new Set(
   NETWORK_TYPES.flatMap((t) => t.resourceTypes),
 );
+
+type NetworkSortKey = "url" | "method" | "status" | "resourceType" | "durationMs";
+type SortDir = "asc" | "desc";
+
+const NETWORK_COLUMNS: { label: string; key: NetworkSortKey }[] = [
+  { label: "URL", key: "url" },
+  { label: "Method", key: "method" },
+  { label: "Status", key: "status" },
+  { label: "Type", key: "resourceType" },
+  { label: "Duration", key: "durationMs" },
+];
+
+function formatStepDuration(ms: number): string {
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`;
+}
+
+function StepRow({ step, depth }: { step: TestStep; depth: number }) {
+  const isHook = step.category === "hook";
+  const isFixture = step.category === "fixture";
+  const hasError = Boolean(step.error);
+
+  return (
+    <Box>
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 1,
+          py: 0.4,
+          pl: 3 + depth * 2,
+          pr: 3,
+          ...(isHook && { bgcolor: "rgba(255,255,255,0.02)" }),
+        }}
+      >
+        <Box
+          sx={{
+            width: 6,
+            height: 6,
+            borderRadius: "50%",
+            bgcolor: hasError ? "error.main" : isHook ? "#8b949e" : "success.main",
+            flexShrink: 0,
+            opacity: isFixture ? 0.5 : 1,
+          }}
+        />
+        <Typography
+          variant="body2"
+          sx={{
+            fontFamily: "monospace",
+            fontSize: 12,
+            color: hasError ? "#f85149" : isFixture ? "text.disabled" : "text.secondary",
+            flex: 1,
+          }}
+        >
+          {step.title}
+        </Typography>
+        <Typography variant="caption" sx={{ color: "text.disabled", fontFamily: "monospace", fontSize: 11, flexShrink: 0 }}>
+          {formatStepDuration(step.duration)}
+        </Typography>
+      </Box>
+      {step.error && (
+        <Box sx={{ ml: 3 + depth * 2 + 2, mr: 3, my: 0.5, pl: 1, borderLeft: 2, borderColor: "error.main" }}>
+          <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 11, color: "#f85149", whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
+            {step.error.message}
+          </Typography>
+        </Box>
+      )}
+      {step.steps && step.steps.length > 0 &&
+        step.steps.map((child, ci) => <StepRow key={ci} step={child} depth={depth + 1} />)
+      }
+    </Box>
+  );
+}
 
 function NavigationCard({ nav }: { nav: NavigationEntry }) {
   const phases = NAV_PHASES.map((p) => ({ ...p, value: nav[p.key] })).filter((p) => p.value > 0);
@@ -172,9 +251,9 @@ export default function EventDetail() {
   // Network filters
   const [networkFilter, setNetworkFilter] = useState("");
   const [networkErrorsOnly, setNetworkErrorsOnly] = useState(false);
-  const [networkTypes, setNetworkTypes] = useState<Set<string>>(
-    new Set(NETWORK_TYPES.map((t) => t.key)),
-  );
+  const [networkTypes, setNetworkTypes] = useState<Set<string>>(new Set());
+  const [networkSortKey, setNetworkSortKey] = useState<NetworkSortKey | null>(null);
+  const [networkSortDir, setNetworkSortDir] = useState<SortDir>("asc");
 
   const { data: event, isLoading, error } = useQuery({
     queryKey: ["event", hashId],
@@ -219,14 +298,31 @@ export default function EventDetail() {
         const s = Number(entry.status) || 0;
         if (s !== 0 && s < 400) return false;
       }
-      const rt = entry.resourceType?.toLowerCase() ?? "";
-      const typeEnabled = enabledResourceTypes.has(rt) ||
-        (!ALL_NETWORK_RESOURCE_TYPES.has(rt) && networkTypes.has("other"));
-      if (!typeEnabled) return false;
+      if (networkTypes.size > 0) {
+        const rt = entry.resourceType?.toLowerCase() ?? "";
+        const typeEnabled = enabledResourceTypes.has(rt) ||
+          (!ALL_NETWORK_RESOURCE_TYPES.has(rt) && networkTypes.has("other"));
+        if (!typeEnabled) return false;
+      }
       if (!filterLower) return true;
       return entry.url.toLowerCase().includes(filterLower);
     });
   }, [event?.networkLogs, networkErrorsOnly, enabledResourceTypes, networkTypes, networkFilter]);
+
+  const sortedNetworkLogs = useMemo(() => {
+    if (!networkSortKey) return filteredNetworkLogs;
+    const key = networkSortKey;
+    const dir = networkSortDir === "asc" ? 1 : -1;
+    return [...filteredNetworkLogs].sort((a, b) => {
+      const av = a[key];
+      const bv = b[key];
+      if (av == null && bv == null) return 0;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      if (typeof av === "number" && typeof bv === "number") return (av - bv) * dir;
+      return String(av).localeCompare(String(bv)) * dir;
+    });
+  }, [filteredNetworkLogs, networkSortKey, networkSortDir]);
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100vh", bgcolor: "background.default" }}>
@@ -629,31 +725,22 @@ export default function EventDetail() {
                               : { color: "text.disabled", borderColor: "divider" }),
                           }}
                         />
-                        {(() => {
-                          const allActive = networkTypes.size === NETWORK_TYPES.length;
-                          return (
-                            <Chip
-                              label="All"
-                              size="small"
-                              variant={allActive ? "filled" : "outlined"}
-                              onClick={() =>
-                                setNetworkTypes(
-                                  allActive ? new Set() : new Set(NETWORK_TYPES.map((t) => t.key)),
-                                )
-                              }
-                              sx={{
-                                height: 24,
-                                fontSize: 11,
-                                fontWeight: 600,
-                                fontFamily: "monospace",
-                                cursor: "pointer",
-                                ...(allActive
-                                  ? { bgcolor: "rgba(139,148,158,0.15)", color: "#c9d1d9", borderColor: "rgba(139,148,158,0.4)" }
-                                  : { color: "text.disabled", borderColor: "divider" }),
-                              }}
-                            />
-                          );
-                        })()}
+                        <Chip
+                          label="All"
+                          size="small"
+                          variant={networkTypes.size === 0 ? "filled" : "outlined"}
+                          onClick={() => setNetworkTypes(new Set())}
+                          sx={{
+                            height: 24,
+                            fontSize: 11,
+                            fontWeight: 600,
+                            fontFamily: "monospace",
+                            cursor: "pointer",
+                            ...(networkTypes.size === 0
+                              ? { bgcolor: "rgba(139,148,158,0.15)", color: "#c9d1d9", borderColor: "rgba(139,148,158,0.4)" }
+                              : { color: "text.disabled", borderColor: "divider" }),
+                          }}
+                        />
                         {NETWORK_TYPES.map((typ) => {
                           const active = networkTypes.has(typ.key);
                           return (
@@ -695,25 +782,47 @@ export default function EventDetail() {
                           <Table size="small" stickyHeader>
                             <TableHead>
                               <TableRow>
-                                {["URL", "Method", "Status", "Type", "Duration"].map((h) => (
-                                  <TableCell
-                                    key={h}
-                                    sx={{
-                                      bgcolor: "#161b22",
-                                      color: "text.secondary",
-                                      fontWeight: 600,
-                                      fontSize: 12,
-                                      borderBottom: 1,
-                                      borderColor: "divider",
-                                    }}
-                                  >
-                                    {h}
-                                  </TableCell>
-                                ))}
+                                {NETWORK_COLUMNS.map((col) => {
+                                  const active = networkSortKey === col.key;
+                                  return (
+                                    <TableCell
+                                      key={col.key}
+                                      sx={{
+                                        bgcolor: "#161b22",
+                                        color: active ? "text.primary" : "text.secondary",
+                                        fontWeight: 600,
+                                        fontSize: 12,
+                                        borderBottom: 1,
+                                        borderColor: "divider",
+                                        cursor: "pointer",
+                                        userSelect: "none",
+                                        "&:hover": { color: "text.primary" },
+                                      }}
+                                      onClick={() => {
+                                        if (active) {
+                                          if (networkSortDir === "asc") setNetworkSortDir("desc");
+                                          else { setNetworkSortKey(null); setNetworkSortDir("asc"); }
+                                        } else {
+                                          setNetworkSortKey(col.key);
+                                          setNetworkSortDir("asc");
+                                        }
+                                      }}
+                                    >
+                                      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                                        {col.label}
+                                        {active && (
+                                          networkSortDir === "asc"
+                                            ? <ArrowUpwardIcon sx={{ fontSize: 14 }} />
+                                            : <ArrowDownwardIcon sx={{ fontSize: 14 }} />
+                                        )}
+                                      </Box>
+                                    </TableCell>
+                                  );
+                                })}
                               </TableRow>
                             </TableHead>
                             <TableBody>
-                              {filteredNetworkLogs.map((entry, i) => (
+                              {sortedNetworkLogs.map((entry, i) => (
                                 <TableRow
                                   key={i}
                                   sx={{ "&:hover": { bgcolor: "rgba(255,255,255,0.02)" } }}
@@ -832,6 +941,120 @@ export default function EventDetail() {
                   >
                     {event.logs}
                   </Typography>
+                </Box>
+              </Paper>
+            )}
+
+            {event.report && (
+              <Paper
+                elevation={0}
+                sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider", mb: 3 }}
+              >
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 3, py: 2, borderBottom: 1, borderColor: "divider" }}>
+                  <ScienceIcon sx={{ fontSize: 20, color: "#45ba4b" }} />
+                  <Typography variant="h6" sx={{ fontWeight: 600, fontSize: 16 }}>
+                    Playwright Report
+                  </Typography>
+                </Box>
+                <Box sx={{ p: 0 }}>
+                  {event.report.suites.map((suite, si) => (
+                    <Box key={si}>
+                      <Box sx={{ px: 3, py: 1.5, bgcolor: "#161b22", borderBottom: 1, borderColor: "divider" }}>
+                        <Typography variant="body2" sx={{ fontWeight: 600, fontFamily: "monospace", fontSize: 13 }}>
+                          {suite.title}
+                        </Typography>
+                      </Box>
+                      {suite.specs.map((spec, spi) =>
+                        spec.tests.map((test, ti) => {
+                          const beforeHooks = test.steps.filter((s) => s.category === "hook" && /before/i.test(s.title));
+                          const afterHooks = test.steps.filter((s) => s.category === "hook" && /after/i.test(s.title));
+                          const testSteps = test.steps.filter((s) => s.category !== "hook");
+                          return (
+                            <Box key={`${spi}-${ti}`} sx={{ borderBottom: 1, borderColor: "divider" }}>
+                              {/* Test header */}
+                              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 3, py: 1.5 }}>
+                                {test.status === "passed" && <CheckCircleIcon sx={{ fontSize: 18, color: "success.main" }} />}
+                                {test.status === "failed" && <CancelIcon sx={{ fontSize: 18, color: "error.main" }} />}
+                                {test.status === "skipped" && <SkipNextIcon sx={{ fontSize: 18, color: "text.disabled" }} />}
+                                {test.status === "timedOut" && <TimerOffIcon sx={{ fontSize: 18, color: "warning.main" }} />}
+                                <Typography variant="body2" sx={{ flex: 1, fontWeight: 600, fontFamily: "monospace", fontSize: 13 }}>
+                                  {test.title}
+                                </Typography>
+                                <Chip
+                                  label={test.status}
+                                  size="small"
+                                  sx={{
+                                    height: 20,
+                                    fontSize: 11,
+                                    fontWeight: 600,
+                                    fontFamily: "monospace",
+                                    bgcolor:
+                                      test.status === "passed" ? "rgba(63,185,80,0.15)"
+                                      : test.status === "failed" ? "rgba(248,81,73,0.15)"
+                                      : test.status === "timedOut" ? "rgba(210,153,34,0.15)"
+                                      : "rgba(255,255,255,0.06)",
+                                    color:
+                                      test.status === "passed" ? "#3fb950"
+                                      : test.status === "failed" ? "#f85149"
+                                      : test.status === "timedOut" ? "#d29922"
+                                      : "text.secondary",
+                                  }}
+                                />
+                                <Typography variant="caption" sx={{ color: "text.disabled", fontFamily: "monospace", fontSize: 11, flexShrink: 0 }}>
+                                  {formatStepDuration(test.duration)}
+                                </Typography>
+                              </Box>
+                              {/* Steps tree */}
+                              <Box sx={{ pb: 1.5 }}>
+                                {beforeHooks.map((hook, hi) => (
+                                  <StepRow key={`bh-${hi}`} step={hook} depth={0} />
+                                ))}
+                                {testSteps.map((step, si) => (
+                                  <StepRow key={`ts-${si}`} step={step} depth={0} />
+                                ))}
+                                {afterHooks.map((hook, hi) => (
+                                  <StepRow key={`ah-${hi}`} step={hook} depth={0} />
+                                ))}
+                              </Box>
+                              {/* Test-level error */}
+                              {test.error && (
+                                <Box sx={{ mx: 3, mb: 1.5, bgcolor: "rgba(248,81,73,0.08)", border: 1, borderColor: "rgba(248,81,73,0.3)", borderRadius: 1, p: 2 }}>
+                                  <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 12, color: "#f85149", whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
+                                    {test.error.message}
+                                  </Typography>
+                                  {test.error.stack && (
+                                    <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 11, color: "text.disabled", whiteSpace: "pre-wrap", wordBreak: "break-all", mt: 1 }}>
+                                      {test.error.stack}
+                                    </Typography>
+                                  )}
+                                </Box>
+                              )}
+                            </Box>
+                          );
+                        }),
+                      )}
+                    </Box>
+                  ))}
+                  {event.report.screenshots.length > 0 && (
+                    <Box sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider" }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600, mb: 1.5 }}>Screenshots</Typography>
+                      <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
+                        {event.report.screenshots.map((ss, i) => (
+                          <Box key={i} sx={{ textAlign: "center" }}>
+                            <Box
+                              component="img"
+                              src={ss.body}
+                              alt={ss.name}
+                              sx={{ maxWidth: 400, maxHeight: 300, borderRadius: 1, border: 1, borderColor: "divider" }}
+                            />
+                            <Typography variant="caption" sx={{ color: "text.disabled", display: "block", mt: 0.5 }}>
+                              {ss.name}
+                            </Typography>
+                          </Box>
+                        ))}
+                      </Box>
+                    </Box>
+                  )}
                 </Box>
               </Paper>
             )}

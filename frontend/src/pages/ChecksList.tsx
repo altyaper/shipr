@@ -34,6 +34,7 @@ import MoreVertIcon from "@mui/icons-material/MoreVert";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DeleteIcon from "@mui/icons-material/Delete";
+import EditIcon from "@mui/icons-material/Edit";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { listChecks, deleteCheck, getCheck, runCheck, getJobStatus, saveCheck, type CheckSummary } from "../services/api";
 import RunHistoryChart from "../components/RunHistoryChart";
@@ -343,6 +344,15 @@ export default function ChecksList() {
           >
             <ListItemIcon><PlayArrowIcon fontSize="small" sx={{ color: "success.main" }} /></ListItemIcon>
             <ListItemText>Schedule now</ListItemText>
+          </MenuItem>
+          <MenuItem onClick={() => {
+            const id = menuCheckId;
+            setMenuAnchor(null);
+            setMenuCheckId(null);
+            if (id) window.location.href = `/checks/${id}/edit`;
+          }}>
+            <ListItemIcon><EditIcon fontSize="small" sx={{ color: "text.secondary" }} /></ListItemIcon>
+            <ListItemText>Edit check</ListItemText>
           </MenuItem>
           <MenuItem onClick={() => {
             const id = menuCheckId;

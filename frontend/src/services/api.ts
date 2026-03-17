@@ -153,6 +153,31 @@ export interface NavigationEntry {
   responseMs: number;
 }
 
+export interface TestStep {
+  title: string;
+  category: string;
+  duration: number;
+  error?: { message: string; stack?: string };
+  steps?: TestStep[];
+}
+
+export interface PlaywrightTestReport {
+  suites: Array<{
+    title: string;
+    specs: Array<{
+      title: string;
+      tests: Array<{
+        title: string;
+        status: "passed" | "failed" | "timedOut" | "skipped";
+        duration: number;
+        error?: { message: string; stack?: string };
+        steps: TestStep[];
+      }>;
+    }>;
+  }>;
+  screenshots: Array<{ name: string; body: string }>;
+}
+
 export interface CheckEvent {
   id: number;
   hashId: string;
@@ -162,6 +187,7 @@ export interface CheckEvent {
   status: string;
   durationMs: number | null;
   logs: string | null;
+  report: PlaywrightTestReport | null;
   consoleLogs: ConsoleEntry[] | null;
   networkLogs: NetworkEntry[] | null;
   navigations: NavigationEntry[] | null;

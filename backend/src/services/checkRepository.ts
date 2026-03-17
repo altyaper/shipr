@@ -224,6 +224,7 @@ export interface CheckEvent {
   status: string;
   durationMs: number | null;
   logs: string | null;
+  report: PlaywrightTestReport | null;
   consoleLogs: ConsoleEntry[] | null;
   networkLogs: NetworkEntry[] | null;
   navigations: NavigationEntry[] | null;
@@ -267,6 +268,7 @@ export async function getEvents(): Promise<CheckEvent[]> {
     status: r.status,
     durationMs: r.duration_ms,
     logs: r.logs,
+    report: null,
     consoleLogs: null,
     networkLogs: null,
     navigations: null,
@@ -284,6 +286,7 @@ export async function getEventByHashId(hashId: string): Promise<CheckEvent | nul
     status: string;
     duration_ms: number | null;
     logs: string | null;
+    report: PlaywrightTestReport | null;
     console_logs: ConsoleEntry[] | null;
     network_logs: NetworkEntry[] | null;
     navigations: NavigationEntry[] | null;
@@ -297,6 +300,7 @@ export async function getEventByHashId(hashId: string): Promise<CheckEvent | nul
             cr.status,
             cr.duration_ms,
             cr.logs,
+            cr.report,
             cr.console_logs,
             cr.network_logs,
             cr.navigations,
@@ -320,6 +324,7 @@ export async function getEventByHashId(hashId: string): Promise<CheckEvent | nul
     status: r.status,
     durationMs: r.duration_ms,
     logs: r.logs,
+    report: r.report,
     consoleLogs: r.console_logs,
     networkLogs: r.network_logs,
     navigations: r.navigations,

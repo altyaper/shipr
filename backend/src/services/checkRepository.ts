@@ -3,7 +3,7 @@ import { Op, QueryTypes } from "sequelize";
 import sequelize from "../config/database";
 import { Check as CheckModel, CheckRun as CheckRunModel } from "../models";
 import type { Check, CheckRun } from "../types/check";
-import type { PlaywrightTestReport, ConsoleEntry, NetworkEntry } from "../types/job";
+import type { PlaywrightTestReport, ConsoleEntry, NetworkEntry, NavigationEntry } from "../types/job";
 
 function generateHashId(): string {
   return uuidv4();
@@ -110,9 +110,10 @@ export async function recordCheckRun(
   report?: PlaywrightTestReport,
   consoleLogs?: ConsoleEntry[],
   networkLogs?: NetworkEntry[],
+  navigations?: NavigationEntry[],
 ): Promise<void> {
   const hashId = generateHashId();
-  await CheckRunModel.create({ hashId, checkHashId, status, durationMs, logs, report, consoleLogs, networkLogs });
+  await CheckRunModel.create({ hashId, checkHashId, status, durationMs, logs, report, consoleLogs, networkLogs, navigations });
 }
 
 export async function getCheckRunById(runId: number): Promise<CheckRun | null> {
@@ -128,6 +129,7 @@ export async function getCheckRunById(runId: number): Promise<CheckRun | null> {
     report: instance.report ?? undefined,
     consoleLogs: instance.consoleLogs ?? undefined,
     networkLogs: instance.networkLogs ?? undefined,
+    navigations: instance.navigations ?? undefined,
     createdAt: instance.createdAt,
   };
 }
@@ -200,6 +202,7 @@ export interface CheckEvent {
   logs: string | null;
   consoleLogs: ConsoleEntry[] | null;
   networkLogs: NetworkEntry[] | null;
+  navigations: NavigationEntry[] | null;
   createdAt: Date;
 }
 
@@ -242,6 +245,7 @@ export async function getEvents(): Promise<CheckEvent[]> {
     logs: r.logs,
     consoleLogs: null,
     networkLogs: null,
+    navigations: null,
     createdAt: r.created_at,
   }));
 }
@@ -258,6 +262,7 @@ export async function getEventByHashId(hashId: string): Promise<CheckEvent | nul
     logs: string | null;
     console_logs: ConsoleEntry[] | null;
     network_logs: NetworkEntry[] | null;
+    navigations: NavigationEntry[] | null;
     created_at: Date;
   }>(
     `SELECT cr.id,
@@ -270,6 +275,7 @@ export async function getEventByHashId(hashId: string): Promise<CheckEvent | nul
             cr.logs,
             cr.console_logs,
             cr.network_logs,
+            cr.navigations,
             cr.created_at
      FROM check_runs cr
      JOIN checks c ON c.hash_id = cr.check_hash_id
@@ -292,6 +298,7 @@ export async function getEventByHashId(hashId: string): Promise<CheckEvent | nul
     logs: r.logs,
     consoleLogs: r.console_logs,
     networkLogs: r.network_logs,
+    navigations: r.navigations,
     createdAt: r.created_at,
   };
 }

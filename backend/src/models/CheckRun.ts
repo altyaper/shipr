@@ -1,5 +1,5 @@
 import { DataTypes, Model, Sequelize } from "sequelize";
-import type { PlaywrightTestReport, ConsoleEntry, NetworkEntry } from "../types/job";
+import type { PlaywrightTestReport, ConsoleEntry, NetworkEntry, NavigationEntry } from "../types/job";
 
 export class CheckRun extends Model {
   declare id: number;
@@ -11,6 +11,7 @@ export class CheckRun extends Model {
   declare report: PlaywrightTestReport | null;
   declare consoleLogs: ConsoleEntry[] | null;
   declare networkLogs: NetworkEntry[] | null;
+  declare navigations: NavigationEntry[] | null;
   declare createdAt: Date;
 }
 
@@ -64,6 +65,10 @@ export function initCheckRun(sequelize: Sequelize): typeof CheckRun {
         type: DataTypes.JSONB,
         allowNull: true,
         field: "network_logs",
+      },
+      navigations: {
+        type: DataTypes.JSONB,
+        allowNull: true,
       },
     },
     {

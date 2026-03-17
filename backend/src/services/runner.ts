@@ -12,6 +12,7 @@ import type {
   TestStep,
   ConsoleEntry,
   NetworkEntry,
+  NavigationEntry,
 } from "../types/job";
 
 // eslint-disable-next-line no-control-regex
@@ -31,6 +32,7 @@ const INSTRUMENTATION_PREFIX = `
 import * as __shiprFs from "fs";
 const __shiprConsole: Array<{ level: string; text: string; timestamp: string }> = [];
 const __shiprNetwork: Array<{ url: string; method: string; status: number; resourceType: string; durationMs: number }> = [];
+const __shiprNavigations: Array<{ url: string; domainLookupMs: number; connectionMs: number; secureConnectionMs: number; requestMs: number; responseMs: number }> = [];
 const __shiprReqTimings = new Map<string, number>();
 
 test.beforeEach(async ({ page }) => {
@@ -57,6 +59,20 @@ test.beforeEach(async ({ page }) => {
       resourceType: req.resourceType(),
       durationMs: Date.now() - startTime,
     });
+
+    if (req.resourceType() === "document") {
+      try {
+        const t = req.timing();
+        __shiprNavigations.push({
+          url: req.url(),
+          domainLookupMs: t.domainLookupEnd >= 0 && t.domainLookupStart >= 0 ? t.domainLookupEnd - t.domainLookupStart : -1,
+          connectionMs: t.connectEnd >= 0 && t.connectStart >= 0 ? t.connectEnd - t.connectStart : -1,
+          secureConnectionMs: t.secureConnectionStart >= 0 ? t.connectEnd - t.secureConnectionStart : -1,
+          requestMs: t.responseStart >= 0 && t.requestStart >= 0 ? t.responseStart - t.requestStart : -1,
+          responseMs: t.responseEnd >= 0 && t.responseStart >= 0 ? t.responseEnd - t.responseStart : -1,
+        });
+      } catch {}
+    }
   });
 
   page.on("requestfailed", (req) => {
@@ -75,7 +91,7 @@ test.beforeEach(async ({ page }) => {
 test.afterAll(async () => {
   __shiprFs.writeFileSync(
     "${CONTAINER_WORK_DIR}/${TRACES_FILE}",
-    JSON.stringify({ console: __shiprConsole, network: __shiprNetwork }),
+    JSON.stringify({ console: __shiprConsole, network: __shiprNetwork, navigations: __shiprNavigations }),
   );
 });
 // --- End Shipr instrumentation ---
@@ -84,6 +100,7 @@ test.afterAll(async () => {
 interface TracesData {
   console?: ConsoleEntry[];
   network?: NetworkEntry[];
+  navigations?: NavigationEntry[];
 }
 
 function emitUpdate(event: JobUpdateEvent): void {
@@ -320,7 +337,7 @@ export function executePlaywrightJobAsync(
         updateRunStatus(checkHashId, status).catch((err) =>
           console.error("[runner] Failed to update check run status:", err),
         );
-        recordCheckRun(checkHashId, status, durationMs, stripAnsi(output), report, traces.console, traces.network).catch((err) =>
+        recordCheckRun(checkHashId, status, durationMs, stripAnsi(output), report, traces.console, traces.network, traces.navigations).catch((err) =>
           console.error("[runner] Failed to record check run:", err),
         );
       }

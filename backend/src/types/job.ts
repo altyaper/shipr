@@ -44,6 +44,15 @@ export interface NetworkEntry {
   durationMs: number;
 }
 
+export interface NavigationEntry {
+  url: string;
+  domainLookupMs: number;
+  connectionMs: number;
+  secureConnectionMs: number;
+  requestMs: number;
+  responseMs: number;
+}
+
 export interface Job {
   id: string;
   script: string;

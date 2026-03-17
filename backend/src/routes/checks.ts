@@ -109,6 +109,7 @@ router.get("/events/:hashId", async (req: Request, res: Response) => {
       logs: event.logs,
       consoleLogs: event.consoleLogs,
       networkLogs: event.networkLogs,
+      navigations: event.navigations,
       createdAt: event.createdAt.toISOString(),
     });
   } catch (err) {

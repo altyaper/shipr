@@ -9,6 +9,7 @@ import LinearProgress from "@mui/material/LinearProgress";
 import Paper from "@mui/material/Paper";
 import IconButton from "@mui/material/IconButton";
 import Collapse from "@mui/material/Collapse";
+import Tooltip from "@mui/material/Tooltip";
 import Tabs from "@mui/material/Tabs";
 import Tab from "@mui/material/Tab";
 import Table from "@mui/material/Table";
@@ -22,10 +23,11 @@ import AddIcon from "@mui/icons-material/Add";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import Editor, { type BeforeMount } from "@monaco-editor/react";
 import { useQuery } from "@tanstack/react-query";
-import { getEvent, getCheck } from "../services/api";
-import { formatDuration, formatTimestamp } from "../utils/dateUtils";
+import { getEvent, getCheck, type NavigationEntry } from "../services/api";
+import { formatDuration } from "../utils/dateUtils";
 import PLAYWRIGHT_TYPES from "../types/playwright.d.ts?raw";
 import NODE_TYPES from "../types/node.d.ts?raw";
 
@@ -47,6 +49,91 @@ const handleBeforeMount: BeforeMount = (monaco) => {
     "file:///node_modules/@types/node/index.d.ts",
   );
 };
+
+const NAV_PHASES = [
+  { key: "domainLookupMs" as const, label: "DNS", color: "#58a6ff" },
+  { key: "connectionMs" as const, label: "TCP", color: "#3fb950" },
+  { key: "secureConnectionMs" as const, label: "TLS", color: "#d29922" },
+  { key: "requestMs" as const, label: "TTFB", color: "#bc8cff" },
+  { key: "responseMs" as const, label: "Download", color: "#f85149" },
+];
+
+function NavigationCard({ nav }: { nav: NavigationEntry }) {
+  const phases = NAV_PHASES.map((p) => ({ ...p, value: nav[p.key] })).filter((p) => p.value > 0);
+  const total = phases.reduce((s, p) => s + p.value, 0);
+
+  return (
+    <Box
+      sx={{
+        bgcolor: "#010409",
+        borderRadius: 1,
+        border: 1,
+        borderColor: "divider",
+        p: 2,
+      }}
+    >
+      <Typography
+        variant="body2"
+        sx={{
+          fontFamily: "monospace",
+          fontSize: 12,
+          color: "text.secondary",
+          mb: 1.5,
+          wordBreak: "break-all",
+        }}
+      >
+        {nav.url}
+      </Typography>
+
+      {total > 0 ? (
+        <>
+          <Box
+            sx={{
+              display: "flex",
+              height: 18,
+              borderRadius: 1,
+              overflow: "hidden",
+              mb: 1,
+            }}
+          >
+            {phases.map((p) => (
+              <Tooltip key={p.key} title={`${p.label}: ${p.value.toFixed(1)} ms`} arrow placement="top">
+                <Box
+                  sx={{
+                    width: `${(p.value / total) * 100}%`,
+                    minWidth: 2,
+                    bgcolor: p.color,
+                    transition: "width 0.2s",
+                  }}
+                />
+              </Tooltip>
+            ))}
+          </Box>
+          <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
+            {phases.map((p) => (
+              <Box key={p.key} sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: p.color, flexShrink: 0 }} />
+                <Typography variant="caption" sx={{ fontFamily: "monospace", fontSize: 11, color: "text.disabled" }}>
+                  {p.label}
+                </Typography>
+                <Typography variant="caption" sx={{ fontFamily: "monospace", fontSize: 11, color: "text.secondary" }}>
+                  {p.value.toFixed(1)} ms
+                </Typography>
+              </Box>
+            ))}
+            <Typography variant="caption" sx={{ fontFamily: "monospace", fontSize: 11, color: "text.primary", fontWeight: 600 }}>
+              Total: {total.toFixed(1)} ms
+            </Typography>
+          </Box>
+        </>
+      ) : (
+        <Typography variant="caption" sx={{ color: "text.disabled", fontFamily: "monospace", fontSize: 11 }}>
+          No timing data available
+        </Typography>
+      )}
+    </Box>
+  );
+}
 
 export default function EventDetail() {
   const hashId = window.location.pathname.split("/events/")[1];
@@ -126,9 +213,14 @@ export default function EventDetail() {
               elevation={0}
               sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider", p: 3, mb: 3 }}
             >
-              <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 2 }}>
-                <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                  Event Detail
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 0.5 }}>
+                <Typography
+                  variant="h5"
+                  component="a"
+                  href={`/checks/${event.checkHashId}`}
+                  sx={{ fontWeight: 700, color: "text.primary", textDecoration: "none", "&:hover": { color: "success.main" } }}
+                >
+                  {event.checkName}
                 </Typography>
                 <Chip
                   label={event.status}
@@ -138,40 +230,87 @@ export default function EventDetail() {
                   sx={{ textTransform: "capitalize" }}
                 />
               </Box>
+              <Typography variant="body2" sx={{ color: "text.disabled", mb: 3 }}>
+                Started at{" "}
+                {(() => {
+                  const d = new Date(event.createdAt);
+                  const offset = -d.getTimezoneOffset();
+                  const sign = offset >= 0 ? "+" : "-";
+                  const absH = Math.floor(Math.abs(offset) / 60);
+                  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+                  return `${months[d.getMonth()]} ${d.getDate()} ${d.toLocaleTimeString()} (UTC${sign}${absH})`;
+                })()}
+              </Typography>
 
-              <Box sx={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: 1.5, rowGap: 1 }}>
-                <Typography variant="body2" sx={{ color: "text.secondary", fontWeight: 600 }}>
-                  Check
-                </Typography>
-                <Typography
-                  variant="body2"
-                  component="a"
-                  href={`/checks/${event.checkHashId}`}
-                  sx={{ color: "success.main", textDecoration: "none", "&:hover": { textDecoration: "underline" } }}
-                >
-                  {event.checkName}
-                </Typography>
-
-                <Typography variant="body2" sx={{ color: "text.secondary", fontWeight: 600 }}>
-                  Environment
-                </Typography>
-                <Typography variant="body2" sx={{ textTransform: "capitalize" }}>
-                  {event.checkEnvironment}
-                </Typography>
-
-                <Typography variant="body2" sx={{ color: "text.secondary", fontWeight: 600 }}>
-                  Duration
-                </Typography>
-                <Typography variant="body2" sx={{ fontFamily: "monospace" }}>
-                  {formatDuration(event.durationMs)}
-                </Typography>
-
-                <Typography variant="body2" sx={{ color: "text.secondary", fontWeight: 600 }}>
-                  Timestamp
-                </Typography>
-                <Typography variant="body2">
-                  {formatTimestamp(event.createdAt)}
-                </Typography>
+              <Box sx={{ display: "flex", gap: 4 }}>
+                <Box>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                    <Typography variant="caption" sx={{ color: "text.disabled", fontWeight: 600, letterSpacing: 0.5 }}>
+                      Check Duration
+                    </Typography>
+                    <Tooltip title="Total elapsed time from browser launch to session teardown, covering navigation, rendering, and any waits." arrow placement="top">
+                      <InfoOutlinedIcon sx={{ fontSize: 13, color: "text.disabled" }} />
+                    </Tooltip>
+                  </Box>
+                  <Typography variant="h4" sx={{ fontWeight: 700, fontFamily: "monospace", lineHeight: 1.2 }}>
+                    {formatDuration(event.durationMs)}
+                  </Typography>
+                </Box>
+                <Box>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                    <Typography variant="caption" sx={{ color: "text.disabled", fontWeight: 600, letterSpacing: 0.5 }}>
+                      Console Errors
+                    </Typography>
+                    <Tooltip title="Number of error-level messages logged to the browser console during the check, such as uncaught exceptions or failed assertions." arrow placement="top">
+                      <InfoOutlinedIcon sx={{ fontSize: 13, color: "text.disabled" }} />
+                    </Tooltip>
+                  </Box>
+                  <Typography
+                    variant="h4"
+                    sx={{
+                      fontWeight: 700,
+                      fontFamily: "monospace",
+                      lineHeight: 1.2,
+                      color: (event.consoleLogs?.filter((e) => e.level === "error").length ?? 0) > 0 ? "#f85149" : "text.primary",
+                    }}
+                  >
+                    {event.consoleLogs?.filter((e) => e.level === "error").length ?? 0}
+                  </Typography>
+                </Box>
+                <Box>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                    <Typography variant="caption" sx={{ color: "text.disabled", fontWeight: 600, letterSpacing: 0.5 }}>
+                      Network Errors
+                    </Typography>
+                    <Tooltip title="Count of HTTP requests that returned a 4xx/5xx status code or failed to complete, such as timeouts or DNS errors." arrow placement="top">
+                      <InfoOutlinedIcon sx={{ fontSize: 13, color: "text.disabled" }} />
+                    </Tooltip>
+                  </Box>
+                  <Typography
+                    variant="h4"
+                    sx={{
+                      fontWeight: 700,
+                      fontFamily: "monospace",
+                      lineHeight: 1.2,
+                      color: (event.networkLogs?.filter((e) => e.status === 0 || e.status >= 400).length ?? 0) > 0 ? "#f85149" : "text.primary",
+                    }}
+                  >
+                    {event.networkLogs?.filter((e) => e.status === 0 || e.status >= 400).length ?? 0}
+                  </Typography>
+                </Box>
+                <Box>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                    <Typography variant="caption" sx={{ color: "text.disabled", fontWeight: 600, letterSpacing: 0.5 }}>
+                      Pages
+                    </Typography>
+                    <Tooltip title="Number of page navigations (document-type requests) recorded during the check." arrow placement="top">
+                      <InfoOutlinedIcon sx={{ fontSize: 13, color: "text.disabled" }} />
+                    </Tooltip>
+                  </Box>
+                  <Typography variant="h4" sx={{ fontWeight: 700, fontFamily: "monospace", lineHeight: 1.2 }}>
+                    {event.navigations?.length ?? 0}
+                  </Typography>
+                </Box>
               </Box>
             </Paper>
 
@@ -200,6 +339,9 @@ export default function EventDetail() {
                 }}
               >
                 <Tab
+                  label={`Pages${event.navigations?.length ? ` (${event.navigations.length})` : ""}`}
+                />
+                <Tab
                   label={`Console${event.consoleLogs?.length ? ` (${event.consoleLogs.length})` : ""}`}
                 />
                 <Tab
@@ -207,8 +349,25 @@ export default function EventDetail() {
                 />
               </Tabs>
 
-              {/* Console tab */}
+              {/* Pages tab */}
               {activeTab === 0 && (
+                <Box sx={{ p: 3 }}>
+                  {event.navigations && event.navigations.length > 0 ? (
+                    <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                      {event.navigations.map((nav, i) => (
+                        <NavigationCard key={i} nav={nav} />
+                      ))}
+                    </Box>
+                  ) : (
+                    <Typography variant="body2" sx={{ color: "text.disabled" }}>
+                      No page navigations captured.
+                    </Typography>
+                  )}
+                </Box>
+              )}
+
+              {/* Console tab */}
+              {activeTab === 1 && (
                 <Box sx={{ p: 3 }}>
                   {event.consoleLogs && event.consoleLogs.length > 0 ? (
                     <Box
@@ -293,7 +452,7 @@ export default function EventDetail() {
               )}
 
               {/* Network tab */}
-              {activeTab === 1 && (
+              {activeTab === 2 && (
                 <Box sx={{ p: 3 }}>
                   {event.networkLogs && event.networkLogs.length > 0 ? (
                     <TableContainer

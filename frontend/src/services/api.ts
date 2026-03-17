@@ -140,6 +140,15 @@ export interface NetworkEntry {
   durationMs: number;
 }
 
+export interface NavigationEntry {
+  url: string;
+  domainLookupMs: number;
+  connectionMs: number;
+  secureConnectionMs: number;
+  requestMs: number;
+  responseMs: number;
+}
+
 export interface CheckEvent {
   id: number;
   hashId: string;
@@ -151,6 +160,7 @@ export interface CheckEvent {
   logs: string | null;
   consoleLogs: ConsoleEntry[] | null;
   networkLogs: NetworkEntry[] | null;
+  navigations: NavigationEntry[] | null;
   createdAt: string;
 }
 

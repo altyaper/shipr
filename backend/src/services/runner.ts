@@ -14,88 +14,17 @@ import type {
   NetworkEntry,
   NavigationEntry,
 } from "../types/job";
-
-// eslint-disable-next-line no-control-regex
-const ANSI_RE = /\x1b\[[0-9;]*m/g;
-
-function stripAnsi(text: string): string {
-  return text.replace(ANSI_RE, "");
-}
+import { stripAnsi } from "../utils/stripAnsi";
 
 const DOCKER_IMAGE = "artprod.dev.bloomberg.com/ds/playwright:1.52";
 const CONTAINER_WORK_DIR = "/app/tests";
 const TRACES_FILE = "shipr-traces.json";
 
-// Instrumentation code injected at the top of user scripts to capture console & network
-const INSTRUMENTATION_PREFIX = `
-// --- Shipr instrumentation (auto-injected) ---
-import * as __shiprFs from "fs";
-const __shiprConsole: Array<{ level: string; text: string; timestamp: string }> = [];
-const __shiprNetwork: Array<{ url: string; method: string; status: number; resourceType: string; durationMs: number }> = [];
-const __shiprNavigations: Array<{ url: string; domainLookupMs: number; connectionMs: number; secureConnectionMs: number; requestMs: number; responseMs: number }> = [];
-const __shiprReqTimings = new Map<string, number>();
-
-test.beforeEach(async ({ page }) => {
-  page.on("console", (msg) => {
-    __shiprConsole.push({
-      level: msg.type(),
-      text: msg.text(),
-      timestamp: new Date().toISOString(),
-    });
-  });
-
-  page.on("request", (req) => {
-    __shiprReqTimings.set(req.url() + "|" + req.method(), Date.now());
-  });
-
-  page.on("requestfinished", async (req) => {
-    const res = await req.response();
-    const key = req.url() + "|" + req.method();
-    const startTime = __shiprReqTimings.get(key) ?? Date.now();
-    __shiprNetwork.push({
-      url: req.url(),
-      method: req.method(),
-      status: res ? res.status() : 0,
-      resourceType: req.resourceType(),
-      durationMs: Date.now() - startTime,
-    });
-
-    if (req.resourceType() === "document") {
-      try {
-        const t = req.timing();
-        __shiprNavigations.push({
-          url: req.url(),
-          domainLookupMs: t.domainLookupEnd >= 0 && t.domainLookupStart >= 0 ? t.domainLookupEnd - t.domainLookupStart : -1,
-          connectionMs: t.connectEnd >= 0 && t.connectStart >= 0 ? t.connectEnd - t.connectStart : -1,
-          secureConnectionMs: t.secureConnectionStart >= 0 ? t.connectEnd - t.secureConnectionStart : -1,
-          requestMs: t.responseStart >= 0 && t.requestStart >= 0 ? t.responseStart - t.requestStart : -1,
-          responseMs: t.responseEnd >= 0 && t.responseStart >= 0 ? t.responseEnd - t.responseStart : -1,
-        });
-      } catch {}
-    }
-  });
-
-  page.on("requestfailed", (req) => {
-    const key = req.url() + "|" + req.method();
-    const startTime = __shiprReqTimings.get(key) ?? Date.now();
-    __shiprNetwork.push({
-      url: req.url(),
-      method: req.method(),
-      status: 0,
-      resourceType: req.resourceType(),
-      durationMs: Date.now() - startTime,
-    });
-  });
-});
-
-test.afterAll(async () => {
-  __shiprFs.writeFileSync(
-    "${CONTAINER_WORK_DIR}/${TRACES_FILE}",
-    JSON.stringify({ console: __shiprConsole, network: __shiprNetwork, navigations: __shiprNavigations }),
-  );
-});
-// --- End Shipr instrumentation ---
-`;
+// Instrumentation code loaded from templates/instrumentation.ts
+const INSTRUMENTATION_PREFIX = fs.readFileSync(
+  path.join(__dirname, "../../templates/instrumentation.ts"),
+  "utf-8",
+);
 
 interface TracesData {
   console?: ConsoleEntry[];
@@ -103,11 +32,13 @@ interface TracesData {
   navigations?: NavigationEntry[];
 }
 
+/** Emits a job update event via the shared event emitter so WebSocket clients are notified. */
 function emitUpdate(event: JobUpdateEvent): void {
   jobEvents.emit("job:update", event);
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/** Recursively transforms raw Playwright step objects into typed {@link TestStep} entries. */
 function transformSteps(raw: any[]): TestStep[] {
   return raw.map((s) => ({
     title: s.title ?? "",
@@ -120,6 +51,12 @@ function transformSteps(raw: any[]): TestStep[] {
   }));
 }
 
+/**
+ * Transforms a raw Playwright JSON report into a normalised {@link PlaywrightTestReport}.
+ *
+ * Walks the nested suite/spec/test tree, flattens describe-block hierarchies into
+ * titled suites, and maps each test result to a consistent status enum.
+ */
 function transformPlaywrightReport(raw: any): PlaywrightTestReport {
   const suites: PlaywrightTestReport["suites"] = [];
 
@@ -182,6 +119,10 @@ const CONTENT_TYPES: Record<string, string> = {
   ".webp": "image/webp",
 };
 
+/**
+ * Recursively walks a directory and collects image files as base64-encoded
+ * {@link ReportScreenshot} entries (PNG, JPG, JPEG, WebP).
+ */
 function collectScreenshots(dir: string): ReportScreenshot[] {
   const screenshots: ReportScreenshot[] = [];
 
@@ -218,6 +159,22 @@ function collectScreenshots(dir: string): ReportScreenshot[] {
   return screenshots;
 }
 
+/**
+ * Executes a Playwright test script inside a Docker container and returns a
+ * promise that resolves when the run finishes.
+ *
+ * The function:
+ * 1. Writes the instrumented script to a temp directory.
+ * 2. Spawns a Docker container mounting that directory.
+ * 3. Streams stdout/stderr to the job store and WebSocket clients.
+ * 4. Parses the JSON report, screenshots, and instrumentation traces.
+ * 5. Persists the check-run result when a {@link checkHashId} is provided.
+ *
+ * @param jobId - Unique identifier for this job (used for status updates).
+ * @param script - The raw Playwright test script to execute.
+ * @param environment - Target environment name injected as an env var.
+ * @param checkHashId - Optional check hash ID for persisting run history.
+ */
 export function executePlaywrightJobAsync(
   jobId: string,
   script: string,
@@ -229,7 +186,7 @@ export function executePlaywrightJobAsync(
     updateJob(jobId, { status: "running", logs: initialLogs });
     emitUpdate({ jobId, status: "running", logs: initialLogs });
 
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "Shipr-"));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "shipr-"));
     const scriptFile = "check.spec.ts";
     const instrumentedScript = INSTRUMENTATION_PREFIX + "\n" + script;
     fs.writeFileSync(
@@ -393,6 +350,12 @@ export function executePlaywrightJobAsync(
   });
 }
 
+/**
+ * Fire-and-forget wrapper around {@link executePlaywrightJobAsync}.
+ *
+ * Kicks off the Playwright job without awaiting its result; errors are
+ * logged to the console.
+ */
 export function executePlaywrightJob(
   jobId: string,
   script: string,

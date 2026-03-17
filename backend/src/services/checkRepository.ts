@@ -2,7 +2,7 @@ import { v4 as uuidv4 } from "uuid";
 import { Op, QueryTypes } from "sequelize";
 import sequelize from "../config/database";
 import { Check as CheckModel, CheckRun as CheckRunModel } from "../models";
-import type { Check, CheckRun } from "../types/check";
+import type { Check, CheckRun, AlertPolicy, CheckAlertConfig } from "../types/check";
 import type { PlaywrightTestReport, ConsoleEntry, NetworkEntry, NavigationEntry } from "../types/job";
 
 function generateHashId(): string {
@@ -19,6 +19,8 @@ function modelToCheck(m: CheckModel): Check {
     userId: m.userId,
     previousRunStatus: m.previousRunStatus || null,
     scheduleInterval: m.scheduleInterval != null ? m.scheduleInterval : null,
+    alertPolicy: (m.alertPolicy as AlertPolicy) ?? "global",
+    alertConfig: m.alertConfig ?? null,
     lastScheduledAt: m.lastScheduledAt ? m.lastScheduledAt : null,
     createdAt: m.createdAt,
     updatedAt: m.updatedAt,
@@ -30,6 +32,8 @@ export async function createCheck(
   scriptContent: string,
   environment: string,
   scheduleInterval?: number | null,
+  alertPolicy?: AlertPolicy,
+  alertConfig?: CheckAlertConfig | null,
 ): Promise<Check> {
   const hashId = generateHashId();
   const userId = "anonymous";
@@ -41,6 +45,8 @@ export async function createCheck(
     environment,
     userId,
     scheduleInterval: scheduleInterval === undefined ? 5 : scheduleInterval,
+    alertPolicy: alertPolicy ?? "global",
+    alertConfig: alertPolicy === "custom" ? (alertConfig ?? null) : null,
   });
 
   return modelToCheck(instance);
@@ -65,6 +71,8 @@ export async function updateCheck(
   scriptContent: string,
   environment: string,
   scheduleInterval?: number | null,
+  alertPolicy?: AlertPolicy,
+  alertConfig?: CheckAlertConfig | null,
 ): Promise<Check | null> {
   const instance = await CheckModel.findOne({ where: { hashId } });
   if (!instance) return null;
@@ -73,6 +81,8 @@ export async function updateCheck(
   instance.scriptContent = scriptContent;
   instance.environment = environment;
   instance.scheduleInterval = scheduleInterval ?? null;
+  instance.alertPolicy = alertPolicy ?? "global";
+  instance.alertConfig = alertPolicy === "custom" ? (alertConfig ?? null) : null;
   await instance.save();
 
   return modelToCheck(instance);

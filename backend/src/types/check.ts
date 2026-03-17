@@ -1,5 +1,13 @@
 import type { PlaywrightTestReport, ConsoleEntry, NetworkEntry, NavigationEntry } from "./job";
 
+export type AlertPolicy = "global" | "custom";
+
+export interface CheckAlertConfig {
+  consecutiveFailures: number;
+  maxReminders: number;
+  reminderIntervalMinutes: number;
+}
+
 export interface Check {
   id: number;
   hashId: string;
@@ -9,6 +17,8 @@ export interface Check {
   userId: string;
   previousRunStatus: string | null;
   scheduleInterval: number | null;
+  alertPolicy: AlertPolicy;
+  alertConfig: CheckAlertConfig | null;
   lastScheduledAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -19,6 +29,8 @@ export interface CreateCheckRequest {
   script: string;
   environment?: string;
   scheduleInterval?: number | null;
+  alertPolicy?: AlertPolicy;
+  alertConfig?: CheckAlertConfig | null;
 }
 
 export interface CreateCheckResponse {

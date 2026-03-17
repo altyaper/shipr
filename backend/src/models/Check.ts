@@ -1,4 +1,5 @@
 import { DataTypes, Model, Sequelize } from "sequelize";
+import type { CheckAlertConfig } from "../types/check";
 
 export class Check extends Model {
   declare id: number;
@@ -9,6 +10,8 @@ export class Check extends Model {
   declare userId: string;
   declare previousRunStatus: string | null;
   declare scheduleInterval: number | null;
+  declare alertPolicy: string;
+  declare alertConfig: CheckAlertConfig | null;
   declare lastScheduledAt: Date | null;
   declare createdAt: Date;
   declare updatedAt: Date;
@@ -57,6 +60,17 @@ export function initCheck(sequelize: Sequelize): typeof Check {
         type: DataTypes.INTEGER,
         allowNull: true,
         field: "schedule_interval",
+      },
+      alertPolicy: {
+        type: DataTypes.STRING(10),
+        allowNull: false,
+        defaultValue: "global",
+        field: "alert_policy",
+      },
+      alertConfig: {
+        type: DataTypes.JSONB,
+        allowNull: true,
+        field: "alert_config",
       },
       lastScheduledAt: {
         type: DataTypes.DATE,

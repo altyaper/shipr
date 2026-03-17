@@ -1,0 +1,3 @@
+ALTER TABLE checks
+  ADD COLUMN IF NOT EXISTS alert_policy VARCHAR(10) NOT NULL DEFAULT 'global',
+  ADD COLUMN IF NOT EXISTS alert_config JSONB;

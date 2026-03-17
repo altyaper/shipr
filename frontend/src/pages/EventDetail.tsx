@@ -1,7 +1,5 @@
 import { useState, useMemo } from "react";
 import Box from "@mui/material/Box";
-import AppBar from "@mui/material/AppBar";
-import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
 import Button from "@mui/material/Button";
@@ -19,8 +17,6 @@ import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
-import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
-import AddIcon from "@mui/icons-material/Add";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
@@ -325,42 +321,7 @@ export default function EventDetail() {
   }, [filteredNetworkLogs, networkSortKey, networkSortDir]);
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", height: "100vh", bgcolor: "background.default" }}>
-      <AppBar position="static" elevation={0} sx={{ bgcolor: "#161b22", borderBottom: 1, borderColor: "divider" }}>
-        <Toolbar variant="dense">
-          <MonitorHeartIcon sx={{ mr: 1.5, color: "success.main" }} />
-          <Typography variant="h6" sx={{ fontWeight: 700, fontSize: 16, letterSpacing: 0.5 }}>
-            Shipr
-          </Typography>
-          <Box sx={{ display: "flex", gap: 1, ml: 3, flex: 1 }}>
-            <Button
-              size="small"
-              href="/"
-              sx={{ textTransform: "none", fontWeight: 600, color: "text.secondary", "&:hover": { color: "text.primary" } }}
-            >
-              Checks
-            </Button>
-            <Button
-              size="small"
-              href="/events"
-              sx={{ textTransform: "none", fontWeight: 600, color: "text.secondary", "&:hover": { color: "text.primary" } }}
-            >
-              Events
-            </Button>
-          </Box>
-          <Button
-            variant="contained"
-            color="success"
-            size="small"
-            startIcon={<AddIcon />}
-            href="/playground"
-            sx={{ textTransform: "none", fontWeight: 600 }}
-          >
-            New Check
-          </Button>
-        </Toolbar>
-      </AppBar>
-
+    <Box sx={{ display: "flex", flexDirection: "column", flex: 1, overflow: "hidden", bgcolor: "background.default" }}>
       {isLoading && <LinearProgress color="success" />}
 
       <Box sx={{ flex: 1, overflow: "auto", p: 3, maxWidth: 900, mx: "auto", width: "100%" }}>

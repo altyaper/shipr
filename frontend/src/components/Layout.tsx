@@ -1,0 +1,192 @@
+import { useState } from "react";
+import Box from "@mui/material/Box";
+import AppBar from "@mui/material/AppBar";
+import Toolbar from "@mui/material/Toolbar";
+import Drawer from "@mui/material/Drawer";
+import List from "@mui/material/List";
+import ListItemButton from "@mui/material/ListItemButton";
+import ListItemIcon from "@mui/material/ListItemIcon";
+import ListItemText from "@mui/material/ListItemText";
+import Typography from "@mui/material/Typography";
+import Button from "@mui/material/Button";
+import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
+import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
+import ListAltIcon from "@mui/icons-material/ListAlt";
+import AddIcon from "@mui/icons-material/Add";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import { Outlet, useLocation } from "react-router-dom";
+
+const EXPANDED_WIDTH = 220;
+const COLLAPSED_WIDTH = 64;
+
+const NAV_ITEMS = [
+  {
+    label: "Checks",
+    icon: <MonitorHeartIcon />,
+    path: "/",
+    isActive: (pathname: string) =>
+      pathname === "/" ||
+      pathname.startsWith("/checks") ||
+      pathname === "/playground",
+  },
+  {
+    label: "Events",
+    icon: <ListAltIcon />,
+    path: "/events",
+    isActive: (pathname: string) => pathname.startsWith("/events"),
+  },
+];
+
+export default function Layout() {
+  const [collapsed, setCollapsed] = useState(false);
+  const location = useLocation();
+  const sidebarWidth = collapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH;
+  const isPlayground =
+    location.pathname === "/playground" ||
+    location.pathname.match(/^\/checks\/[^/]+\/edit$/);
+
+  return (
+    <Box sx={{ display: "flex", height: "100vh", bgcolor: "background.default" }}>
+      {/* Sidebar */}
+      <Drawer
+        variant="permanent"
+        sx={{
+          width: sidebarWidth,
+          flexShrink: 0,
+          "& .MuiDrawer-paper": {
+            width: sidebarWidth,
+            transition: "width 0.2s",
+            bgcolor: "#161b22",
+            borderRight: 1,
+            borderColor: "divider",
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
+          },
+        }}
+      >
+        {/* Sidebar header */}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1.5,
+            px: collapsed ? 0 : 2,
+            py: 1.5,
+            justifyContent: collapsed ? "center" : "flex-start",
+            borderBottom: 1,
+            borderColor: "divider",
+            minHeight: 48,
+          }}
+        >
+          <MonitorHeartIcon sx={{ color: "success.main" }} />
+          {!collapsed && (
+            <Typography
+              variant="h6"
+              sx={{ fontWeight: 700, fontSize: 16, letterSpacing: 0.5, whiteSpace: "nowrap" }}
+            >
+              Shipr
+            </Typography>
+          )}
+        </Box>
+
+        {/* Nav items */}
+        <List sx={{ flex: 1, py: 1 }}>
+          {NAV_ITEMS.map((item) => {
+            const active = item.isActive(location.pathname);
+            const button = (
+              <ListItemButton
+                key={item.label}
+                href={item.path}
+                selected={active}
+                sx={{
+                  mx: 1,
+                  borderRadius: 1,
+                  mb: 0.5,
+                  px: collapsed ? 0 : 2,
+                  justifyContent: collapsed ? "center" : "flex-start",
+                  "&.Mui-selected": {
+                    bgcolor: "rgba(63,185,80,0.15)",
+                    "&:hover": { bgcolor: "rgba(63,185,80,0.22)" },
+                  },
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: collapsed ? 0 : 36,
+                    color: active ? "success.main" : "text.secondary",
+                    justifyContent: "center",
+                  }}
+                >
+                  {item.icon}
+                </ListItemIcon>
+                {!collapsed && (
+                  <ListItemText
+                    primary={item.label}
+                    primaryTypographyProps={{
+                      fontWeight: 600,
+                      fontSize: 14,
+                      color: active ? "success.main" : "text.secondary",
+                    }}
+                  />
+                )}
+              </ListItemButton>
+            );
+
+            return collapsed ? (
+              <Tooltip key={item.label} title={item.label} placement="right">
+                {button}
+              </Tooltip>
+            ) : (
+              button
+            );
+          })}
+        </List>
+
+        {/* Collapse toggle */}
+        <Box sx={{ borderTop: 1, borderColor: "divider", p: 1, display: "flex", justifyContent: "center" }}>
+          <IconButton
+            size="small"
+            onClick={() => setCollapsed((v) => !v)}
+            sx={{ color: "text.secondary", "&:hover": { color: "text.primary" } }}
+          >
+            {collapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+          </IconButton>
+        </Box>
+      </Drawer>
+
+      {/* Right side: top bar + content */}
+      <Box sx={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        {/* Top bar */}
+        <AppBar
+          position="static"
+          elevation={0}
+          sx={{ bgcolor: "#161b22", borderBottom: 1, borderColor: "divider" }}
+        >
+          <Toolbar variant="dense">
+            <Box sx={{ flex: 1 }} />
+            {!isPlayground && (
+              <Button
+                variant="contained"
+                color="success"
+                size="small"
+                startIcon={<AddIcon />}
+                href="/playground"
+                sx={{ textTransform: "none", fontWeight: 600 }}
+              >
+                New Check
+              </Button>
+            )}
+          </Toolbar>
+        </AppBar>
+
+        {/* Page content */}
+        <Box sx={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+          <Outlet />
+        </Box>
+      </Box>
+    </Box>
+  );
+}

@@ -1,7 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Box from "@mui/material/Box";
-import AppBar from "@mui/material/AppBar";
-import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import Paper from "@mui/material/Paper";
 import LinearProgress from "@mui/material/LinearProgress";
@@ -13,7 +11,6 @@ import Tooltip from "@mui/material/Tooltip";
 import Button from "@mui/material/Button";
 import Popover from "@mui/material/Popover";
 import Slider from "@mui/material/Slider";
-import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import AssessmentIcon from "@mui/icons-material/Assessment";
 import SettingsIcon from "@mui/icons-material/Settings";
 import ScriptEditor, { DEFAULT_SCRIPT } from "../components/ScriptEditor";
@@ -138,42 +135,7 @@ export default function Playground() {
   }, []);
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", height: "100vh", bgcolor: "background.default" }}>
-      {/* Header */}
-      <AppBar position="static" elevation={0} sx={{ bgcolor: "#161b22", borderBottom: 1, borderColor: "divider" }}>
-        <Toolbar variant="dense">
-          <MonitorHeartIcon sx={{ mr: 1.5, color: "success.main" }} />
-          <Typography variant="h6" sx={{ fontWeight: 700, fontSize: 16, letterSpacing: 0.5 }}>
-            Shipr
-          </Typography>
-          <Box sx={{ display: "flex", gap: 1, ml: 3, flex: 1 }}>
-            <Button
-              size="small"
-              href="/"
-              sx={{ textTransform: "none", fontWeight: 600, color: "text.secondary", "&:hover": { color: "text.primary" } }}
-            >
-              Checks
-            </Button>
-            <Button
-              size="small"
-              href="/events"
-              sx={{ textTransform: "none", fontWeight: 600, color: "text.secondary", "&:hover": { color: "text.primary" } }}
-            >
-              Events
-            </Button>
-          </Box>
-          <Tooltip title="Settings">
-            <IconButton
-              size="small"
-              sx={{ color: settingsAnchor ? "success.main" : "text.secondary", "&:hover": { color: "text.primary" } }}
-              onClick={(e) => setSettingsAnchor(settingsAnchor ? null : e.currentTarget)}
-            >
-              <SettingsIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        </Toolbar>
-      </AppBar>
-
+    <Box sx={{ display: "flex", flexDirection: "column", flex: 1, overflow: "hidden", bgcolor: "background.default" }}>
       {/* Settings popover */}
       <Popover
         open={Boolean(settingsAnchor)}
@@ -234,9 +196,11 @@ export default function Playground() {
           <Box
             sx={{
               display: "flex",
-              alignItems: "flex-start",
+              flexDirection: "column",
+              alignItems: "center",
               pt: 1,
               pr: 1,
+              gap: 0.5,
               flexShrink: 0,
             }}
           >
@@ -252,6 +216,19 @@ export default function Playground() {
                 }}
               >
                 <AssessmentIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Settings" placement="right">
+              <IconButton
+                size="small"
+                sx={{
+                  color: settingsAnchor ? "success.main" : "text.secondary",
+                  "&:hover": { color: "text.primary" },
+                  borderRadius: 1,
+                }}
+                onClick={(e) => setSettingsAnchor(settingsAnchor ? null : e.currentTarget)}
+              >
+                <SettingsIcon fontSize="small" />
               </IconButton>
             </Tooltip>
           </Box>

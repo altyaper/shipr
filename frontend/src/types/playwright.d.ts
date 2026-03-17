@@ -401,10 +401,6 @@ declare module "@playwright/test" {
 
   interface PlaywrightExpect {
     (
-      value: any,
-      messageOrOptions?: string | { message?: string },
-    ): ExpectMatchers;
-    (
       page: Page,
       messageOrOptions?: string | { message?: string },
     ): PageExpectMatchers;
@@ -416,6 +412,10 @@ declare module "@playwright/test" {
       response: Response | APIResponse,
       messageOrOptions?: string | { message?: string },
     ): ResponseExpectMatchers;
+    (
+      value: any,
+      messageOrOptions?: string | { message?: string },
+    ): ExpectMatchers;
     soft(
       value: any,
       messageOrOptions?: string | { message?: string },

@@ -18,6 +18,7 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import CircularProgress from "@mui/material/CircularProgress";
 import LinearProgress from "@mui/material/LinearProgress";
+import InputBase from "@mui/material/InputBase";
 import IconButton from "@mui/material/IconButton";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
@@ -69,6 +70,7 @@ export default function ChecksList() {
   });
 
   const [filter, setFilter] = useState<StatusFilter>("all");
+  const [nameFilter, setNameFilter] = useState("");
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
   const [menuCheckId, setMenuCheckId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CheckSummary | null>(null);
@@ -142,10 +144,14 @@ export default function ChecksList() {
 
   const filteredChecks = useMemo(() => {
     if (!checks) return [];
-    if (filter === "completed") return checks.filter((c) => c.previousRunStatus === "completed");
-    if (filter === "failed") return checks.filter((c) => c.previousRunStatus === "failed");
-    return checks;
-  }, [checks, filter]);
+    const nameLower = nameFilter.toLowerCase();
+    return checks.filter((c) => {
+      if (filter === "completed" && c.previousRunStatus !== "completed") return false;
+      if (filter === "failed" && c.previousRunStatus !== "failed") return false;
+      if (nameLower && !c.name.toLowerCase().includes(nameLower)) return false;
+      return true;
+    });
+  }, [checks, filter, nameFilter]);
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100vh", bgcolor: "background.default" }}>
@@ -192,7 +198,23 @@ export default function ChecksList() {
         </Typography>
 
         {checks && checks.length > 0 && (
-          <Box sx={{ display: "flex", gap: 1.5, mb: 2 }}>
+          <Box sx={{ display: "flex", gap: 1.5, mb: 2, alignItems: "center" }}>
+            <InputBase
+              placeholder="Filter by name…"
+              value={nameFilter}
+              onChange={(e) => setNameFilter(e.target.value)}
+              sx={{
+                width: 200,
+                bgcolor: "#010409",
+                borderRadius: 1,
+                px: 1.5,
+                py: 0.25,
+                fontSize: 13,
+                color: "text.primary",
+                border: 1,
+                borderColor: "divider",
+              }}
+            />
             <Chip
               icon={<FormatListBulletedIcon />}
               label={`All ${counts.total}`}

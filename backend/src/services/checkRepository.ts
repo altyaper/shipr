@@ -54,7 +54,7 @@ export async function getCheckByHashId(hashId: string): Promise<Check | null> {
 
 export async function getAllChecks(): Promise<Check[]> {
   const instances = await CheckModel.findAll({
-    order: [["updated_at", "DESC"]],
+    order: [["created_at", "DESC"]],
   });
   return instances.map(modelToCheck);
 }

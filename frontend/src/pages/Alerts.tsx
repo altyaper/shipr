@@ -20,9 +20,12 @@ import LinearProgress from "@mui/material/LinearProgress";
 import EmailIcon from "@mui/icons-material/Email";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AddIcon from "@mui/icons-material/Add";
+import SendIcon from "@mui/icons-material/Send";
+import CircularProgress from "@mui/material/CircularProgress";
 import {
   getAlertsConfig,
   saveAlertsConfig,
+  testEmail,
   type AlertsConfig,
 } from "../services/api";
 
@@ -56,6 +59,7 @@ export default function Alerts() {
     DEFAULT_CONFIG.reminders.intervalMinutes,
   );
   const [channels, setChannels] = useState(DEFAULT_CONFIG.channels);
+  const [testingChannelId, setTestingChannelId] = useState<string | null>(null);
   const [snack, setSnack] = useState<SnackState>({
     open: false,
     message: "",
@@ -100,6 +104,18 @@ export default function Alerts() {
       reminders: { maxReminders, intervalMinutes },
       channels,
     });
+  };
+
+  const handleTestEmail = async (channelId: string, destination: string) => {
+    setTestingChannelId(channelId);
+    try {
+      await testEmail(destination);
+      setSnack({ open: true, message: `Test email sent to ${destination}`, severity: "success" });
+    } catch {
+      setSnack({ open: true, message: "Failed to send test email — check server credentials", severity: "error" });
+    } finally {
+      setTestingChannelId(null);
+    }
   };
 
   return (
@@ -237,6 +253,23 @@ export default function Alerts() {
                     </Typography>
                   </TableCell>
                   <TableCell align="right">
+                    {import.meta.env.DEV && (
+                      <Tooltip title="Send test email">
+                        <span>
+                          <IconButton
+                            size="small"
+                            onClick={() => handleTestEmail(ch.id, ch.destination)}
+                            disabled={testingChannelId === ch.id}
+                          >
+                            {testingChannelId === ch.id ? (
+                              <CircularProgress size={18} />
+                            ) : (
+                              <SendIcon fontSize="small" />
+                            )}
+                          </IconButton>
+                        </span>
+                      </Tooltip>
+                    )}
                     <Tooltip title="Remove channel">
                       <span>
                         <IconButton size="small" disabled>

@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from "uuid";
 import { createJob, getJob } from "../services/jobStore";
 import { addPlaywrightJob } from "../queue/jobQueue";
 import { createCheck, updateCheck, deleteCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId, getCheckRuns } from "../services/checkRepository";
+import { sendTestEmail } from "../services/emailService";
 import { validateScript } from "../services/scriptValidator";
 import type { Job } from "../types/job";
 import type { CreateCheckRequest } from "../types/check";
@@ -334,6 +335,29 @@ router.get("/checks/:hashId", async (req: Request, res: Response) => {
   } catch (err) {
     console.error("[checks] Failed to get check:", err);
     res.status(500).json({ error: "Failed to get check" });
+  }
+});
+
+// POST /api/test-email — send a test email to verify configuration (dev only)
+router.post("/test-email", async (req: Request, res: Response) => {
+  if (process.env.NODE_ENV === "production") {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+
+  const { to } = req.body;
+
+  if (!to || typeof to !== "string") {
+    res.status(400).json({ error: "to is required and must be an email address" });
+    return;
+  }
+
+  try {
+    await sendTestEmail(to);
+    res.json({ ok: true, message: `Test email sent to ${to}` });
+  } catch (err: any) {
+    console.error("[test-email] Failed:", err);
+    res.status(500).json({ error: err.message || "Failed to send test email" });
   }
 });
 

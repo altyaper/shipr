@@ -11,5 +11,8 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.52.0"
+  },
+  "dependencies": {
+    "resend": "^6.9.3"
   }
 }

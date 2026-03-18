@@ -247,3 +247,8 @@ export async function saveAlertsConfig(payload: AlertsConfig): Promise<AlertsCon
   const { data } = await client.put<AlertsConfig>("/alerts/config", payload);
   return data;
 }
+
+export async function testEmail(to: string): Promise<{ ok: boolean; message: string }> {
+  const { data } = await client.post<{ ok: boolean; message: string }>("/test-email", { to });
+  return data;
+}

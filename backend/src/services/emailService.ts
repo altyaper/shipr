@@ -1,15 +1,17 @@
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
 
-const transporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-  port: 587,
-  secure: false,
-  family: 4,
-  auth: {
-    user: process.env.GMAIL_USER,
-    pass: process.env.GMAIL_APP_PASSWORD,
-  },
-});
+let resend: Resend;
+
+function getClient(): Resend {
+  if (!resend) {
+    resend = new Resend(process.env.RESEND_API_KEY);
+  }
+  return resend;
+}
+
+function getFromAddress(): string {
+  return process.env.RESEND_FROM || "onboarding@resend.dev";
+}
 
 export interface EmailPayload {
   to: string;
@@ -18,17 +20,51 @@ export interface EmailPayload {
 }
 
 export async function sendEmail(payload: EmailPayload): Promise<void> {
-  if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
-    console.warn("[email] GMAIL_USER or GMAIL_APP_PASSWORD not set, skipping email");
+  if (!process.env.RESEND_API_KEY) {
+    console.warn("[email] RESEND_API_KEY not set, skipping email");
     return;
   }
 
-  await transporter.sendMail({
-    from: process.env.GMAIL_USER,
+  const { error } = await getClient().emails.send({
+    from: getFromAddress(),
     to: payload.to,
     subject: payload.subject,
     html: payload.html,
   });
 
+  if (error) {
+    throw new Error(error.message);
+  }
+
   console.log(`[email] Sent to ${payload.to}: ${payload.subject}`);
+}
+
+export async function sendTestEmail(to: string): Promise<void> {
+  if (!process.env.RESEND_API_KEY) {
+    throw new Error("RESEND_API_KEY not configured");
+  }
+
+  const { error } = await getClient().emails.send({
+    from: getFromAddress(),
+    to,
+    subject: "Bloombergly - Test Email",
+    html: `
+      <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
+        <h2 style="margin: 0 0 12px;">Email Configuration Working</h2>
+        <p style="color: #555; margin: 0 0 16px;">
+          This is a test email from <strong>Bloombergly</strong>. If you received this,
+          your email alerts are configured correctly.
+        </p>
+        <p style="color: #888; font-size: 13px; margin: 0;">
+          Sent at ${new Date().toISOString()}
+        </p>
+      </div>
+    `,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  console.log(`[email] Test email sent to ${to}`);
 }

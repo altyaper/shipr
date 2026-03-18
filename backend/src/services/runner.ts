@@ -4,6 +4,7 @@ import path from "path";
 import os from "os";
 import { updateJob } from "./jobStore";
 import { updateRunStatus, recordCheckRun } from "./checkRepository";
+import { evaluateAlert } from "./alertService";
 import jobEvents from "./jobEvents";
 import type { JobUpdateEvent } from "./jobEvents";
 import type {
@@ -307,9 +308,15 @@ export function executePlaywrightJobAsync(
           traces.console,
           traces.network,
           traces.navigations,
-        ).catch((err) =>
-          console.error("[runner] Failed to record check run:", err),
-        );
+        )
+          .then(() => {
+            if (status === "failed") {
+              return evaluateAlert(checkHashId);
+            }
+          })
+          .catch((err) =>
+            console.error("[runner] Failed to record check run:", err),
+          );
       }
 
       resolve();
@@ -340,9 +347,11 @@ export function executePlaywrightJobAsync(
           "failed",
           durationMs,
           stripAnsi(errorLogs),
-        ).catch((e) =>
-          console.error("[runner] Failed to record check run:", e),
-        );
+        )
+          .then(() => evaluateAlert(checkHashId))
+          .catch((e) =>
+            console.error("[runner] Failed to record check run:", e),
+          );
       }
 
       reject(err);

@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
 import { Op, QueryTypes } from "sequelize";
 import sequelize from "../config/database";
-import { Check as CheckModel, CheckRun as CheckRunModel } from "../models";
+import { Check as CheckModel, CheckRun as CheckRunModel, Tag as TagModel } from "../models";
 import type { Check, CheckRun, AlertPolicy, CheckAlertConfig } from "../types/check";
 import type { PlaywrightTestReport, ConsoleEntry, NetworkEntry, NavigationEntry } from "../types/job";
 
@@ -9,7 +9,11 @@ function generateHashId(): string {
   return uuidv4();
 }
 
+const TAG_INCLUDE = { model: TagModel, as: "tags" as const, through: { attributes: [] } };
+
 function modelToCheck(m: CheckModel): Check {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const tags: string[] = (m as any).tags?.map((t: TagModel) => t.name) ?? [];
   return {
     id: m.id,
     hashId: m.hashId,
@@ -21,10 +25,29 @@ function modelToCheck(m: CheckModel): Check {
     scheduleInterval: m.scheduleInterval != null ? m.scheduleInterval : null,
     alertPolicy: (m.alertPolicy as AlertPolicy) ?? "global",
     alertConfig: m.alertConfig ?? null,
+    tags,
     lastScheduledAt: m.lastScheduledAt ? m.lastScheduledAt : null,
     createdAt: m.createdAt,
     updatedAt: m.updatedAt,
   };
+}
+
+async function syncCheckTags(checkId: number, tagNames: string[]): Promise<void> {
+  const normalized = Array.from(
+    new Set(tagNames.map((n) => n.trim().toLowerCase()).filter((n) => n.length > 0)),
+  );
+
+  const tagInstances = await Promise.all(
+    normalized.map((name) =>
+      TagModel.findOrCreate({ where: { name }, defaults: { name } }).then(([tag]) => tag),
+    ),
+  );
+
+  const check = await CheckModel.findByPk(checkId);
+  if (check) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (check as any).setTags(tagInstances);
+  }
 }
 
 export async function createCheck(
@@ -34,6 +57,7 @@ export async function createCheck(
   scheduleInterval?: number | null,
   alertPolicy?: AlertPolicy,
   alertConfig?: CheckAlertConfig | null,
+  tags?: string[],
 ): Promise<Check> {
   const hashId = generateHashId();
   const userId = "anonymous";
@@ -49,11 +73,16 @@ export async function createCheck(
     alertConfig: alertPolicy === "custom" ? (alertConfig ?? null) : null,
   });
 
-  return modelToCheck(instance);
+  if (tags && tags.length > 0) {
+    await syncCheckTags(instance.id, tags);
+  }
+
+  const reloaded = await CheckModel.findByPk(instance.id, { include: [TAG_INCLUDE] });
+  return modelToCheck(reloaded!);
 }
 
 export async function getCheckByHashId(hashId: string): Promise<Check | null> {
-  const instance = await CheckModel.findOne({ where: { hashId } });
+  const instance = await CheckModel.findOne({ where: { hashId }, include: [TAG_INCLUDE] });
   if (!instance) return null;
   return modelToCheck(instance);
 }
@@ -61,6 +90,7 @@ export async function getCheckByHashId(hashId: string): Promise<Check | null> {
 export async function getAllChecks(): Promise<Check[]> {
   const instances = await CheckModel.findAll({
     order: [["created_at", "DESC"]],
+    include: [TAG_INCLUDE],
   });
   return instances.map(modelToCheck);
 }
@@ -73,6 +103,7 @@ export async function updateCheck(
   scheduleInterval?: number | null,
   alertPolicy?: AlertPolicy,
   alertConfig?: CheckAlertConfig | null,
+  tags?: string[],
 ): Promise<Check | null> {
   const instance = await CheckModel.findOne({ where: { hashId } });
   if (!instance) return null;
@@ -85,7 +116,10 @@ export async function updateCheck(
   instance.alertConfig = alertPolicy === "custom" ? (alertConfig ?? null) : null;
   await instance.save();
 
-  return modelToCheck(instance);
+  await syncCheckTags(instance.id, tags ?? []);
+
+  const reloaded = await CheckModel.findByPk(instance.id, { include: [TAG_INCLUDE] });
+  return modelToCheck(reloaded!);
 }
 
 export async function deleteCheck(hashId: string): Promise<boolean> {

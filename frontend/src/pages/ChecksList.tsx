@@ -9,6 +9,8 @@ import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Chip from "@mui/material/Chip";
+import Autocomplete from "@mui/material/Autocomplete";
+import TextField from "@mui/material/TextField";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
@@ -87,6 +89,7 @@ export default function ChecksList() {
 
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [nameFilter, setNameFilter] = useState("");
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
   const [menuCheckId, setMenuCheckId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CheckSummary | null>(null);
@@ -109,6 +112,7 @@ export default function ChecksList() {
         scheduleInterval: check.scheduleInterval,
         alertPolicy: check.alertPolicy,
         alertConfig: check.alertConfig,
+        tags: check.tags,
       });
     },
     onSuccess: () => {
@@ -160,6 +164,15 @@ export default function ChecksList() {
     return { total: checks.length, passing, failing };
   }, [checks]);
 
+  const availableTags = useMemo(() => {
+    if (!checks) return [];
+    const tagSet = new Set<string>();
+    for (const c of checks) {
+      for (const t of c.tags) tagSet.add(t);
+    }
+    return Array.from(tagSet).sort();
+  }, [checks]);
+
   const filteredChecks = useMemo(() => {
     if (!checks) return [];
     const nameLower = nameFilter.toLowerCase();
@@ -167,9 +180,10 @@ export default function ChecksList() {
       if (filter === "completed" && c.previousRunStatus !== "completed") return false;
       if (filter === "failed" && c.previousRunStatus !== "failed") return false;
       if (nameLower && !c.name.toLowerCase().includes(nameLower)) return false;
+      if (tagFilter.length > 0 && !tagFilter.every((t) => c.tags.includes(t))) return false;
       return true;
     });
-  }, [checks, filter, nameFilter]);
+  }, [checks, filter, nameFilter, tagFilter]);
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", flex: 1, overflow: "hidden", bgcolor: "background.default" }}>
@@ -198,6 +212,41 @@ export default function ChecksList() {
                 borderColor: "divider",
               }}
             />
+            {availableTags.length > 0 && (
+              <Autocomplete
+                multiple
+                size="small"
+                options={availableTags}
+                value={tagFilter}
+                onChange={(_e, v) => setTagFilter(v)}
+                renderTags={(value, getTagProps) =>
+                  value.map((tag, index) => (
+                    <Chip
+                      {...getTagProps({ index })}
+                      key={tag}
+                      label={tag}
+                      size="small"
+                      sx={{ height: 20, fontSize: 11, bgcolor: "#1a3a2a", color: "#3fb950" }}
+                    />
+                  ))
+                }
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    placeholder={tagFilter.length === 0 ? "Filter by tags…" : ""}
+                    variant="outlined"
+                    sx={{
+                      minWidth: 180,
+                      "& .MuiOutlinedInput-root": {
+                        fontSize: 13,
+                        bgcolor: "#010409",
+                        "& fieldset": { borderColor: "divider" },
+                      },
+                    }}
+                  />
+                )}
+              />
+            )}
             <Chip
               icon={<FormatListBulletedIcon />}
               label={`All ${counts.total}`}
@@ -243,6 +292,7 @@ export default function ChecksList() {
                   <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>24h</TableCell>
                   <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>7d</TableCell>
                   <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Avg</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Tags</TableCell>
                   <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Frequency</TableCell>
                   <TableCell sx={{ width: 48 }} />
                 </TableRow>
@@ -323,6 +373,31 @@ export default function ChecksList() {
                           <Typography variant="caption" sx={{ color: "text.disabled" }}>{"\u2014"}</Typography>
                         );
                       })()}
+                    </TableCell>
+                    <TableCell>
+                      <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
+                        {check.tags.map((tag) => (
+                          <Chip
+                            key={tag}
+                            label={tag}
+                            size="small"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setTagFilter((prev) =>
+                                prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
+                              );
+                            }}
+                            sx={{
+                              height: 20,
+                              fontSize: 11,
+                              bgcolor: tagFilter.includes(tag) ? "success.main" : "#1a3a2a",
+                              color: tagFilter.includes(tag) ? "#fff" : "#3fb950",
+                              cursor: "pointer",
+                              "&:hover": { bgcolor: tagFilter.includes(tag) ? "success.dark" : "#224433" },
+                            }}
+                          />
+                        ))}
+                      </Box>
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 13, color: "text.secondary" }}>

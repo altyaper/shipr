@@ -42,6 +42,7 @@ export interface SaveCheckRequest {
   scheduleInterval?: number | null;
   alertPolicy?: AlertPolicy;
   alertConfig?: CheckAlertConfig | null;
+  tags?: string[];
   hashId?: string;
 }
 
@@ -60,6 +61,7 @@ export interface SavedCheck {
   scheduleInterval: number | null;
   alertPolicy: AlertPolicy;
   alertConfig: CheckAlertConfig | null;
+  tags: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -78,6 +80,7 @@ export interface CheckSummary {
   environment: string;
   previousRunStatus: string | null;
   scheduleInterval: number | null;
+  tags: string[];
   createdAt: string;
   updatedAt: string;
   recentRuns: CheckRun[];

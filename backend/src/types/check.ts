@@ -19,6 +19,7 @@ export interface Check {
   scheduleInterval: number | null;
   alertPolicy: AlertPolicy;
   alertConfig: CheckAlertConfig | null;
+  tags: string[];
   lastScheduledAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -31,6 +32,7 @@ export interface CreateCheckRequest {
   scheduleInterval?: number | null;
   alertPolicy?: AlertPolicy;
   alertConfig?: CheckAlertConfig | null;
+  tags?: string[];
 }
 
 export interface CreateCheckResponse {

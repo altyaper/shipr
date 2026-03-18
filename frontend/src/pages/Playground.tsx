@@ -18,6 +18,8 @@ import TextField from "@mui/material/TextField";
 import RadioGroup from "@mui/material/RadioGroup";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Radio from "@mui/material/Radio";
+import Autocomplete from "@mui/material/Autocomplete";
+import Chip from "@mui/material/Chip";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AssessmentIcon from "@mui/icons-material/Assessment";
 import SettingsIcon from "@mui/icons-material/Settings";
@@ -69,6 +71,7 @@ export default function Playground() {
   const [consecutiveFailures, setConsecutiveFailures] = useState(1);
   const [maxReminders, setMaxReminders] = useState(3);
   const [reminderInterval, setReminderInterval] = useState(15);
+  const [tags, setTags] = useState<string[]>([]);
   const saveButtonRef = useRef<SaveButtonHandle>(null);
   const justSavedTimer = useRef<ReturnType<typeof setTimeout>>();
 
@@ -93,6 +96,7 @@ export default function Playground() {
         setHashId(check.hashId);
         setScheduleInterval(check.scheduleInterval);
         setAlertPolicy(check.alertPolicy ?? "global");
+        setTags(check.tags ?? []);
         if (check.alertConfig) {
           setConsecutiveFailures(check.alertConfig.consecutiveFailures);
           setMaxReminders(check.alertConfig.maxReminders);
@@ -141,9 +145,10 @@ export default function Playground() {
       alertConfig: alertPolicy === "custom"
         ? { consecutiveFailures, maxReminders, reminderIntervalMinutes: reminderInterval }
         : null,
+      tags,
       hashId: hashId ?? undefined,
     });
-  }, [saveMutation, script, environment, scheduleInterval, alertPolicy, consecutiveFailures, maxReminders, reminderInterval, hashId]);
+  }, [saveMutation, script, environment, scheduleInterval, alertPolicy, consecutiveFailures, maxReminders, reminderInterval, tags, hashId]);
 
   // Cmd+S / Ctrl+S keyboard shortcut
   useEffect(() => {
@@ -309,6 +314,61 @@ export default function Playground() {
                 />
               </Box>
             )}
+          </AccordionDetails>
+        </Accordion>
+
+        {/* Tags */}
+        <Accordion
+          disableGutters
+          sx={{
+            bgcolor: "transparent",
+            backgroundImage: "none",
+            boxShadow: "none",
+            "&::before": { display: "none" },
+          }}
+        >
+          <AccordionSummary
+            expandIcon={<ExpandMoreIcon sx={{ color: "text.secondary", fontSize: 18 }} />}
+            sx={{ minHeight: 36, px: 0, "& .MuiAccordionSummary-content": { my: 0.5 } }}
+          >
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: 13 }}>
+              Tags
+            </Typography>
+          </AccordionSummary>
+          <AccordionDetails sx={{ px: 0, pt: 0, pb: 1 }}>
+            <Autocomplete
+              multiple
+              freeSolo
+              options={[]}
+              value={tags}
+              onChange={(_, newValue) => setTags(newValue)}
+              renderTags={(value, getTagProps) =>
+                value.map((option, index) => {
+                  const { key, ...rest } = getTagProps({ index });
+                  return (
+                    <Chip
+                      key={key}
+                      label={option}
+                      size="small"
+                      {...rest}
+                      sx={{
+                        bgcolor: "rgba(63, 185, 80, 0.12)",
+                        color: "success.main",
+                        "& .MuiChip-deleteIcon": { color: "success.main" },
+                      }}
+                    />
+                  );
+                })
+              }
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  placeholder={tags.length === 0 ? "Type and press Enter" : ""}
+                  size="small"
+                  sx={{ "& .MuiInputBase-root": { bgcolor: "#0d1117", fontSize: 13 } }}
+                />
+              )}
+            />
           </AccordionDetails>
         </Accordion>
       </Popover>

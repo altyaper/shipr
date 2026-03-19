@@ -122,7 +122,7 @@ router.get("/events/:hashId", async (req: Request, res: Response) => {
 
 // POST /api/checks — save a check
 router.post("/checks", async (req: Request, res: Response) => {
-  const { name, script, environment, scheduleInterval, alertPolicy, alertConfig, tags } = req.body as CreateCheckRequest;
+  const { name, script, environment, scheduleInterval, alertPolicy, alertConfig, tags, setupScriptHashId } = req.body as CreateCheckRequest;
 
   if (!name || typeof name !== "string") {
     res.status(400).json({ error: "name is required and must be a string" });
@@ -136,7 +136,7 @@ router.post("/checks", async (req: Request, res: Response) => {
   const env = typeof environment === "string" ? environment : "production";
 
   try {
-    const check = await createCheck(name, script, env, scheduleInterval, alertPolicy, alertConfig, tags);
+    const check = await createCheck(name, script, env, scheduleInterval, alertPolicy, alertConfig, tags, setupScriptHashId);
     res.status(201).json({ hashId: check.hashId, id: check.id });
   } catch (err) {
     console.error("[checks] Failed to save check:", err);
@@ -147,7 +147,7 @@ router.post("/checks", async (req: Request, res: Response) => {
 // PUT /api/checks/:hashId — update an existing check
 router.put("/checks/:hashId", async (req: Request, res: Response) => {
   const hashId = req.params.hashId as string;
-  const { name, script, environment, scheduleInterval, alertPolicy, alertConfig, tags } = req.body as CreateCheckRequest;
+  const { name, script, environment, scheduleInterval, alertPolicy, alertConfig, tags, setupScriptHashId } = req.body as CreateCheckRequest;
 
   if (!name || typeof name !== "string") {
     res.status(400).json({ error: "name is required and must be a string" });
@@ -161,7 +161,7 @@ router.put("/checks/:hashId", async (req: Request, res: Response) => {
   const env = typeof environment === "string" ? environment : "production";
 
   try {
-    const check = await updateCheck(hashId, name, script, env, scheduleInterval, alertPolicy, alertConfig, tags);
+    const check = await updateCheck(hashId, name, script, env, scheduleInterval, alertPolicy, alertConfig, tags, setupScriptHashId);
     if (!check) {
       res.status(404).json({ error: "Check not found" });
       return;
@@ -328,6 +328,7 @@ router.get("/checks/:hashId", async (req: Request, res: Response) => {
       scheduleInterval: check.scheduleInterval,
       alertPolicy: check.alertPolicy,
       alertConfig: check.alertConfig,
+      setupScriptHashId: check.setupScriptHashId,
       tags: check.tags,
       createdAt: check.createdAt.toISOString(),
       updatedAt: check.updatedAt.toISOString(),

@@ -1,6 +1,8 @@
 import { Queue, Worker } from "bullmq";
 import { redisConfig } from "../config/redis";
 import { executePlaywrightJobAsync } from "../services/runner";
+import { getSetupScriptByHashId } from "../services/setupScriptRepository";
+import { getCheckByHashId } from "../services/checkRepository";
 
 const QUEUE_NAME = "playwright-jobs";
 
@@ -12,7 +14,20 @@ export const playwrightWorker = new Worker(
   QUEUE_NAME,
   async (job) => {
     const { jobId, script, environment, checkHashId } = job.data;
-    await executePlaywrightJobAsync(jobId, script, environment, checkHashId);
+
+    // Look up setup script content if the check references one
+    let setupScriptContent: string | undefined;
+    if (checkHashId) {
+      const check = await getCheckByHashId(checkHashId);
+      if (check?.setupScriptHashId) {
+        const setupScript = await getSetupScriptByHashId(check.setupScriptHashId);
+        if (setupScript) {
+          setupScriptContent = setupScript.scriptContent;
+        }
+      }
+    }
+
+    await executePlaywrightJobAsync(jobId, script, environment, checkHashId, setupScriptContent);
   },
   {
     connection: redisConfig,

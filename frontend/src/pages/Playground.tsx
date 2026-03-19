@@ -31,7 +31,7 @@ import LogsPanel from "../components/LogsPanel";
 import TestReport from "../components/TestReport";
 import { useRunCheck } from "../hooks/useRunCheck";
 import { useSaveCheck } from "../hooks/useSaveCheck";
-import { getCheck, type AlertPolicy } from "../services/api";
+import { getCheck, listSetupScripts, type AlertPolicy, type SetupScriptSummary } from "../services/api";
 
 interface SnackState {
   open: boolean;
@@ -72,8 +72,17 @@ export default function Playground() {
   const [maxReminders, setMaxReminders] = useState(3);
   const [reminderInterval, setReminderInterval] = useState(15);
   const [tags, setTags] = useState<string[]>([]);
+  const [setupScriptHashId, setSetupScriptHashId] = useState<string | null>(null);
+  const [setupScripts, setSetupScripts] = useState<SetupScriptSummary[]>([]);
   const saveButtonRef = useRef<SaveButtonHandle>(null);
   const justSavedTimer = useRef<ReturnType<typeof setTimeout>>();
+
+  // Load available setup scripts
+  useEffect(() => {
+    listSetupScripts()
+      .then(setSetupScripts)
+      .catch(() => {});
+  }, []);
 
   // Auto-open test report when results arrive
   useEffect(() => {
@@ -96,6 +105,7 @@ export default function Playground() {
         setHashId(check.hashId);
         setScheduleInterval(check.scheduleInterval);
         setAlertPolicy(check.alertPolicy ?? "global");
+        setSetupScriptHashId(check.setupScriptHashId ?? null);
         setTags(check.tags ?? []);
         if (check.alertConfig) {
           setConsecutiveFailures(check.alertConfig.consecutiveFailures);
@@ -145,10 +155,11 @@ export default function Playground() {
       alertConfig: alertPolicy === "custom"
         ? { consecutiveFailures, maxReminders, reminderIntervalMinutes: reminderInterval }
         : null,
+      setupScriptHashId,
       tags,
       hashId: hashId ?? undefined,
     });
-  }, [saveMutation, script, environment, scheduleInterval, alertPolicy, consecutiveFailures, maxReminders, reminderInterval, tags, hashId]);
+  }, [saveMutation, script, environment, scheduleInterval, alertPolicy, consecutiveFailures, maxReminders, reminderInterval, setupScriptHashId, tags, hashId]);
 
   // Cmd+S / Ctrl+S keyboard shortcut
   useEffect(() => {
@@ -314,6 +325,58 @@ export default function Playground() {
                 />
               </Box>
             )}
+          </AccordionDetails>
+        </Accordion>
+
+        {/* Setup Script */}
+        <Accordion
+          disableGutters
+          sx={{
+            bgcolor: "transparent",
+            backgroundImage: "none",
+            boxShadow: "none",
+            "&::before": { display: "none" },
+          }}
+        >
+          <AccordionSummary
+            expandIcon={<ExpandMoreIcon sx={{ color: "text.secondary", fontSize: 18 }} />}
+            sx={{ minHeight: 36, px: 0, "& .MuiAccordionSummary-content": { my: 0.5 } }}
+          >
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: 13 }}>
+              Setup Script
+            </Typography>
+          </AccordionSummary>
+          <AccordionDetails sx={{ px: 0, pt: 0, pb: 1 }}>
+            <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 1 }}>
+              Run an auth/session setup before this check.
+            </Typography>
+            <Autocomplete
+              options={setupScripts}
+              getOptionLabel={(option) => option.name}
+              value={setupScripts.find((s) => s.hashId === setupScriptHashId) ?? null}
+              onChange={(_, newValue) => setSetupScriptHashId(newValue?.hashId ?? null)}
+              isOptionEqualToValue={(option, value) => option.hashId === value.hashId}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  placeholder="None"
+                  size="small"
+                  sx={{ "& .MuiInputBase-root": { bgcolor: "#0d1117", fontSize: 13 } }}
+                />
+              )}
+              renderOption={(props, option) => (
+                <li {...props} key={option.hashId}>
+                  <Box>
+                    <Typography variant="body2" sx={{ fontSize: 13 }}>{option.name}</Typography>
+                    {option.description && (
+                      <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
+                        {option.description}
+                      </Typography>
+                    )}
+                  </Box>
+                </li>
+              )}
+            />
           </AccordionDetails>
         </Accordion>
 

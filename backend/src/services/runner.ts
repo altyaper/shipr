@@ -161,26 +161,68 @@ function collectScreenshots(dir: string): ReportScreenshot[] {
 }
 
 /**
+ * Generates a Playwright config file for the run.
+ *
+ * When a setup script is provided, creates a two-project config:
+ * 1. "setup" project runs setup.spec.ts (auth/session setup)
+ * 2. "check" project runs check.spec.ts with storageState from auth.json
+ *
+ * When no setup script is provided, generates a simple single-project config.
+ */
+const AUTH_STATE_PATH = `${CONTAINER_WORK_DIR}/auth.json`;
+
+function generatePlaywrightConfig(hasSetupScript: boolean): string {
+  if (hasSetupScript) {
+    return `import { defineConfig } from "@playwright/test";
+export default defineConfig({
+  testDir: "./",
+  use: { ignoreHTTPSErrors: true },
+  projects: [
+    { name: "setup", testMatch: "setup.spec.ts" },
+    {
+      name: "check",
+      testMatch: "check.spec.ts",
+      use: { storageState: "${AUTH_STATE_PATH}" },
+      dependencies: ["setup"],
+    },
+  ],
+});
+`;
+  }
+
+  return `import { defineConfig } from "@playwright/test";
+export default defineConfig({
+  testDir: "./",
+  use: { ignoreHTTPSErrors: true },
+});
+`;
+}
+
+/**
  * Executes a Playwright test script inside a Docker container and returns a
  * promise that resolves when the run finishes.
  *
  * The function:
  * 1. Writes the instrumented script to a temp directory.
- * 2. Spawns a Docker container mounting that directory.
- * 3. Streams stdout/stderr to the job store and WebSocket clients.
- * 4. Parses the JSON report, screenshots, and instrumentation traces.
- * 5. Persists the check-run result when a {@link checkHashId} is provided.
+ * 2. Optionally writes a setup script (for auth/session) if provided.
+ * 3. Generates a dynamic Playwright config (with projects if setup script exists).
+ * 4. Spawns a Docker container mounting that directory.
+ * 5. Streams stdout/stderr to the job store and WebSocket clients.
+ * 6. Parses the JSON report, screenshots, and instrumentation traces.
+ * 7. Persists the check-run result when a {@link checkHashId} is provided.
  *
  * @param jobId - Unique identifier for this job (used for status updates).
  * @param script - The raw Playwright test script to execute.
  * @param environment - Target environment name injected as an env var.
  * @param checkHashId - Optional check hash ID for persisting run history.
+ * @param setupScriptContent - Optional setup script content for auth/session setup.
  */
 export function executePlaywrightJobAsync(
   jobId: string,
   script: string,
   environment: string,
   checkHashId?: string,
+  setupScriptContent?: string,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const initialLogs = `[Shipr] Starting check in "${environment}" environment...\n`;
@@ -188,11 +230,30 @@ export function executePlaywrightJobAsync(
     emitUpdate({ jobId, status: "running", logs: initialLogs });
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "shipr-"));
-    const scriptFile = "check.spec.ts";
+
+    // Write the instrumented check script
     const instrumentedScript = INSTRUMENTATION_PREFIX + "\n" + script;
     fs.writeFileSync(
-      path.join(tmpDir, scriptFile),
+      path.join(tmpDir, "check.spec.ts"),
       instrumentedScript,
+      "utf-8",
+    );
+
+    // Write setup script if provided (no instrumentation prefix)
+    const hasSetupScript = Boolean(setupScriptContent);
+    if (setupScriptContent) {
+      fs.writeFileSync(
+        path.join(tmpDir, "setup.spec.ts"),
+        setupScriptContent,
+        "utf-8",
+      );
+    }
+
+    // Generate dynamic Playwright config
+    const playwrightConfig = generatePlaywrightConfig(hasSetupScript);
+    fs.writeFileSync(
+      path.join(tmpDir, "playwright.config.ts"),
+      playwrightConfig,
       "utf-8",
     );
 
@@ -217,7 +278,7 @@ export function executePlaywrightJobAsync(
         "npx",
         "playwright",
         "test",
-        "--config=/app/playwright.config.ts",
+        `--config=${CONTAINER_WORK_DIR}/playwright.config.ts`,
         "--reporter=list,json",
       ],
       {
@@ -370,8 +431,9 @@ export function executePlaywrightJob(
   script: string,
   environment: string,
   checkHashId?: string,
+  setupScriptContent?: string,
 ): void {
-  executePlaywrightJobAsync(jobId, script, environment, checkHashId).catch(
+  executePlaywrightJobAsync(jobId, script, environment, checkHashId, setupScriptContent).catch(
     (err) => {
       console.error("[runner] Job execution error:", err);
     },

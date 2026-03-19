@@ -1,5 +1,18 @@
 import type { PlaywrightTestReport, ConsoleEntry, NetworkEntry, NavigationEntry } from "./job";
 
+export type AlertChannelType = "email" | "webhook";
+
+export interface AlertChannelRecord {
+  id: number;
+  hashId: string;
+  type: AlertChannelType;
+  name: string;
+  config: Record<string, any>;
+  enabled: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export type AlertPolicy = "global" | "custom";
 
 export interface CheckAlertConfig {
@@ -19,7 +32,6 @@ export interface Check {
   scheduleInterval: number | null;
   alertPolicy: AlertPolicy;
   alertConfig: CheckAlertConfig | null;
-  setupScriptHashId: string | null;
   tags: string[];
   lastScheduledAt: Date | null;
   createdAt: Date;
@@ -33,24 +45,7 @@ export interface CreateCheckRequest {
   scheduleInterval?: number | null;
   alertPolicy?: AlertPolicy;
   alertConfig?: CheckAlertConfig | null;
-  setupScriptHashId?: string | null;
   tags?: string[];
-}
-
-export interface SetupScript {
-  id: number;
-  hashId: string;
-  name: string;
-  scriptContent: string;
-  description: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface CreateSetupScriptRequest {
-  name: string;
-  script: string;
-  description?: string | null;
 }
 
 export interface CreateCheckResponse {

@@ -6,8 +6,9 @@ import EventsList from "./pages/EventsList";
 import EventDetail from "./pages/EventDetail";
 import Playground from "./pages/Playground";
 import Alerts from "./pages/Alerts";
-import SetupScripts from "./pages/SetupScripts";
-import SetupScriptEditor from "./pages/SetupScriptEditor";
+import NewAlertChannel from "./pages/NewAlertChannel";
+import EmailChannelSetup from "./pages/EmailChannelSetup";
+import WebhookChannelSetup from "./pages/WebhookChannelSetup";
 
 export const router = createBrowserRouter([
   {
@@ -21,9 +22,9 @@ export const router = createBrowserRouter([
       { path: "events", element: <EventsList /> },
       { path: "events/:hashId", element: <EventDetail /> },
       { path: "alerts", element: <Alerts /> },
-      { path: "setup-scripts", element: <SetupScripts /> },
-      { path: "setup-scripts/new", element: <SetupScriptEditor /> },
-      { path: "setup-scripts/:hashId/edit", element: <SetupScriptEditor /> },
+      { path: "alerts/channels/new", element: <NewAlertChannel /> },
+      { path: "alerts/channels/new/email", element: <EmailChannelSetup /> },
+      { path: "alerts/channels/new/webhook", element: <WebhookChannelSetup /> },
     ],
   },
 ]);

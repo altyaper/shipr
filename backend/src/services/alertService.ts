@@ -1,14 +1,13 @@
 import { getCheckByHashId, getCheckRuns } from "./checkRepository";
+import { getEnabledAlertChannels } from "./alertChannelRepository";
 import { sendEmail } from "./emailService";
-import type { CheckAlertConfig } from "../types/check";
+import type { CheckAlertConfig, AlertChannelRecord } from "../types/check";
 
 const GLOBAL_DEFAULTS: CheckAlertConfig = {
   consecutiveFailures: 1,
   maxReminders: 3,
   reminderIntervalMinutes: 15,
 };
-
-const DEFAULT_CHANNEL = "jorgechavzns@gmail.com";
 
 function getEffectiveConfig(
   alertPolicy: string,
@@ -21,10 +20,11 @@ function getEffectiveConfig(
 }
 
 /**
- * Evaluates whether an alert email should be sent after a failed check run.
+ * Evaluates whether alerts should be sent after a failed check run.
  *
  * Counts recent consecutive failures and compares against the check's
  * configured threshold (per-check custom or global defaults).
+ * Dispatches to all enabled alert channels.
  */
 export async function evaluateAlert(checkHashId: string): Promise<void> {
   try {
@@ -56,32 +56,61 @@ export async function evaluateAlert(checkHashId: string): Promise<void> {
     // (unless it's a reminder boundary)
     const failsSinceThreshold = consecutiveFails - config.consecutiveFailures;
 
-    if (failsSinceThreshold === 0) {
-      // First alert
-      await sendAlertEmail(check.name, check.environment, consecutiveFails);
-      return;
-    }
+    let shouldAlert = false;
+    let reminderNumber: number | undefined;
 
-    // Reminders: send on every reminderIntervalMinutes-worth of additional failures
-    // Approximate by checking if we're at a reminder boundary
-    if (
+    if (failsSinceThreshold === 0) {
+      shouldAlert = true;
+    } else if (
       config.maxReminders > 0 &&
       failsSinceThreshold > 0 &&
       failsSinceThreshold <= config.maxReminders
     ) {
-      await sendAlertEmail(
-        check.name,
-        check.environment,
-        consecutiveFails,
-        failsSinceThreshold,
-      );
+      shouldAlert = true;
+      reminderNumber = failsSinceThreshold;
     }
+
+    if (!shouldAlert) return;
+
+    const channels = await getEnabledAlertChannels();
+    await Promise.allSettled(
+      channels.map((channel) =>
+        dispatchToChannel(channel, check.name, check.environment, consecutiveFails, reminderNumber),
+      ),
+    );
   } catch (err) {
     console.error("[alert] Failed to evaluate alert:", err);
   }
 }
 
+async function dispatchToChannel(
+  channel: AlertChannelRecord,
+  checkName: string,
+  environment: string,
+  consecutiveFails: number,
+  reminderNumber?: number,
+): Promise<void> {
+  if (channel.type === "email") {
+    const email = channel.config.email as string;
+    if (!email) return;
+    await sendAlertEmail(email, checkName, environment, consecutiveFails, reminderNumber);
+  } else if (channel.type === "webhook") {
+    const url = channel.config.url as string;
+    const method = (channel.config.method as string) || "POST";
+    if (!url) return;
+    await sendWebhookAlert(url, method, {
+      checkName,
+      environment,
+      consecutiveFails,
+      reminderNumber: reminderNumber ?? null,
+      channelName: channel.name,
+      timestamp: new Date().toISOString(),
+    });
+  }
+}
+
 async function sendAlertEmail(
+  to: string,
   checkName: string,
   environment: string,
   consecutiveFails: number,
@@ -115,5 +144,22 @@ async function sendAlertEmail(
     </div>
   `;
 
-  await sendEmail({ to: DEFAULT_CHANNEL, subject, html });
+  await sendEmail({ to, subject, html });
+}
+
+async function sendWebhookAlert(
+  url: string,
+  method: string,
+  payload: Record<string, any>,
+): Promise<void> {
+  try {
+    const response = await fetch(url, {
+      method: method.toUpperCase(),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    console.log(`[alert] Webhook ${method} ${url} responded ${response.status}`);
+  } catch (err) {
+    console.error(`[alert] Webhook ${method} ${url} failed:`, err);
+  }
 }

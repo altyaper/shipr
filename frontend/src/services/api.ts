@@ -42,7 +42,6 @@ export interface SaveCheckRequest {
   scheduleInterval?: number | null;
   alertPolicy?: AlertPolicy;
   alertConfig?: CheckAlertConfig | null;
-  setupScriptHashId?: string | null;
   tags?: string[];
   hashId?: string;
 }
@@ -62,7 +61,6 @@ export interface SavedCheck {
   scheduleInterval: number | null;
   alertPolicy: AlertPolicy;
   alertConfig: CheckAlertConfig | null;
-  setupScriptHashId: string | null;
   tags: string[];
   createdAt: string;
   updatedAt: string;
@@ -225,13 +223,52 @@ export interface CheckAlertConfig {
 
 // --- Alerts ---
 
-export type AlertChannelType = "email";
+export type AlertChannelType = "email" | "webhook";
 
 export interface AlertChannel {
-  id: string;
+  hashId: string;
   type: AlertChannelType;
-  destination: string;
+  name: string;
+  config: Record<string, any>;
   enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateAlertChannelPayload {
+  type: AlertChannelType;
+  name: string;
+  config: Record<string, any>;
+}
+
+export interface UpdateAlertChannelPayload {
+  name: string;
+  config: Record<string, any>;
+  enabled: boolean;
+}
+
+export async function listAlertChannels(): Promise<AlertChannel[]> {
+  const { data } = await client.get<AlertChannel[]>("/alert-channels");
+  return data;
+}
+
+export async function createAlertChannel(payload: CreateAlertChannelPayload): Promise<AlertChannel> {
+  const { data } = await client.post<AlertChannel>("/alert-channels", payload);
+  return data;
+}
+
+export async function getAlertChannel(hashId: string): Promise<AlertChannel> {
+  const { data } = await client.get<AlertChannel>(`/alert-channels/${hashId}`);
+  return data;
+}
+
+export async function updateAlertChannel(hashId: string, payload: UpdateAlertChannelPayload): Promise<AlertChannel> {
+  const { data } = await client.put<AlertChannel>(`/alert-channels/${hashId}`, payload);
+  return data;
+}
+
+export async function deleteAlertChannel(hashId: string): Promise<void> {
+  await client.delete(`/alert-channels/${hashId}`);
 }
 
 export interface AlertsConfig {
@@ -253,61 +290,4 @@ export async function saveAlertsConfig(payload: AlertsConfig): Promise<AlertsCon
 export async function testEmail(to: string): Promise<{ ok: boolean; message: string }> {
   const { data } = await client.post<{ ok: boolean; message: string }>("/test-email", { to });
   return data;
-}
-
-// --- Setup Scripts ---
-
-export interface SetupScriptSummary {
-  hashId: string;
-  id: number;
-  name: string;
-  description: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface SetupScript {
-  hashId: string;
-  id: number;
-  name: string;
-  script: string;
-  description: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface SaveSetupScriptRequest {
-  name: string;
-  script: string;
-  description?: string | null;
-  hashId?: string;
-}
-
-export interface SaveSetupScriptResponse {
-  hashId: string;
-  id: number;
-}
-
-export async function listSetupScripts(): Promise<SetupScriptSummary[]> {
-  const { data } = await client.get<SetupScriptSummary[]>("/setup-scripts");
-  return data;
-}
-
-export async function getSetupScript(hashId: string): Promise<SetupScript> {
-  const { data } = await client.get<SetupScript>(`/setup-scripts/${hashId}`);
-  return data;
-}
-
-export async function saveSetupScript(payload: SaveSetupScriptRequest): Promise<SaveSetupScriptResponse> {
-  const { hashId, ...body } = payload;
-  if (hashId) {
-    const { data } = await client.put<SaveSetupScriptResponse>(`/setup-scripts/${hashId}`, body);
-    return data;
-  }
-  const { data } = await client.post<SaveSetupScriptResponse>("/setup-scripts", body);
-  return data;
-}
-
-export async function deleteSetupScript(hashId: string): Promise<void> {
-  await client.delete(`/setup-scripts/${hashId}`);
 }

@@ -1,17 +1,18 @@
 import { DataTypes, Model, Sequelize } from "sequelize";
 
-export class SetupScript extends Model {
+export class AlertChannel extends Model {
   declare id: number;
   declare hashId: string;
+  declare type: string;
   declare name: string;
-  declare scriptContent: string;
-  declare description: string | null;
+  declare config: Record<string, any>;
+  declare enabled: boolean;
   declare createdAt: Date;
   declare updatedAt: Date;
 }
 
-export function initSetupScript(sequelize: Sequelize): typeof SetupScript {
-  SetupScript.init(
+export function initAlertChannel(sequelize: Sequelize): typeof AlertChannel {
+  AlertChannel.init(
     {
       id: {
         type: DataTypes.INTEGER,
@@ -24,27 +25,32 @@ export function initSetupScript(sequelize: Sequelize): typeof SetupScript {
         allowNull: false,
         field: "hash_id",
       },
+      type: {
+        type: DataTypes.STRING(50),
+        allowNull: false,
+      },
       name: {
         type: DataTypes.STRING(255),
         allowNull: false,
       },
-      scriptContent: {
-        type: DataTypes.TEXT,
+      config: {
+        type: DataTypes.JSONB,
         allowNull: false,
-        field: "script_content",
+        defaultValue: {},
       },
-      description: {
-        type: DataTypes.TEXT,
-        allowNull: true,
+      enabled: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: true,
       },
     },
     {
       sequelize,
-      tableName: "setup_scripts",
+      tableName: "alert_channels",
       underscored: true,
       timestamps: true,
     },
   );
 
-  return SetupScript;
+  return AlertChannel;
 }

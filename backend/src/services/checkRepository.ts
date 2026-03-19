@@ -25,7 +25,6 @@ function modelToCheck(m: CheckModel): Check {
     scheduleInterval: m.scheduleInterval != null ? m.scheduleInterval : null,
     alertPolicy: (m.alertPolicy as AlertPolicy) ?? "global",
     alertConfig: m.alertConfig ?? null,
-    setupScriptHashId: m.setupScriptHashId ?? null,
     tags,
     lastScheduledAt: m.lastScheduledAt ? m.lastScheduledAt : null,
     createdAt: m.createdAt,
@@ -59,7 +58,6 @@ export async function createCheck(
   alertPolicy?: AlertPolicy,
   alertConfig?: CheckAlertConfig | null,
   tags?: string[],
-  setupScriptHashId?: string | null,
 ): Promise<Check> {
   const hashId = generateHashId();
   const userId = "anonymous";
@@ -73,7 +71,6 @@ export async function createCheck(
     scheduleInterval: scheduleInterval === undefined ? 5 : scheduleInterval,
     alertPolicy: alertPolicy ?? "global",
     alertConfig: alertPolicy === "custom" ? (alertConfig ?? null) : null,
-    setupScriptHashId: setupScriptHashId ?? null,
   });
 
   if (tags && tags.length > 0) {
@@ -107,7 +104,6 @@ export async function updateCheck(
   alertPolicy?: AlertPolicy,
   alertConfig?: CheckAlertConfig | null,
   tags?: string[],
-  setupScriptHashId?: string | null,
 ): Promise<Check | null> {
   const instance = await CheckModel.findOne({ where: { hashId } });
   if (!instance) return null;
@@ -118,7 +114,6 @@ export async function updateCheck(
   instance.scheduleInterval = scheduleInterval ?? null;
   instance.alertPolicy = alertPolicy ?? "global";
   instance.alertConfig = alertPolicy === "custom" ? (alertConfig ?? null) : null;
-  instance.setupScriptHashId = setupScriptHashId ?? null;
   await instance.save();
 
   await syncCheckTags(instance.id, tags ?? []);

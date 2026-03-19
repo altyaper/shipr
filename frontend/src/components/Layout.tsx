@@ -15,7 +15,6 @@ import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
 import ListAltIcon from "@mui/icons-material/ListAlt";
 import NotificationsIcon from "@mui/icons-material/Notifications";
-import BuildIcon from "@mui/icons-material/Build";
 import AddIcon from "@mui/icons-material/Add";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
@@ -42,12 +41,6 @@ const NAV_ITEMS = [
     isActive: (pathname: string) => pathname.startsWith("/events"),
   },
   {
-    label: "Setup",
-    icon: <BuildIcon />,
-    path: "/setup-scripts",
-    isActive: (pathname: string) => pathname.startsWith("/setup-scripts"),
-  },
-  {
     label: "Alerts",
     icon: <NotificationsIcon />,
     path: "/alerts",
@@ -70,8 +63,7 @@ export default function Layout() {
   const sidebarWidth = collapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH;
   const isPlayground =
     location.pathname === "/playground" ||
-    location.pathname.match(/^\/checks\/[^/]+\/edit$/) ||
-    location.pathname.startsWith("/setup-scripts/");
+    location.pathname.match(/^\/checks\/[^/]+\/edit$/);
 
   return (
     <Box sx={{ display: "flex", height: "100vh", bgcolor: "background.default" }}>

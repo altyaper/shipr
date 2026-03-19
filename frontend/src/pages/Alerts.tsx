@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Paper from "@mui/material/Paper";
@@ -18,6 +19,7 @@ import Snackbar from "@mui/material/Snackbar";
 import Alert from "@mui/material/Alert";
 import LinearProgress from "@mui/material/LinearProgress";
 import EmailIcon from "@mui/icons-material/Email";
+import HttpIcon from "@mui/icons-material/Http";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AddIcon from "@mui/icons-material/Add";
 import SendIcon from "@mui/icons-material/Send";
@@ -26,20 +28,15 @@ import {
   getAlertsConfig,
   saveAlertsConfig,
   testEmail,
+  listAlertChannels,
+  deleteAlertChannel,
   type AlertsConfig,
+  type AlertChannel,
 } from "../services/api";
 
-const DEFAULT_CONFIG: AlertsConfig = {
+const DEFAULT_CONFIG: Omit<AlertsConfig, "channels"> = {
   escalation: { consecutiveFailures: 1 },
   reminders: { maxReminders: 3, intervalMinutes: 15 },
-  channels: [
-    {
-      id: "default-email",
-      type: "email",
-      destination: "jorgechavzns@gmail.com",
-      enabled: true,
-    },
-  ],
 };
 
 interface SnackState {
@@ -49,6 +46,8 @@ interface SnackState {
 }
 
 export default function Alerts() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [consecutiveFailures, setConsecutiveFailures] = useState(
     DEFAULT_CONFIG.escalation.consecutiveFailures,
   );
@@ -58,7 +57,6 @@ export default function Alerts() {
   const [intervalMinutes, setIntervalMinutes] = useState(
     DEFAULT_CONFIG.reminders.intervalMinutes,
   );
-  const [channels, setChannels] = useState(DEFAULT_CONFIG.channels);
   const [testingChannelId, setTestingChannelId] = useState<string | null>(null);
   const [snack, setSnack] = useState<SnackState>({
     open: false,
@@ -66,21 +64,26 @@ export default function Alerts() {
     severity: "success",
   });
 
-  const { data, isLoading } = useQuery({
+  const { data: configData } = useQuery({
     queryKey: ["alerts", "config"],
     queryFn: getAlertsConfig,
     retry: false,
   });
 
-  useEffect(() => {
-    const config = data ?? DEFAULT_CONFIG;
-    setConsecutiveFailures(config.escalation.consecutiveFailures);
-    setMaxReminders(config.reminders.maxReminders);
-    setIntervalMinutes(config.reminders.intervalMinutes);
-    setChannels(config.channels);
-  }, [data]);
+  const { data: channels = [], isLoading: channelsLoading } = useQuery({
+    queryKey: ["alert-channels"],
+    queryFn: listAlertChannels,
+  });
 
-  const mutation = useMutation({
+  useEffect(() => {
+    if (configData) {
+      setConsecutiveFailures(configData.escalation.consecutiveFailures);
+      setMaxReminders(configData.reminders.maxReminders);
+      setIntervalMinutes(configData.reminders.intervalMinutes);
+    }
+  }, [configData]);
+
+  const saveMutation = useMutation({
     mutationFn: saveAlertsConfig,
     onSuccess: () => {
       setSnack({
@@ -98,19 +101,43 @@ export default function Alerts() {
     },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: deleteAlertChannel,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["alert-channels"] });
+      setSnack({
+        open: true,
+        message: "Channel deleted",
+        severity: "success",
+      });
+    },
+    onError: () => {
+      setSnack({
+        open: true,
+        message: "Failed to delete channel",
+        severity: "error",
+      });
+    },
+  });
+
   const handleSave = () => {
-    mutation.mutate({
+    saveMutation.mutate({
       escalation: { consecutiveFailures },
       reminders: { maxReminders, intervalMinutes },
-      channels,
+      channels: [],
     });
   };
 
-  const handleTestEmail = async (channelId: string, destination: string) => {
+  const handleDeleteChannel = (ch: AlertChannel) => {
+    if (!confirm(`Delete channel "${ch.name}"?`)) return;
+    deleteMutation.mutate(ch.hashId);
+  };
+
+  const handleTestEmail = async (channelId: string, email: string) => {
     setTestingChannelId(channelId);
     try {
-      await testEmail(destination);
-      setSnack({ open: true, message: `Test email sent to ${destination}`, severity: "success" });
+      await testEmail(email);
+      setSnack({ open: true, message: `Test email sent to ${email}`, severity: "success" });
     } catch {
       setSnack({ open: true, message: "Failed to send test email — check server credentials", severity: "error" });
     } finally {
@@ -118,9 +145,18 @@ export default function Alerts() {
     }
   };
 
+  const getChannelDestination = (ch: AlertChannel): string => {
+    if (ch.type === "email") return ch.config.email || ch.name;
+    if (ch.type === "webhook") {
+      const url = ch.config.url || "";
+      return `${ch.name} — ${url}`;
+    }
+    return ch.name;
+  };
+
   return (
     <Box sx={{ flex: 1, overflow: "auto", p: 3 }}>
-      {isLoading && <LinearProgress sx={{ mb: 2 }} />}
+      {channelsLoading && <LinearProgress sx={{ mb: 2 }} />}
 
       {/* Header */}
       <Box
@@ -138,7 +174,7 @@ export default function Alerts() {
           variant="contained"
           color="success"
           onClick={handleSave}
-          disabled={mutation.isPending}
+          disabled={saveMutation.isPending}
         >
           Save
         </Button>
@@ -221,7 +257,11 @@ export default function Alerts() {
           <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
             Alert Channels
           </Typography>
-          <Button size="small" startIcon={<AddIcon />} disabled>
+          <Button
+            size="small"
+            startIcon={<AddIcon />}
+            onClick={() => navigate("/alerts/channels/new")}
+          >
             Add Channel
           </Button>
         </Box>
@@ -236,32 +276,50 @@ export default function Alerts() {
               </TableRow>
             </TableHead>
             <TableBody>
+              {channels.length === 0 && !channelsLoading && (
+                <TableRow>
+                  <TableCell colSpan={4} align="center">
+                    <Typography variant="body2" sx={{ color: "text.secondary", py: 2 }}>
+                      No channels configured. Click "Add Channel" to get started.
+                    </Typography>
+                  </TableCell>
+                </TableRow>
+              )}
               {channels.map((ch) => (
-                <TableRow key={ch.id}>
+                <TableRow key={ch.hashId}>
                   <TableCell>
-                    <EmailIcon fontSize="small" sx={{ color: "text.secondary" }} />
+                    {ch.type === "email" ? (
+                      <EmailIcon fontSize="small" sx={{ color: "text.secondary" }} />
+                    ) : (
+                      <HttpIcon fontSize="small" sx={{ color: "text.secondary" }} />
+                    )}
                   </TableCell>
                   <TableCell>
-                    <Chip label="Email" size="small" />
+                    <Chip
+                      label={ch.type === "email" ? "Email" : "Webhook"}
+                      size="small"
+                    />
                   </TableCell>
                   <TableCell>
                     <Typography
                       variant="body2"
                       sx={{ fontFamily: "monospace" }}
                     >
-                      {ch.destination}
+                      {getChannelDestination(ch)}
                     </Typography>
                   </TableCell>
                   <TableCell align="right">
-                    {import.meta.env.DEV && (
+                    {import.meta.env.DEV && ch.type === "email" && (
                       <Tooltip title="Send test email">
                         <span>
                           <IconButton
                             size="small"
-                            onClick={() => handleTestEmail(ch.id, ch.destination)}
-                            disabled={testingChannelId === ch.id}
+                            onClick={() =>
+                              handleTestEmail(ch.hashId, ch.config.email || ch.name)
+                            }
+                            disabled={testingChannelId === ch.hashId}
                           >
-                            {testingChannelId === ch.id ? (
+                            {testingChannelId === ch.hashId ? (
                               <CircularProgress size={18} />
                             ) : (
                               <SendIcon fontSize="small" />
@@ -272,7 +330,11 @@ export default function Alerts() {
                     )}
                     <Tooltip title="Remove channel">
                       <span>
-                        <IconButton size="small" disabled>
+                        <IconButton
+                          size="small"
+                          onClick={() => handleDeleteChannel(ch)}
+                          disabled={deleteMutation.isPending}
+                        >
                           <DeleteIcon fontSize="small" />
                         </IconButton>
                       </span>

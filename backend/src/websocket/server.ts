@@ -78,6 +78,6 @@ export function setupWebSocketServer(httpServer: Server): WebSocketServer {
     }
   });
 
-  console.log("[Shipr] WebSocket server created at /ws");
+  console.log("[shipr] WebSocket server created at /ws");
   return wss;
 }

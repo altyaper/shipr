@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { createJob, getJob } from "../services/jobStore";
 import { addPlaywrightJob } from "../queue/jobQueue";
-import { createCheck, updateCheck, updateCheckAlertChannels, bulkUpdateAlertChannel, deleteCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId, getCheckRuns, getCheckLoadingMetrics } from "../services/checkRepository";
+import { createCheck, updateCheck, updateCheckAlertChannels, bulkUpdateAlertChannel, deleteCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId, getCheckRuns, getCheckLoadingMetrics, getCheckErrorCounts } from "../services/checkRepository";
 import { sendTestEmail } from "../services/emailService";
 import { validateScript } from "../services/scriptValidator";
 import type { Job } from "../types/job";
@@ -359,6 +359,42 @@ router.get("/checks/:hashId/loading", async (req: Request, res: Response) => {
   } catch (err) {
     console.error("[checks] Failed to get loading metrics:", err);
     res.status(500).json({ error: "Failed to get loading metrics" });
+  }
+});
+
+// GET /api/checks/:hashId/errors — error counts per run
+router.get("/checks/:hashId/errors", async (req: Request, res: Response) => {
+  const hashId = req.params.hashId as string;
+
+  try {
+    let since: Date;
+    let until: Date | undefined;
+
+    if (req.query.start && req.query.end) {
+      since = new Date(req.query.start as string);
+      until = new Date(req.query.end as string);
+      if (isNaN(since.getTime()) || isNaN(until.getTime())) {
+        res.status(400).json({ error: "Invalid start or end date" });
+        return;
+      }
+    } else {
+      since = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+    }
+
+    const rows = await getCheckErrorCounts(hashId, since, until);
+    res.json(
+      rows.map((r) => ({
+        hashId: r.hashId,
+        createdAt: r.createdAt.toISOString(),
+        consoleErrors: r.consoleErrors,
+        networkErrors: r.networkErrors,
+        scriptErrors: r.scriptErrors,
+        documentErrors: r.documentErrors,
+      })),
+    );
+  } catch (err) {
+    console.error("[checks] Failed to get error counts:", err);
+    res.status(500).json({ error: "Failed to get error counts" });
   }
 });
 

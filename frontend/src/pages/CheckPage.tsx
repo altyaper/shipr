@@ -16,6 +16,7 @@ import { getCheck, runCheck, type CheckRunPoint } from "../services/api";
 import CheckRunsChart, { type BucketData } from "../components/CheckRunsChart";
 import CheckDurationChart from "../components/CheckDurationChart";
 import LoadingMetricsChart from "../components/LoadingMetricsChart";
+import ErrorCountsChart from "../components/ErrorCountsChart";
 import { formatDuration, timeAgo } from "../utils/dateUtils";
 
 const STATUS_CONFIG: Record<string, { color: string; icon: React.ReactNode }> = {
@@ -136,6 +137,10 @@ export default function CheckPage() {
 
               <Box sx={{ mt: 3 }}>
                 <LoadingMetricsChart checkHashId={check.hashId} />
+              </Box>
+
+              <Box sx={{ mt: 3 }}>
+                <ErrorCountsChart checkHashId={check.hashId} />
               </Box>
             </Box>
           )}

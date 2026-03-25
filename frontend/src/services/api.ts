@@ -197,6 +197,24 @@ export async function getLoadingMetrics(hashId: string, start: string, end: stri
   return data;
 }
 
+// --- Error Counts ---
+
+export interface ErrorCountsPoint {
+  hashId: string;
+  createdAt: string;
+  consoleErrors: number;
+  networkErrors: number;
+  scriptErrors: number;
+  documentErrors: number;
+}
+
+export async function getErrorCounts(hashId: string, start: string, end: string): Promise<ErrorCountsPoint[]> {
+  const { data } = await client.get<ErrorCountsPoint[]>(`/checks/${hashId}/errors`, {
+    params: { start, end },
+  });
+  return data;
+}
+
 // --- Events ---
 
 export interface ConsoleEntry {

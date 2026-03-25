@@ -551,3 +551,72 @@ export async function getCheckLoadingMetrics(
     loadedMs: r.loaded_ms,
   }));
 }
+
+export interface ErrorCountsRow {
+  hashId: string;
+  createdAt: Date;
+  consoleErrors: number;
+  networkErrors: number;
+  scriptErrors: number;
+  documentErrors: number;
+}
+
+export async function getCheckErrorCounts(
+  checkHashId: string,
+  since: Date,
+  until?: Date,
+): Promise<ErrorCountsRow[]> {
+  const query = `
+    SELECT
+      hash_id,
+      created_at,
+      COALESCE((
+        SELECT count(*)::int FROM jsonb_array_elements(console_logs) elem
+        WHERE elem->>'level' = 'error'
+      ), 0) AS console_errors,
+      COALESCE((
+        SELECT count(*)::int FROM jsonb_array_elements(network_logs) elem
+        WHERE ((elem->>'status')::int = 0 OR (elem->>'status')::int >= 400)
+          AND elem->>'resourceType' NOT IN ('script', 'document')
+      ), 0) AS network_errors,
+      COALESCE((
+        SELECT count(*)::int FROM jsonb_array_elements(network_logs) elem
+        WHERE elem->>'resourceType' = 'script'
+          AND ((elem->>'status')::int = 0 OR (elem->>'status')::int >= 400)
+      ), 0) AS script_errors,
+      COALESCE((
+        SELECT count(*)::int FROM jsonb_array_elements(network_logs) elem
+        WHERE elem->>'resourceType' = 'document'
+          AND ((elem->>'status')::int = 0 OR (elem->>'status')::int >= 400)
+      ), 0) AS document_errors
+    FROM check_runs
+    WHERE check_hash_id = :checkHashId
+      AND created_at >= :since
+      ${until ? "AND created_at <= :until" : ""}
+      AND (console_logs IS NOT NULL OR network_logs IS NOT NULL)
+    ORDER BY created_at ASC`;
+
+  const replacements: Record<string, string> = {
+    checkHashId,
+    since: since.toISOString(),
+  };
+  if (until) replacements.until = until.toISOString();
+
+  const rows = await sequelize.query<{
+    hash_id: string;
+    created_at: Date;
+    console_errors: number;
+    network_errors: number;
+    script_errors: number;
+    document_errors: number;
+  }>(query, { replacements, type: QueryTypes.SELECT });
+
+  return rows.map((r) => ({
+    hashId: r.hash_id,
+    createdAt: r.created_at,
+    consoleErrors: r.console_errors,
+    networkErrors: r.network_errors,
+    scriptErrors: r.script_errors,
+    documentErrors: r.document_errors,
+  }));
+}

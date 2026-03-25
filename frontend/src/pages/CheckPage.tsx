@@ -130,13 +130,12 @@ export default function CheckPage() {
                 />
               </Box>
 
-              <Box sx={{ display: "flex", gap: 3, mt: 3 }}>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <CheckDurationChart checkHashId={check.hashId} />
-                </Box>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <LoadingMetricsChart checkHashId={check.hashId} />
-                </Box>
+              <Box sx={{ mt: 3 }}>
+                <CheckDurationChart checkHashId={check.hashId} />
+              </Box>
+
+              <Box sx={{ mt: 3 }}>
+                <LoadingMetricsChart checkHashId={check.hashId} />
               </Box>
             </Box>
           )}

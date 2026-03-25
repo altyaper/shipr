@@ -13,6 +13,8 @@ import {
   ResponsiveContainer,
   type TooltipProps,
 } from "recharts";
+import MuiTooltip from "@mui/material/Tooltip";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { useQuery } from "@tanstack/react-query";
 import { getLoadingMetrics, type LoadingMetricsPoint } from "../services/api";
 
@@ -238,9 +240,18 @@ export default function LoadingMetricsChart({ checkHashId }: LoadingMetricsChart
       sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider", p: 2.5 }}
     >
       <Box sx={{ mb: 2 }}>
-        <Typography variant="body1" sx={{ fontWeight: 600 }}>
-          Loading
-        </Typography>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+          <Typography variant="body1" sx={{ fontWeight: 600 }}>
+            Loading
+          </Typography>
+          <MuiTooltip
+            title="Shows the Web Vitals relevant to the first page load in your browser session. Low numbers are a good indication visitors get quick feedback that your page is loading meaningful content."
+            arrow
+            placement="right"
+          >
+            <InfoOutlinedIcon sx={{ fontSize: 15, color: "text.disabled", cursor: "help" }} />
+          </MuiTooltip>
+        </Box>
         <Typography variant="caption" sx={{ color: "text.disabled" }}>
           Web Vitals over the last 3 days
         </Typography>

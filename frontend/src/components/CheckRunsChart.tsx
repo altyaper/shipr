@@ -11,6 +11,8 @@ import Button from "@mui/material/Button";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
+import MuiTooltip from "@mui/material/Tooltip";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import {
   BarChart,
   Bar,
@@ -498,9 +500,18 @@ export default function CheckRunsChart({ checkHashId, selectedBucketIndex, onBuc
       sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider", p: 2.5 }}
     >
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
-        <Typography variant="body1" sx={{ fontWeight: 600 }}>
-          Run History
-        </Typography>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+          <Typography variant="body1" sx={{ fontWeight: 600 }}>
+            Run History
+          </Typography>
+          <MuiTooltip
+            title="Shows the status of each check run over time. Green bars are healthy runs, amber indicates degraded performance, and red marks failures."
+            arrow
+            placement="right"
+          >
+            <InfoOutlinedIcon sx={{ fontSize: 15, color: "text.disabled", cursor: "help" }} />
+          </MuiTooltip>
+        </Box>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <ToggleButtonGroup
             value={mode}

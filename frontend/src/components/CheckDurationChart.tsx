@@ -13,6 +13,8 @@ import {
   ResponsiveContainer,
   type TooltipProps,
 } from "recharts";
+import MuiTooltip from "@mui/material/Tooltip";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { useQuery } from "@tanstack/react-query";
 import { getCheckRunsRange, type CheckRunPoint } from "../services/api";
 
@@ -197,9 +199,18 @@ export default function CheckDurationChart({ checkHashId }: CheckDurationChartPr
       sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider", p: 2.5 }}
     >
       <Box sx={{ mb: 2 }}>
-        <Typography variant="body1" sx={{ fontWeight: 600 }}>
-          Check duration
-        </Typography>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+          <Typography variant="body1" sx={{ fontWeight: 600 }}>
+            Check duration
+          </Typography>
+          <MuiTooltip
+            title="Shows how long the full browser session takes, including all pages visited and any waits. The P50 is the typical duration, P95 covers slow runs, and P99 captures worst-case outliers."
+            arrow
+            placement="right"
+          >
+            <InfoOutlinedIcon sx={{ fontSize: 15, color: "text.disabled", cursor: "help" }} />
+          </MuiTooltip>
+        </Box>
         <Typography variant="caption" sx={{ color: "text.disabled" }}>
           P50, P95, P99 over the last 3 days
         </Typography>

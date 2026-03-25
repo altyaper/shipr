@@ -13,6 +13,8 @@ import {
   ResponsiveContainer,
   type TooltipProps,
 } from "recharts";
+import MuiTooltip from "@mui/material/Tooltip";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { useQuery } from "@tanstack/react-query";
 import { getErrorCounts, type ErrorCountsPoint } from "../services/api";
 
@@ -181,9 +183,18 @@ export default function ErrorCountsChart({ checkHashId }: ErrorCountsChartProps)
       sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider", p: 2.5 }}
     >
       <Box sx={{ mb: 2 }}>
-        <Typography variant="body1" sx={{ fontWeight: 600 }}>
-          Errors
-        </Typography>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+          <Typography variant="body1" sx={{ fontWeight: 600 }}>
+            Errors
+          </Typography>
+          <MuiTooltip
+            title="Shows the various error types that occur during a full browser session. A rise in errors may point to issues in JavaScript code or failed network requests when loading assets and data."
+            arrow
+            placement="right"
+          >
+            <InfoOutlinedIcon sx={{ fontSize: 15, color: "text.disabled", cursor: "help" }} />
+          </MuiTooltip>
+        </Box>
         <Typography variant="caption" sx={{ color: "text.disabled" }}>
           Console, network, script and document errors over the last 3 days
         </Typography>

@@ -23,6 +23,23 @@ function getEffectiveConfig(
 }
 
 /**
+ * Filters channels based on their notificationEvents config.
+ * Channels without notificationEvents config receive all alerts (backwards compat).
+ */
+function filterByNotificationEvents(
+  channels: AlertChannelRecord[],
+  alertType: AlertType,
+): AlertChannelRecord[] {
+  return channels.filter((ch) => {
+    const events = ch.config.notificationEvents as
+      | Record<string, boolean>
+      | undefined;
+    if (!events) return true;
+    return events[alertType] !== false;
+  });
+}
+
+/**
  * Determines the alert type based on the previous and current status.
  * Returns null if no alert should be fired for this transition.
  */
@@ -111,9 +128,12 @@ export async function evaluateAlert(checkHashId: string): Promise<void> {
       if (!shouldAlert) return;
 
       const allChannels = await getEnabledAlertChannels();
-      const channels = check.alertChannelIds.length > 0
-        ? allChannels.filter((ch) => check.alertChannelIds.includes(ch.hashId))
-        : allChannels;
+      const channels = filterByNotificationEvents(
+        check.alertChannelIds.length > 0
+          ? allChannels.filter((ch) => check.alertChannelIds.includes(ch.hashId))
+          : allChannels,
+        "failure",
+      );
       await Promise.allSettled(
         channels.map((channel) =>
           dispatchToChannel(
@@ -131,9 +151,12 @@ export async function evaluateAlert(checkHashId: string): Promise<void> {
     if (!alertType) return;
 
     const allChannels = await getEnabledAlertChannels();
-    const channels = check.alertChannelIds.length > 0
-      ? allChannels.filter((ch) => check.alertChannelIds.includes(ch.hashId))
-      : allChannels;
+    const channels = filterByNotificationEvents(
+      check.alertChannelIds.length > 0
+        ? allChannels.filter((ch) => check.alertChannelIds.includes(ch.hashId))
+        : allChannels,
+      alertType,
+    );
     await Promise.allSettled(
       channels.map((channel) =>
         dispatchToChannel(

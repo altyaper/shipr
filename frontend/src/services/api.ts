@@ -267,6 +267,12 @@ export interface CheckAlertConfig {
 
 // --- Alerts ---
 
+export interface NotificationEvents {
+  recovery: boolean;
+  degradation: boolean;
+  failure: boolean;
+}
+
 export type AlertChannelType = "email" | "webhook";
 
 export interface AlertChannel {

@@ -17,10 +17,13 @@ import {
 } from "../services/api";
 
 interface ChannelSubscriptionsProps {
-  channelHashId: string;
+  channelHashId?: string;
+  localSelectedIds?: string[];
+  onLocalSelectionChange?: (ids: string[]) => void;
 }
 
-export default function ChannelSubscriptions({ channelHashId }: ChannelSubscriptionsProps) {
+export default function ChannelSubscriptions({ channelHashId, localSelectedIds, onLocalSelectionChange }: ChannelSubscriptionsProps) {
+  const isLocalMode = !channelHashId;
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState("");
 
@@ -40,9 +43,12 @@ export default function ChannelSubscriptions({ channelHashId }: ChannelSubscript
     );
   }, [checks, filter]);
 
-  const subscribedCount = filtered.filter((c) =>
-    c.alertChannelIds.includes(channelHashId),
-  ).length;
+  const isSubscribed = (check: CheckSummary) =>
+    isLocalMode
+      ? localSelectedIds?.includes(check.hashId) ?? false
+      : check.alertChannelIds.includes(channelHashId!);
+
+  const subscribedCount = filtered.filter(isSubscribed).length;
   const allSelected = filtered.length > 0 && subscribedCount === filtered.length;
   const someSelected = subscribedCount > 0 && !allSelected;
 
@@ -113,15 +119,32 @@ export default function ChannelSubscriptions({ channelHashId }: ChannelSubscript
   });
 
   const handleToggle = (check: CheckSummary) => {
-    const isSubscribed = check.alertChannelIds.includes(channelHashId);
-    const next = isSubscribed
+    if (isLocalMode) {
+      const selected = localSelectedIds ?? [];
+      const next = selected.includes(check.hashId)
+        ? selected.filter((id) => id !== check.hashId)
+        : [...selected, check.hashId];
+      onLocalSelectionChange?.(next);
+      return;
+    }
+    const subscribed = check.alertChannelIds.includes(channelHashId!);
+    const next = subscribed
       ? check.alertChannelIds.filter((id) => id !== channelHashId)
-      : [...check.alertChannelIds, channelHashId];
+      : [...check.alertChannelIds, channelHashId!];
     toggleMutation.mutate({ checkHashId: check.hashId, alertChannelIds: next });
   };
 
   const handleSelectAll = () => {
     if (filtered.length === 0) return;
+    if (isLocalMode) {
+      const selected = localSelectedIds ?? [];
+      const filteredIds = new Set(filtered.map((c) => c.hashId));
+      const next = allSelected
+        ? selected.filter((id) => !filteredIds.has(id))
+        : [...new Set([...selected, ...filteredIds])];
+      onLocalSelectionChange?.(next);
+      return;
+    }
     const action = allSelected ? "remove" : "add";
     const checkHashIds = filtered.map((c) => c.hashId);
     bulkMutation.mutate({ checkHashIds, action });
@@ -191,7 +214,7 @@ export default function ChannelSubscriptions({ channelHashId }: ChannelSubscript
           </Box>
 
           {filtered.map((check) => {
-            const isSubscribed = check.alertChannelIds.includes(channelHashId);
+            const subscribed = isSubscribed(check);
             return (
               <Box
                 key={check.hashId}
@@ -205,7 +228,7 @@ export default function ChannelSubscriptions({ channelHashId }: ChannelSubscript
               >
                 <Checkbox
                   size="small"
-                  checked={isSubscribed}
+                  checked={subscribed}
                   onChange={() => handleToggle(check)}
                   sx={{ mr: 1 }}
                 />

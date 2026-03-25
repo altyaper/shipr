@@ -9,8 +9,10 @@ import Button from "@mui/material/Button";
 import Snackbar from "@mui/material/Snackbar";
 import Alert from "@mui/material/Alert";
 import LinearProgress from "@mui/material/LinearProgress";
-import { createAlertChannel, getAlertChannel, updateAlertChannel } from "../services/api";
+import { createAlertChannel, getAlertChannel, updateAlertChannel, bulkUpdateAlertChannel } from "../services/api";
+import type { NotificationEvents } from "../services/api";
 import ChannelSubscriptions from "../components/ChannelSubscriptions";
+import NotificationEventsSection, { DEFAULT_NOTIFICATION_EVENTS } from "../components/NotificationEventsSection";
 
 export default function EmailChannelSetup() {
   const navigate = useNavigate();
@@ -18,6 +20,8 @@ export default function EmailChannelSetup() {
   const isEdit = Boolean(hashId);
 
   const [email, setEmail] = useState("");
+  const [notificationEvents, setNotificationEvents] = useState<NotificationEvents>({ ...DEFAULT_NOTIFICATION_EVENTS });
+  const [selectedCheckIds, setSelectedCheckIds] = useState<string[]>([]);
   const [snack, setSnack] = useState<{
     open: boolean;
     message: string;
@@ -33,6 +37,9 @@ export default function EmailChannelSetup() {
   useEffect(() => {
     if (channel) {
       setEmail(channel.config.email || channel.name);
+      if (channel.config.notificationEvents) {
+        setNotificationEvents(channel.config.notificationEvents);
+      }
     }
   }, [channel]);
 
@@ -41,9 +48,12 @@ export default function EmailChannelSetup() {
       createAlertChannel({
         type: "email",
         name: email,
-        config: { email },
+        config: { email, notificationEvents },
       }),
-    onSuccess: () => {
+    onSuccess: async (data) => {
+      if (selectedCheckIds.length > 0) {
+        await bulkUpdateAlertChannel(selectedCheckIds, data.hashId, "add");
+      }
       navigate("/alerts");
     },
     onError: () => {
@@ -59,7 +69,7 @@ export default function EmailChannelSetup() {
     mutationFn: () =>
       updateAlertChannel(hashId!, {
         name: email,
-        config: { email },
+        config: { email, notificationEvents },
         enabled: channel?.enabled ?? true,
       }),
     onSuccess: () => {
@@ -88,14 +98,31 @@ export default function EmailChannelSetup() {
   return (
     <Box sx={{ flex: 1, overflow: "auto", p: 3 }}>
       {isLoading && <LinearProgress sx={{ mb: 2 }} />}
-      <Typography variant="h5" sx={{ fontWeight: 700, mb: 0.5 }}>
-        {isEdit ? "Edit Email Channel" : "Email Channel"}
-      </Typography>
-      <Typography variant="body2" sx={{ color: "text.secondary", mb: 3 }}>
-        {isEdit
-          ? "Update the email address for this alert channel."
-          : "Enter the email address that will receive alert notifications."}
-      </Typography>
+      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 3 }}>
+        <Box>
+          <Typography variant="h5" sx={{ fontWeight: 700, mb: 0.5 }}>
+            {isEdit ? "Edit Email Channel" : "Email Channel"}
+          </Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            {isEdit
+              ? "Update the email address for this alert channel."
+              : "Enter the email address that will receive alert notifications."}
+          </Typography>
+        </Box>
+        <Box sx={{ display: "flex", gap: 2 }}>
+          <Button variant="outlined" onClick={() => navigate("/alerts")}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="success"
+            onClick={handleSave}
+            disabled={!email.trim() || isPending}
+          >
+            Save
+          </Button>
+        </Box>
+      </Box>
 
       <Paper sx={{ bgcolor: "#0d1117", p: 3 }}>
         <TextField
@@ -105,24 +132,19 @@ export default function EmailChannelSetup() {
           fullWidth
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          sx={{ mb: 3, "& .MuiInputBase-root": { bgcolor: "#161b22" } }}
+          sx={{ "& .MuiInputBase-root": { bgcolor: "#161b22" } }}
         />
-        <Box sx={{ display: "flex", gap: 2 }}>
-          <Button
-            variant="contained"
-            color="success"
-            onClick={handleSave}
-            disabled={!email.trim() || isPending}
-          >
-            Save
-          </Button>
-          <Button variant="outlined" onClick={() => navigate("/alerts")}>
-            Cancel
-          </Button>
-        </Box>
       </Paper>
 
-      {isEdit && hashId && <ChannelSubscriptions channelHashId={hashId} />}
+      <Paper sx={{ bgcolor: "#0d1117", p: 3, mt: 2 }}>
+        <NotificationEventsSection value={notificationEvents} onChange={setNotificationEvents} />
+      </Paper>
+
+      <ChannelSubscriptions
+        channelHashId={isEdit ? hashId : undefined}
+        localSelectedIds={selectedCheckIds}
+        onLocalSelectionChange={setSelectedCheckIds}
+      />
 
       <Snackbar
         open={snack.open}

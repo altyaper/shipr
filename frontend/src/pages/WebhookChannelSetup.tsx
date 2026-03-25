@@ -18,9 +18,11 @@ import IconButton from "@mui/material/IconButton";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AddIcon from "@mui/icons-material/Add";
 import LinearProgress from "@mui/material/LinearProgress";
-import { createAlertChannel, getAlertChannel, updateAlertChannel, testWebhook } from "../services/api";
+import { createAlertChannel, getAlertChannel, updateAlertChannel, testWebhook, bulkUpdateAlertChannel } from "../services/api";
+import type { NotificationEvents } from "../services/api";
 import ChannelSubscriptions from "../components/ChannelSubscriptions";
 import WebhookBodyEditor from "../components/WebhookBodyEditor";
+import NotificationEventsSection, { DEFAULT_NOTIFICATION_EVENTS } from "../components/NotificationEventsSection";
 
 const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
@@ -43,6 +45,8 @@ export default function WebhookChannelSetup() {
   const [url, setUrl] = useState("");
   const [body, setBody] = useState(DEFAULT_BODY);
   const [headers, setHeaders] = useState<{ key: string; value: string }[]>([]);
+  const [notificationEvents, setNotificationEvents] = useState<NotificationEvents>({ ...DEFAULT_NOTIFICATION_EVENTS });
+  const [selectedCheckIds, setSelectedCheckIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState(0);
   const [validationError, setValidationError] = useState(false);
   const [snack, setSnack] = useState<{
@@ -64,6 +68,9 @@ export default function WebhookChannelSetup() {
       setUrl(channel.config.url || "");
       setBody(channel.config.body || DEFAULT_BODY);
       setHeaders(channel.config.headers || []);
+      if (channel.config.notificationEvents) {
+        setNotificationEvents(channel.config.notificationEvents);
+      }
     }
   }, [channel]);
 
@@ -72,9 +79,12 @@ export default function WebhookChannelSetup() {
       createAlertChannel({
         type: "webhook",
         name,
-        config: { method, url, body, headers },
+        config: { method, url, body, headers, notificationEvents },
       }),
-    onSuccess: () => {
+    onSuccess: async (data) => {
+      if (selectedCheckIds.length > 0) {
+        await bulkUpdateAlertChannel(selectedCheckIds, data.hashId, "add");
+      }
       navigate("/alerts");
     },
     onError: () => {
@@ -90,7 +100,7 @@ export default function WebhookChannelSetup() {
     mutationFn: () =>
       updateAlertChannel(hashId!, {
         name,
-        config: { method, url, body, headers },
+        config: { method, url, body, headers, notificationEvents },
         enabled: channel?.enabled ?? true,
       }),
     onSuccess: () => {
@@ -152,14 +162,31 @@ export default function WebhookChannelSetup() {
   return (
     <Box sx={{ flex: 1, overflow: "auto", p: 3 }}>
       {isLoading && <LinearProgress sx={{ mb: 2 }} />}
-      <Typography variant="h5" sx={{ fontWeight: 700, mb: 0.5 }}>
-        {isEdit ? "Edit Webhook Channel" : "Webhook Channel"}
-      </Typography>
-      <Typography variant="body2" sx={{ color: "text.secondary", mb: 3 }}>
-        {isEdit
-          ? "Update the webhook configuration for this alert channel."
-          : "Configure an HTTP webhook to receive alert notifications."}
-      </Typography>
+      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 3 }}>
+        <Box>
+          <Typography variant="h5" sx={{ fontWeight: 700, mb: 0.5 }}>
+            {isEdit ? "Edit Webhook Channel" : "Webhook Channel"}
+          </Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            {isEdit
+              ? "Update the webhook configuration for this alert channel."
+              : "Configure an HTTP webhook to receive alert notifications."}
+          </Typography>
+        </Box>
+        <Box sx={{ display: "flex", gap: 2 }}>
+          <Button variant="outlined" onClick={() => navigate("/alerts")}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="success"
+            onClick={handleSave}
+            disabled={!name.trim() || !url.trim() || isPending}
+          >
+            Save
+          </Button>
+        </Box>
+      </Box>
 
       <Paper sx={{ bgcolor: "#0d1117", p: 3 }}>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
@@ -305,22 +332,17 @@ export default function WebhookChannelSetup() {
           </Box>
         )}
 
-        <Box sx={{ display: "flex", gap: 2, mt: 3 }}>
-          <Button
-            variant="contained"
-            color="success"
-            onClick={handleSave}
-            disabled={!name.trim() || !url.trim() || isPending}
-          >
-            Save
-          </Button>
-          <Button variant="outlined" onClick={() => navigate("/alerts")}>
-            Cancel
-          </Button>
-        </Box>
       </Paper>
 
-      {isEdit && hashId && <ChannelSubscriptions channelHashId={hashId} />}
+      <Paper sx={{ bgcolor: "#0d1117", p: 3, mt: 2 }}>
+        <NotificationEventsSection value={notificationEvents} onChange={setNotificationEvents} />
+      </Paper>
+
+      <ChannelSubscriptions
+        channelHashId={isEdit ? hashId : undefined}
+        localSelectedIds={selectedCheckIds}
+        onLocalSelectionChange={setSelectedCheckIds}
+      />
 
       <Snackbar
         open={snack.open}

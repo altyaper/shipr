@@ -7,6 +7,27 @@ const __shiprNavigations: Array<{ url: string; domainLookupMs: number; connectio
 const __shiprReqTimings = new Map<string, number>();
 
 test.beforeEach(async ({ page }) => {
+  // Inject Web Vitals observers before any navigation so they capture FCP and LCP
+  await page.addInitScript(() => {
+    (window as any).__shiprFcp = null;
+    (window as any).__shiprLcp = null;
+
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        if (entry.name === "first-contentful-paint") {
+          (window as any).__shiprFcp = entry.startTime;
+        }
+      }
+    }).observe({ type: "paint", buffered: true });
+
+    new PerformanceObserver((list) => {
+      const entries = list.getEntries();
+      if (entries.length > 0) {
+        (window as any).__shiprLcp = entries[entries.length - 1].startTime;
+      }
+    }).observe({ type: "largest-contentful-paint", buffered: true });
+  });
+
   page.on("console", (msg) => {
     __shiprConsole.push({
       level: msg.type(),
@@ -67,13 +88,10 @@ test.afterEach(async ({ page }) => {
   if (__shiprNavigations.length === 0) return;
   try {
     const vitals = await page.evaluate(() => {
-      const fcp = performance.getEntriesByName("first-contentful-paint")[0] as PerformancePaintTiming | undefined;
-      const lcpEntries = performance.getEntriesByType("largest-contentful-paint");
-      const lcp = lcpEntries.length > 0 ? lcpEntries[lcpEntries.length - 1] : undefined;
       const t = performance.timing;
       return {
-        fcpMs: fcp ? fcp.startTime : null,
-        lcpMs: lcp ? (lcp as any).startTime : null,
+        fcpMs: (window as any).__shiprFcp as number | null,
+        lcpMs: (window as any).__shiprLcp as number | null,
         domContentLoadedMs: t.domContentLoadedEventEnd > 0 ? t.domContentLoadedEventEnd - t.navigationStart : null,
         loadedMs: t.loadEventEnd > 0 ? t.loadEventEnd - t.navigationStart : null,
       };

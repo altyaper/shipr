@@ -11,13 +11,114 @@ import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
+import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
 import { useQuery } from "@tanstack/react-query";
 import { listEvents, type CheckEvent } from "../services/api";
 import { formatDuration, timeAgo } from "../utils/dateUtils";
 
-type StatusFilter = "all" | "healthy" | "degraded" | "failed";
+type EventType = "failure" | "degradation" | "recovery" | "healthy";
+type StatusFilter = "all" | "failures" | "degradations" | "recoveries";
 
-function EventCard({ event }: { event: CheckEvent }) {
+const EVENT_TYPE_CONFIG: Record<EventType, { label: string; color: "success" | "warning" | "error" | "default"; icon: "check" | "warning" | "cancel" | "check-muted" }> = {
+  failure: { label: "Failure", color: "error", icon: "cancel" },
+  degradation: { label: "Degradation", color: "warning", icon: "warning" },
+  recovery: { label: "Recovery", color: "success", icon: "check" },
+  healthy: { label: "Healthy", color: "default", icon: "check-muted" },
+};
+
+/**
+ * Walk events from oldest → newest, tracking the last seen status per check.
+ * A "recovery" is a healthy/completed run whose previous run (for the same check) was failed.
+ */
+function computeEventTypes(events: CheckEvent[]): Map<number, EventType> {
+  const types = new Map<number, EventType>();
+  const lastStatusByCheck = new Map<string, string>();
+
+  // Events come newest-first from API; iterate in reverse for chronological order
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i];
+    const prevStatus = lastStatusByCheck.get(e.checkHashId);
+
+    if (e.status === "failed") {
+      types.set(e.id, "failure");
+    } else if (e.status === "degraded") {
+      types.set(e.id, "degradation");
+    } else if (
+      (e.status === "healthy" || e.status === "completed") &&
+      prevStatus === "failed"
+    ) {
+      types.set(e.id, "recovery");
+    } else {
+      types.set(e.id, "healthy");
+    }
+
+    lastStatusByCheck.set(e.checkHashId, e.status);
+  }
+
+  return types;
+}
+
+/** Return a local-date key like "2026-03-25" for grouping. */
+function dateKey(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function formatDateLabel(key: string): string {
+  const [y, m, d] = key.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  if (date.getTime() === today.getTime()) return "Today";
+  if (date.getTime() === yesterday.getTime()) return "Yesterday";
+
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+}
+
+interface DateGroup {
+  key: string;
+  label: string;
+  events: CheckEvent[];
+}
+
+function groupByDate(events: CheckEvent[]): DateGroup[] {
+  if (events.length === 0) return [];
+
+  const buckets = new Map<string, CheckEvent[]>();
+  for (const e of events) {
+    const k = dateKey(e.createdAt);
+    if (!buckets.has(k)) buckets.set(k, []);
+    buckets.get(k)!.push(e);
+  }
+
+  const newest = new Date(events[0].createdAt);
+  const oldest = new Date(events[events.length - 1].createdAt);
+  const startDate = new Date(newest.getFullYear(), newest.getMonth(), newest.getDate());
+  const endDate = new Date(oldest.getFullYear(), oldest.getMonth(), oldest.getDate());
+
+  const groups: DateGroup[] = [];
+  const cursor = new Date(startDate);
+  while (cursor >= endDate) {
+    const k = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`;
+    groups.push({
+      key: k,
+      label: formatDateLabel(k),
+      events: buckets.get(k) ?? [],
+    });
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  return groups;
+}
+
+function EventCard({ event, eventType }: { event: CheckEvent; eventType: EventType }) {
+  const cfg = EVENT_TYPE_CONFIG[eventType];
+  const showLogs = event.status === "failed" && event.logs;
+
   return (
     <Paper
       elevation={0}
@@ -34,19 +135,19 @@ function EventCard({ event }: { event: CheckEvent }) {
         window.location.href = `/events/${event.hashId}`;
       }}
     >
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: event.status === "failed" && event.logs ? 1.5 : 0 }}>
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: showLogs ? 1.5 : 0 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
-          {(event.status === "healthy" || event.status === "completed") && (
+          {cfg.icon === "check" && (
             <CheckCircleIcon sx={{ fontSize: 18, color: "success.main", flexShrink: 0 }} />
           )}
-          {event.status === "degraded" && (
+          {cfg.icon === "check-muted" && (
+            <CheckCircleIcon sx={{ fontSize: 18, color: "text.disabled", flexShrink: 0 }} />
+          )}
+          {cfg.icon === "warning" && (
             <WarningAmberIcon sx={{ fontSize: 18, color: "#d29922", flexShrink: 0 }} />
           )}
-          {event.status === "failed" && (
+          {cfg.icon === "cancel" && (
             <CancelIcon sx={{ fontSize: 18, color: "error.main", flexShrink: 0 }} />
-          )}
-          {event.status !== "healthy" && event.status !== "completed" && event.status !== "degraded" && event.status !== "failed" && (
-            <Box sx={{ width: 18, height: 18, flexShrink: 0 }} />
           )}
           <Typography
             variant="body2"
@@ -66,11 +167,11 @@ function EventCard({ event }: { event: CheckEvent }) {
             {event.checkName}
           </Typography>
           <Chip
-            label={event.status}
-            color={event.status === "healthy" || event.status === "completed" ? "success" : event.status === "degraded" ? "warning" : event.status === "failed" ? "error" : "default"}
+            label={cfg.label}
+            color={cfg.color}
             size="small"
             variant="outlined"
-            sx={{ textTransform: "capitalize", flexShrink: 0 }}
+            sx={{ flexShrink: 0 }}
           />
         </Box>
         <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0, ml: 2 }}>
@@ -86,7 +187,7 @@ function EventCard({ event }: { event: CheckEvent }) {
         </Box>
       </Box>
 
-      {event.status === "failed" && event.logs && (
+      {showLogs && (
         <Box
           sx={{
             position: "relative",
@@ -161,26 +262,41 @@ export default function EventsList() {
 
   const [filter, setFilter] = useState<StatusFilter>("all");
 
-  const counts = useMemo(() => {
-    if (!events) return { total: 0, healthy: 0, degraded: 0, failed: 0 };
-    let healthy = 0;
-    let degraded = 0;
-    let failed = 0;
-    for (const e of events) {
-      if (e.status === "healthy" || e.status === "completed") healthy++;
-      else if (e.status === "degraded") degraded++;
-      else if (e.status === "failed") failed++;
-    }
-    return { total: events.length, healthy, degraded, failed };
+  // Compute event types from ALL events (before filtering),
+  // so a recovery is correctly detected even if the preceding failure
+  // would be hidden by the current filter.
+  const eventTypes = useMemo(() => {
+    if (!events) return new Map<number, EventType>();
+    return computeEventTypes(events);
   }, [events]);
 
-  const filteredEvents = useMemo(() => {
+  // Exclude plain healthy events — only show failures, degradations, recoveries
+  const noteworthyEvents = useMemo(() => {
     if (!events) return [];
-    if (filter === "healthy") return events.filter((e) => e.status === "healthy" || e.status === "completed");
-    if (filter === "degraded") return events.filter((e) => e.status === "degraded");
-    if (filter === "failed") return events.filter((e) => e.status === "failed");
-    return events;
-  }, [events, filter]);
+    return events.filter((e) => eventTypes.get(e.id) !== "healthy");
+  }, [events, eventTypes]);
+
+  const counts = useMemo(() => {
+    let failures = 0;
+    let degradations = 0;
+    let recoveries = 0;
+    for (const e of noteworthyEvents) {
+      const t = eventTypes.get(e.id);
+      if (t === "failure") failures++;
+      else if (t === "degradation") degradations++;
+      else if (t === "recovery") recoveries++;
+    }
+    return { total: noteworthyEvents.length, failures, degradations, recoveries };
+  }, [noteworthyEvents, eventTypes]);
+
+  const filteredEvents = useMemo(() => {
+    if (filter === "failures") return noteworthyEvents.filter((e) => eventTypes.get(e.id) === "failure");
+    if (filter === "degradations") return noteworthyEvents.filter((e) => eventTypes.get(e.id) === "degradation");
+    if (filter === "recoveries") return noteworthyEvents.filter((e) => eventTypes.get(e.id) === "recovery");
+    return noteworthyEvents;
+  }, [noteworthyEvents, filter, eventTypes]);
+
+  const dateGroups = useMemo(() => groupByDate(filteredEvents), [filteredEvents]);
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", flex: 1, overflow: "hidden", bgcolor: "background.default" }}>
@@ -194,7 +310,7 @@ export default function EventsList() {
           A log of every check run, failure, and recovery across all your monitors.
         </Typography>
 
-        {events && events.length > 0 && (
+        {noteworthyEvents.length > 0 && (
           <Box sx={{ display: "flex", gap: 1.5, mb: 2 }}>
             <Chip
               icon={<FormatListBulletedIcon />}
@@ -207,47 +323,119 @@ export default function EventsList() {
               }}
             />
             <Chip
-              icon={<CheckCircleOutlineIcon />}
-              label={`Healthy ${counts.healthy}`}
-              color="success"
-              variant={filter === "healthy" ? "filled" : "outlined"}
-              onClick={() => setFilter(filter === "healthy" ? "all" : "healthy")}
+              icon={<ErrorOutlineIcon />}
+              label={`Failures ${counts.failures}`}
+              color="error"
+              variant={filter === "failures" ? "filled" : "outlined"}
+              onClick={() => setFilter(filter === "failures" ? "all" : "failures")}
               sx={{ fontWeight: 600 }}
             />
             <Chip
               icon={<WarningAmberIcon />}
-              label={`Degraded ${counts.degraded}`}
+              label={`Degradations ${counts.degradations}`}
               color="warning"
-              variant={filter === "degraded" ? "filled" : "outlined"}
-              onClick={() => setFilter(filter === "degraded" ? "all" : "degraded")}
+              variant={filter === "degradations" ? "filled" : "outlined"}
+              onClick={() => setFilter(filter === "degradations" ? "all" : "degradations")}
               sx={{ fontWeight: 600 }}
             />
             <Chip
-              icon={<ErrorOutlineIcon />}
-              label={`Failed ${counts.failed}`}
-              color="error"
-              variant={filter === "failed" ? "filled" : "outlined"}
-              onClick={() => setFilter(filter === "failed" ? "all" : "failed")}
+              icon={<CheckCircleOutlineIcon />}
+              label={`Recoveries ${counts.recoveries}`}
+              color="success"
+              variant={filter === "recoveries" ? "filled" : "outlined"}
+              onClick={() => setFilter(filter === "recoveries" ? "all" : "recoveries")}
               sx={{ fontWeight: 600 }}
             />
           </Box>
         )}
 
-        {events && events.length === 0 && (
+        {events && noteworthyEvents.length === 0 && (
           <Typography variant="body2" sx={{ color: "text.disabled" }}>
             No events yet. Run a check to see results here.
           </Typography>
         )}
 
-        {filteredEvents.length > 0 && (
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-            {filteredEvents.map((event) => (
-              <EventCard key={event.id} event={event} />
+        {dateGroups.length > 0 && (
+          <Box>
+            {dateGroups.map((group, groupIdx) => (
+              <Box key={group.key} sx={{ display: "flex" }}>
+                {/* Timeline line */}
+                <Box
+                  sx={{
+                    display: "flex",
+                    justifyContent: "center",
+                    width: 24,
+                    flexShrink: 0,
+                    mr: 2,
+                    transform: "translateX(35px)",
+                  }}
+                >
+                  <Box
+                    sx={{
+                      width: "1px",
+                      height: "100%",
+                      bgcolor: groupIdx === 0 && groupIdx === dateGroups.length - 1
+                        ? "transparent"
+                        : "divider",
+                      ...(groupIdx === 0 && { mt: "12px" }),
+                      ...(groupIdx === dateGroups.length - 1 && { mb: "100%" }),
+                    }}
+                  />
+                </Box>
+
+                {/* Content column */}
+                <Box sx={{ flex: 1, minWidth: 0, pb: 3 }}>
+                  {/* Date header */}
+                  <Box
+                    sx={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 1,
+                      mb: 1.5,
+                      bgcolor: "background.default",
+                      px: 1.5,
+                      py: 0.5,
+                      borderRadius: 1,
+                      position: "relative",
+                      zIndex: 1,
+                      left: -12,
+                    }}
+                  >
+                    <CalendarTodayIcon sx={{ fontSize: 14, color: "text.primary" }} />
+                    <Typography
+                      variant="body2"
+                      sx={{ fontWeight: 600, fontSize: 14, color: "text.primary", lineHeight: 1 }}
+                    >
+                      {group.label}
+                    </Typography>
+                  </Box>
+
+                  {/* Events or empty state */}
+                  {group.events.length > 0 ? (
+                    <Box sx={{ display: "flex", flexDirection: "column", gap: 3, mt: 1.5, transform: "translateX(-35px)" }}>
+                      {group.events.map((event) => (
+                        <EventCard
+                          key={event.id}
+                          event={event}
+                          eventType={eventTypes.get(event.id) ?? "healthy"}
+                        />
+                      ))}
+                    </Box>
+                  ) : (
+                    <Typography
+                      variant="body2"
+                      sx={{ color: "text.disabled", py: 0.5, mt: 1, fontSize: 13 }}
+                    >
+                      No events
+                    </Typography>
+                  )}
+                </Box>
+              </Box>
             ))}
           </Box>
         )}
 
-        {events && events.length > 0 && filteredEvents.length === 0 && (
+        {noteworthyEvents.length > 0 && filteredEvents.length === 0 && (
           <Typography variant="body2" sx={{ color: "text.disabled", mt: 1 }}>
             No events match the selected filter.
           </Typography>

@@ -28,6 +28,7 @@ import {
   getAlertsConfig,
   saveAlertsConfig,
   testEmail,
+  testWebhook,
   listAlertChannels,
   deleteAlertChannel,
   type AlertsConfig,
@@ -140,6 +141,28 @@ export default function Alerts() {
       setSnack({ open: true, message: `Test email sent to ${email}`, severity: "success" });
     } catch {
       setSnack({ open: true, message: "Failed to send test email — check server credentials", severity: "error" });
+    } finally {
+      setTestingChannelId(null);
+    }
+  };
+
+  const handleTestWebhook = async (ch: AlertChannel) => {
+    setTestingChannelId(ch.hashId);
+    try {
+      const result = await testWebhook({
+        method: ch.config.method || "POST",
+        url: ch.config.url || "",
+        name: ch.name,
+        body: ch.config.body,
+        headers: ch.config.headers,
+      });
+      if (result.ok) {
+        setSnack({ open: true, message: `Test webhook sent — status ${result.status}`, severity: "success" });
+      } else {
+        setSnack({ open: true, message: result.error || "Webhook test failed", severity: "error" });
+      }
+    } catch {
+      setSnack({ open: true, message: "Failed to send test webhook", severity: "error" });
     } finally {
       setTestingChannelId(null);
     }
@@ -286,7 +309,14 @@ export default function Alerts() {
                 </TableRow>
               )}
               {channels.map((ch) => (
-                <TableRow key={ch.hashId}>
+                <TableRow
+                  key={ch.hashId}
+                  hover
+                  sx={{ cursor: "pointer" }}
+                  onClick={() =>
+                    navigate(`/alerts/channels/${ch.hashId}/edit/${ch.type}`)
+                  }
+                >
                   <TableCell>
                     {ch.type === "email" ? (
                       <EmailIcon fontSize="small" sx={{ color: "text.secondary" }} />
@@ -308,7 +338,7 @@ export default function Alerts() {
                       {getChannelDestination(ch)}
                     </Typography>
                   </TableCell>
-                  <TableCell align="right">
+                  <TableCell align="right" onClick={(e) => e.stopPropagation()}>
                     {import.meta.env.DEV && ch.type === "email" && (
                       <Tooltip title="Send test email">
                         <span>
@@ -317,6 +347,23 @@ export default function Alerts() {
                             onClick={() =>
                               handleTestEmail(ch.hashId, ch.config.email || ch.name)
                             }
+                            disabled={testingChannelId === ch.hashId}
+                          >
+                            {testingChannelId === ch.hashId ? (
+                              <CircularProgress size={18} />
+                            ) : (
+                              <SendIcon fontSize="small" />
+                            )}
+                          </IconButton>
+                        </span>
+                      </Tooltip>
+                    )}
+                    {ch.type === "webhook" && (
+                      <Tooltip title="Send test post">
+                        <span>
+                          <IconButton
+                            size="small"
+                            onClick={() => handleTestWebhook(ch)}
                             disabled={testingChannelId === ch.hashId}
                           >
                             {testingChannelId === ch.hashId ? (

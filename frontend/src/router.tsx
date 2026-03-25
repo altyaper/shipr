@@ -25,6 +25,8 @@ export const router = createBrowserRouter([
       { path: "alerts/channels/new", element: <NewAlertChannel /> },
       { path: "alerts/channels/new/email", element: <EmailChannelSetup /> },
       { path: "alerts/channels/new/webhook", element: <WebhookChannelSetup /> },
+      { path: "alerts/channels/:hashId/edit/email", element: <EmailChannelSetup /> },
+      { path: "alerts/channels/:hashId/edit/webhook", element: <WebhookChannelSetup /> },
     ],
   },
 ]);

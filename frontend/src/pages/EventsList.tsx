@@ -180,8 +180,11 @@ export default function EventsList() {
       {isLoading && <LinearProgress color="success" />}
 
       <Box sx={{ flex: 1, overflow: "auto", p: 3 }}>
-        <Typography variant="h5" sx={{ fontWeight: 700, mb: 2 }}>
+        <Typography variant="h5" sx={{ fontWeight: 700, mb: 0.5 }}>
           Events
+        </Typography>
+        <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
+          A log of every check run, failure, and recovery across all your monitors.
         </Typography>
 
         {events && events.length > 0 && (

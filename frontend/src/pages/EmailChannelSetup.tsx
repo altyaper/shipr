@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useMutation } from "@tanstack/react-query";
+import { useState, useEffect } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Paper from "@mui/material/Paper";
@@ -8,10 +8,15 @@ import TextField from "@mui/material/TextField";
 import Button from "@mui/material/Button";
 import Snackbar from "@mui/material/Snackbar";
 import Alert from "@mui/material/Alert";
-import { createAlertChannel } from "../services/api";
+import LinearProgress from "@mui/material/LinearProgress";
+import { createAlertChannel, getAlertChannel, updateAlertChannel } from "../services/api";
+import ChannelSubscriptions from "../components/ChannelSubscriptions";
 
 export default function EmailChannelSetup() {
   const navigate = useNavigate();
+  const { hashId } = useParams<{ hashId: string }>();
+  const isEdit = Boolean(hashId);
+
   const [email, setEmail] = useState("");
   const [snack, setSnack] = useState<{
     open: boolean;
@@ -19,7 +24,19 @@ export default function EmailChannelSetup() {
     severity: "success" | "error";
   }>({ open: false, message: "", severity: "success" });
 
-  const mutation = useMutation({
+  const { data: channel, isLoading } = useQuery({
+    queryKey: ["alert-channel", hashId],
+    queryFn: () => getAlertChannel(hashId!),
+    enabled: isEdit,
+  });
+
+  useEffect(() => {
+    if (channel) {
+      setEmail(channel.config.email || channel.name);
+    }
+  }, [channel]);
+
+  const createMutation = useMutation({
     mutationFn: () =>
       createAlertChannel({
         type: "email",
@@ -38,21 +55,49 @@ export default function EmailChannelSetup() {
     },
   });
 
+  const updateMutation = useMutation({
+    mutationFn: () =>
+      updateAlertChannel(hashId!, {
+        name: email,
+        config: { email },
+        enabled: channel?.enabled ?? true,
+      }),
+    onSuccess: () => {
+      navigate("/alerts");
+    },
+    onError: () => {
+      setSnack({
+        open: true,
+        message: "Failed to update email channel",
+        severity: "error",
+      });
+    },
+  });
+
   const handleSave = () => {
     if (!email.trim()) return;
-    mutation.mutate();
+    if (isEdit) {
+      updateMutation.mutate();
+    } else {
+      createMutation.mutate();
+    }
   };
+
+  const isPending = createMutation.isPending || updateMutation.isPending;
 
   return (
     <Box sx={{ flex: 1, overflow: "auto", p: 3 }}>
+      {isLoading && <LinearProgress sx={{ mb: 2 }} />}
       <Typography variant="h5" sx={{ fontWeight: 700, mb: 0.5 }}>
-        Email Channel
+        {isEdit ? "Edit Email Channel" : "Email Channel"}
       </Typography>
       <Typography variant="body2" sx={{ color: "text.secondary", mb: 3 }}>
-        Enter the email address that will receive alert notifications.
+        {isEdit
+          ? "Update the email address for this alert channel."
+          : "Enter the email address that will receive alert notifications."}
       </Typography>
 
-      <Paper sx={{ bgcolor: "#0d1117", p: 3, maxWidth: 480 }}>
+      <Paper sx={{ bgcolor: "#0d1117", p: 3 }}>
         <TextField
           label="Email address"
           type="email"
@@ -67,7 +112,7 @@ export default function EmailChannelSetup() {
             variant="contained"
             color="success"
             onClick={handleSave}
-            disabled={!email.trim() || mutation.isPending}
+            disabled={!email.trim() || isPending}
           >
             Save
           </Button>
@@ -76,6 +121,8 @@ export default function EmailChannelSetup() {
           </Button>
         </Box>
       </Paper>
+
+      {isEdit && hashId && <ChannelSubscriptions channelHashId={hashId} />}
 
       <Snackbar
         open={snack.open}

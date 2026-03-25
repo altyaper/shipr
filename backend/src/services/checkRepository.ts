@@ -25,6 +25,7 @@ function modelToCheck(m: CheckModel): Check {
     scheduleInterval: m.scheduleInterval != null ? m.scheduleInterval : null,
     alertPolicy: (m.alertPolicy as AlertPolicy) ?? "global",
     alertConfig: m.alertConfig ?? null,
+    alertChannelIds: m.alertChannelIds ?? [],
     tags,
     lastScheduledAt: m.lastScheduledAt ? m.lastScheduledAt : null,
     createdAt: m.createdAt,
@@ -58,6 +59,7 @@ export async function createCheck(
   alertPolicy?: AlertPolicy,
   alertConfig?: CheckAlertConfig | null,
   tags?: string[],
+  alertChannelIds?: string[],
 ): Promise<Check> {
   const hashId = generateHashId();
   const userId = "anonymous";
@@ -71,6 +73,7 @@ export async function createCheck(
     scheduleInterval: scheduleInterval === undefined ? 5 : scheduleInterval,
     alertPolicy: alertPolicy ?? "global",
     alertConfig: alertPolicy === "custom" ? (alertConfig ?? null) : null,
+    alertChannelIds: alertChannelIds && alertChannelIds.length > 0 ? alertChannelIds : null,
   });
 
   if (tags && tags.length > 0) {
@@ -104,6 +107,7 @@ export async function updateCheck(
   alertPolicy?: AlertPolicy,
   alertConfig?: CheckAlertConfig | null,
   tags?: string[],
+  alertChannelIds?: string[],
 ): Promise<Check | null> {
   const instance = await CheckModel.findOne({ where: { hashId } });
   if (!instance) return null;
@@ -114,12 +118,55 @@ export async function updateCheck(
   instance.scheduleInterval = scheduleInterval ?? null;
   instance.alertPolicy = alertPolicy ?? "global";
   instance.alertConfig = alertPolicy === "custom" ? (alertConfig ?? null) : null;
+  instance.alertChannelIds = alertChannelIds && alertChannelIds.length > 0 ? alertChannelIds : null;
   await instance.save();
 
   await syncCheckTags(instance.id, tags ?? []);
 
   const reloaded = await CheckModel.findByPk(instance.id, { include: [TAG_INCLUDE] });
   return modelToCheck(reloaded!);
+}
+
+export async function updateCheckAlertChannels(
+  hashId: string,
+  alertChannelIds: string[],
+): Promise<Check | null> {
+  const instance = await CheckModel.findOne({ where: { hashId }, include: [TAG_INCLUDE] });
+  if (!instance) return null;
+
+  instance.alertChannelIds = alertChannelIds.length > 0 ? alertChannelIds : null;
+  await instance.save();
+
+  return modelToCheck(instance);
+}
+
+export async function bulkUpdateAlertChannel(
+  checkHashIds: string[],
+  channelId: string,
+  action: "add" | "remove",
+): Promise<void> {
+  if (checkHashIds.length === 0) return;
+
+  const instances = await CheckModel.findAll({
+    where: { hashId: { [Op.in]: checkHashIds } },
+  });
+
+  await Promise.all(
+    instances.map((instance) => {
+      const current: string[] = instance.alertChannelIds ?? [];
+      if (action === "add") {
+        if (!current.includes(channelId)) {
+          instance.alertChannelIds = [...current, channelId];
+        }
+      } else {
+        instance.alertChannelIds = current.filter((id) => id !== channelId);
+        if (instance.alertChannelIds.length === 0) {
+          instance.alertChannelIds = null;
+        }
+      }
+      return instance.save();
+    }),
+  );
 }
 
 export async function deleteCheck(hashId: string): Promise<boolean> {

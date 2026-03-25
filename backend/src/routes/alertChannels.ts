@@ -120,6 +120,72 @@ router.put("/alert-channels/:hashId", async (req: Request, res: Response) => {
   }
 });
 
+// POST /api/alert-channels/test-webhook
+router.post("/alert-channels/test-webhook", async (req: Request, res: Response) => {
+  const { method, url, name, body: bodyTemplate, headers: customHeaders } = req.body;
+
+  if (!url || typeof url !== "string") {
+    res.status(400).json({ error: "url is required" });
+    return;
+  }
+
+  const httpMethod = (method || "POST").toUpperCase();
+  const timestamp = new Date().toISOString();
+
+  const testVariables: Record<string, string> = {
+    CHECK_NAME: "Test Check",
+    CHECK_ID: "test-check-123",
+    CHECK_ENVIRONMENT: "test",
+    CHECK_STATUS: "failed",
+    CHECK_TAGS: '["test"]',
+    ALERT_TITLE: "Check 'Test Check' has failed",
+    CONSECUTIVE_FAILURES: "1",
+    REMINDER_NUMBER: "0",
+    CHANNEL_NAME: name || "Test Webhook",
+    TIMESTAMP: timestamp,
+    RESPONSE_TIME: "250",
+    ERROR_MESSAGE: "Test alert — no real error",
+    RESULT_LINK: "https://app.example.com/events/test-event-123",
+  };
+
+  let resolvedBody: string;
+  if (bodyTemplate && typeof bodyTemplate === "string") {
+    resolvedBody = bodyTemplate.replace(
+      /\{\{(\w+)\}\}/g,
+      (_, key) => testVariables[key] ?? `{{${key}}}`,
+    );
+  } else {
+    resolvedBody = JSON.stringify({
+      checkName: testVariables.CHECK_NAME,
+      environment: testVariables.CHECK_ENVIRONMENT,
+      consecutiveFails: 1,
+      reminderNumber: null,
+      channelName: testVariables.CHANNEL_NAME,
+      timestamp,
+    });
+  }
+
+  const fetchHeaders: Record<string, string> = { "Content-Type": "application/json" };
+  if (Array.isArray(customHeaders)) {
+    for (const h of customHeaders) {
+      if (h.key && typeof h.key === "string") {
+        fetchHeaders[h.key] = h.value ?? "";
+      }
+    }
+  }
+
+  try {
+    const response = await fetch(url, {
+      method: httpMethod,
+      headers: fetchHeaders,
+      body: resolvedBody,
+    });
+    res.json({ ok: response.ok, status: response.status });
+  } catch (err: any) {
+    res.status(502).json({ ok: false, error: err.message || "Request failed" });
+  }
+});
+
 // DELETE /api/alert-channels/:hashId
 router.delete("/alert-channels/:hashId", async (req: Request, res: Response) => {
   const hashId = req.params.hashId as string;

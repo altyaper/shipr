@@ -12,6 +12,7 @@ export class Check extends Model {
   declare scheduleInterval: number | null;
   declare alertPolicy: string;
   declare alertConfig: CheckAlertConfig | null;
+  declare alertChannelIds: string[] | null;
   declare lastScheduledAt: Date | null;
   declare createdAt: Date;
   declare updatedAt: Date;
@@ -71,6 +72,12 @@ export function initCheck(sequelize: Sequelize): typeof Check {
         type: DataTypes.JSONB,
         allowNull: true,
         field: "alert_config",
+      },
+      alertChannelIds: {
+        type: DataTypes.JSONB,
+        allowNull: true,
+        defaultValue: null,
+        field: "alert_channel_ids",
       },
       lastScheduledAt: {
         type: DataTypes.DATE,

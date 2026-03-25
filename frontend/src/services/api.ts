@@ -42,6 +42,7 @@ export interface SaveCheckRequest {
   scheduleInterval?: number | null;
   alertPolicy?: AlertPolicy;
   alertConfig?: CheckAlertConfig | null;
+  alertChannelIds?: string[];
   tags?: string[];
   hashId?: string;
 }
@@ -61,6 +62,7 @@ export interface SavedCheck {
   scheduleInterval: number | null;
   alertPolicy: AlertPolicy;
   alertConfig: CheckAlertConfig | null;
+  alertChannelIds: string[];
   tags: string[];
   createdAt: string;
   updatedAt: string;
@@ -80,6 +82,7 @@ export interface CheckSummary {
   environment: string;
   previousRunStatus: string | null;
   scheduleInterval: number | null;
+  alertChannelIds: string[];
   tags: string[];
   createdAt: string;
   updatedAt: string;
@@ -108,6 +111,25 @@ export async function deleteCheck(hashId: string): Promise<void> {
 export async function getCheck(hashId: string): Promise<SavedCheck> {
   const { data } = await client.get<SavedCheck>(`/checks/${hashId}`);
   return data;
+}
+
+export async function updateCheckAlertChannels(
+  hashId: string,
+  alertChannelIds: string[],
+): Promise<{ hashId: string; alertChannelIds: string[] }> {
+  const { data } = await client.patch<{ hashId: string; alertChannelIds: string[] }>(
+    `/checks/${hashId}/alert-channels`,
+    { alertChannelIds },
+  );
+  return data;
+}
+
+export async function bulkUpdateAlertChannel(
+  checkHashIds: string[],
+  channelId: string,
+  action: "add" | "remove",
+): Promise<void> {
+  await client.post("/checks/bulk-alert-channel", { checkHashIds, channelId, action });
 }
 
 // --- Check Runs ---
@@ -284,6 +306,11 @@ export async function getAlertsConfig(): Promise<AlertsConfig> {
 
 export async function saveAlertsConfig(payload: AlertsConfig): Promise<AlertsConfig> {
   const { data } = await client.put<AlertsConfig>("/alerts/config", payload);
+  return data;
+}
+
+export async function testWebhook(payload: { method: string; url: string; name: string; body?: string; headers?: { key: string; value: string }[] }): Promise<{ ok: boolean; status?: number; error?: string }> {
+  const { data } = await client.post<{ ok: boolean; status?: number; error?: string }>("/alert-channels/test-webhook", payload);
   return data;
 }
 

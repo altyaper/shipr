@@ -72,10 +72,13 @@ export async function evaluateAlert(checkHashId: string): Promise<void> {
 
     if (!shouldAlert) return;
 
-    const channels = await getEnabledAlertChannels();
+    const allChannels = await getEnabledAlertChannels();
+    const channels = check.alertChannelIds.length > 0
+      ? allChannels.filter((ch) => check.alertChannelIds.includes(ch.hashId))
+      : allChannels;
     await Promise.allSettled(
       channels.map((channel) =>
-        dispatchToChannel(channel, check.name, check.environment, consecutiveFails, reminderNumber),
+        dispatchToChannel(channel, checkHashId, check.name, check.environment, consecutiveFails, reminderNumber),
       ),
     );
   } catch (err) {
@@ -85,6 +88,7 @@ export async function evaluateAlert(checkHashId: string): Promise<void> {
 
 async function dispatchToChannel(
   channel: AlertChannelRecord,
+  checkHashId: string,
   checkName: string,
   environment: string,
   consecutiveFails: number,
@@ -97,15 +101,52 @@ async function dispatchToChannel(
   } else if (channel.type === "webhook") {
     const url = channel.config.url as string;
     const method = (channel.config.method as string) || "POST";
+    const bodyTemplate = channel.config.body as string | undefined;
+    const customHeaders = channel.config.headers as { key: string; value: string }[] | undefined;
     if (!url) return;
-    await sendWebhookAlert(url, method, {
+
+    const extraHeaders: Record<string, string> = {};
+    if (Array.isArray(customHeaders)) {
+      for (const h of customHeaders) {
+        if (h.key) extraHeaders[h.key] = h.value ?? "";
+      }
+    }
+
+    const defaultPayload = {
       checkName,
       environment,
       consecutiveFails,
       reminderNumber: reminderNumber ?? null,
       channelName: channel.name,
       timestamp: new Date().toISOString(),
-    });
+    };
+
+    if (bodyTemplate) {
+      const variables: Record<string, string> = {
+        CHECK_NAME: checkName,
+        CHECK_ID: checkHashId,
+        CHECK_ENVIRONMENT: environment,
+        CHECK_STATUS: "failed",
+        CHECK_TAGS: "[]",
+        ALERT_TITLE: reminderNumber
+          ? `[Reminder #${reminderNumber}] Check '${checkName}' is still failing`
+          : `Check '${checkName}' has failed`,
+        CONSECUTIVE_FAILURES: String(consecutiveFails),
+        REMINDER_NUMBER: String(reminderNumber ?? 0),
+        CHANNEL_NAME: channel.name,
+        TIMESTAMP: new Date().toISOString(),
+        RESPONSE_TIME: "0",
+        ERROR_MESSAGE: "",
+        RESULT_LINK: "",
+      };
+      const resolvedBody = bodyTemplate.replace(
+        /\{\{(\w+)\}\}/g,
+        (_, key) => variables[key] ?? `{{${key}}}`,
+      );
+      await sendWebhookAlert(url, method, resolvedBody, extraHeaders);
+    } else {
+      await sendWebhookAlert(url, method, JSON.stringify(defaultPayload), extraHeaders);
+    }
   }
 }
 
@@ -150,13 +191,14 @@ async function sendAlertEmail(
 async function sendWebhookAlert(
   url: string,
   method: string,
-  payload: Record<string, any>,
+  body: string,
+  extraHeaders?: Record<string, string>,
 ): Promise<void> {
   try {
     const response = await fetch(url, {
       method: method.toUpperCase(),
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      headers: { "Content-Type": "application/json", ...extraHeaders },
+      body,
     });
     console.log(`[alert] Webhook ${method} ${url} responded ${response.status}`);
   } catch (err) {

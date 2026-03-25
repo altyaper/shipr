@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { createJob, getJob } from "../services/jobStore";
 import { addPlaywrightJob } from "../queue/jobQueue";
-import { createCheck, updateCheck, deleteCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId, getCheckRuns } from "../services/checkRepository";
+import { createCheck, updateCheck, updateCheckAlertChannels, bulkUpdateAlertChannel, deleteCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId, getCheckRuns } from "../services/checkRepository";
 import { sendTestEmail } from "../services/emailService";
 import { validateScript } from "../services/scriptValidator";
 import type { Job } from "../types/job";
@@ -122,7 +122,7 @@ router.get("/events/:hashId", async (req: Request, res: Response) => {
 
 // POST /api/checks — save a check
 router.post("/checks", async (req: Request, res: Response) => {
-  const { name, script, environment, scheduleInterval, alertPolicy, alertConfig, tags } = req.body as CreateCheckRequest;
+  const { name, script, environment, scheduleInterval, alertPolicy, alertConfig, alertChannelIds, tags } = req.body as CreateCheckRequest;
 
   if (!name || typeof name !== "string") {
     res.status(400).json({ error: "name is required and must be a string" });
@@ -136,7 +136,7 @@ router.post("/checks", async (req: Request, res: Response) => {
   const env = typeof environment === "string" ? environment : "production";
 
   try {
-    const check = await createCheck(name, script, env, scheduleInterval, alertPolicy, alertConfig, tags);
+    const check = await createCheck(name, script, env, scheduleInterval, alertPolicy, alertConfig, tags, alertChannelIds);
     res.status(201).json({ hashId: check.hashId, id: check.id });
   } catch (err) {
     console.error("[checks] Failed to save check:", err);
@@ -147,7 +147,7 @@ router.post("/checks", async (req: Request, res: Response) => {
 // PUT /api/checks/:hashId — update an existing check
 router.put("/checks/:hashId", async (req: Request, res: Response) => {
   const hashId = req.params.hashId as string;
-  const { name, script, environment, scheduleInterval, alertPolicy, alertConfig, tags } = req.body as CreateCheckRequest;
+  const { name, script, environment, scheduleInterval, alertPolicy, alertConfig, alertChannelIds, tags } = req.body as CreateCheckRequest;
 
   if (!name || typeof name !== "string") {
     res.status(400).json({ error: "name is required and must be a string" });
@@ -161,7 +161,7 @@ router.put("/checks/:hashId", async (req: Request, res: Response) => {
   const env = typeof environment === "string" ? environment : "production";
 
   try {
-    const check = await updateCheck(hashId, name, script, env, scheduleInterval, alertPolicy, alertConfig, tags);
+    const check = await updateCheck(hashId, name, script, env, scheduleInterval, alertPolicy, alertConfig, tags, alertChannelIds);
     if (!check) {
       res.status(404).json({ error: "Check not found" });
       return;
@@ -170,6 +170,55 @@ router.put("/checks/:hashId", async (req: Request, res: Response) => {
   } catch (err) {
     console.error("[checks] Failed to update check:", err);
     res.status(500).json({ error: "Failed to update check" });
+  }
+});
+
+// PATCH /api/checks/:hashId/alert-channels — update only alertChannelIds
+router.patch("/checks/:hashId/alert-channels", async (req: Request, res: Response) => {
+  const hashId = req.params.hashId as string;
+  const { alertChannelIds } = req.body;
+
+  if (!Array.isArray(alertChannelIds)) {
+    res.status(400).json({ error: "alertChannelIds must be an array of strings" });
+    return;
+  }
+
+  try {
+    const check = await updateCheckAlertChannels(hashId, alertChannelIds);
+    if (!check) {
+      res.status(404).json({ error: "Check not found" });
+      return;
+    }
+    res.json({ hashId: check.hashId, alertChannelIds: check.alertChannelIds });
+  } catch (err) {
+    console.error("[checks] Failed to update alert channels:", err);
+    res.status(500).json({ error: "Failed to update alert channels" });
+  }
+});
+
+// POST /api/checks/bulk-alert-channel — add or remove a channel from multiple checks
+router.post("/checks/bulk-alert-channel", async (req: Request, res: Response) => {
+  const { checkHashIds, channelId, action } = req.body;
+
+  if (!Array.isArray(checkHashIds) || checkHashIds.length === 0) {
+    res.status(400).json({ error: "checkHashIds must be a non-empty array" });
+    return;
+  }
+  if (typeof channelId !== "string" || !channelId) {
+    res.status(400).json({ error: "channelId is required" });
+    return;
+  }
+  if (action !== "add" && action !== "remove") {
+    res.status(400).json({ error: "action must be 'add' or 'remove'" });
+    return;
+  }
+
+  try {
+    await bulkUpdateAlertChannel(checkHashIds, channelId, action);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("[checks] Failed to bulk update alert channel:", err);
+    res.status(500).json({ error: "Failed to bulk update alert channel" });
   }
 });
 
@@ -205,6 +254,7 @@ router.get("/checks", async (_req: Request, res: Response) => {
         environment: c.environment,
         previousRunStatus: c.previousRunStatus,
         scheduleInterval: c.scheduleInterval,
+        alertChannelIds: c.alertChannelIds,
         tags: c.tags,
         createdAt: c.createdAt.toISOString(),
         updatedAt: c.updatedAt.toISOString(),
@@ -328,6 +378,7 @@ router.get("/checks/:hashId", async (req: Request, res: Response) => {
       scheduleInterval: check.scheduleInterval,
       alertPolicy: check.alertPolicy,
       alertConfig: check.alertConfig,
+      alertChannelIds: check.alertChannelIds,
       tags: check.tags,
       createdAt: check.createdAt.toISOString(),
       updatedAt: check.updatedAt.toISOString(),

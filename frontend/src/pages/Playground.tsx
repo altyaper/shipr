@@ -29,9 +29,14 @@ import SaveButton, { type SaveButtonHandle } from "../components/SaveButton";
 import EnvironmentSelector, { type Environment } from "../components/EnvironmentSelector";
 import LogsPanel from "../components/LogsPanel";
 import TestReport from "../components/TestReport";
+import Select from "@mui/material/Select";
+import MenuItem from "@mui/material/MenuItem";
+import FormControl from "@mui/material/FormControl";
+import InputLabel from "@mui/material/InputLabel";
+import { useQuery } from "@tanstack/react-query";
 import { useRunCheck } from "../hooks/useRunCheck";
 import { useSaveCheck } from "../hooks/useSaveCheck";
-import { getCheck, type AlertPolicy } from "../services/api";
+import { getCheck, listAlertChannels, type AlertPolicy } from "../services/api";
 
 interface SnackState {
   open: boolean;
@@ -72,8 +77,14 @@ export default function Playground() {
   const [maxReminders, setMaxReminders] = useState(3);
   const [reminderInterval, setReminderInterval] = useState(15);
   const [tags, setTags] = useState<string[]>([]);
+  const [alertChannelIds, setAlertChannelIds] = useState<string[]>([]);
   const saveButtonRef = useRef<SaveButtonHandle>(null);
   const justSavedTimer = useRef<ReturnType<typeof setTimeout>>();
+
+  const { data: alertChannels = [] } = useQuery({
+    queryKey: ["alertChannels"],
+    queryFn: listAlertChannels,
+  });
 
   // Auto-open test report when results arrive
   useEffect(() => {
@@ -96,6 +107,7 @@ export default function Playground() {
         setHashId(check.hashId);
         setScheduleInterval(check.scheduleInterval);
         setAlertPolicy(check.alertPolicy ?? "global");
+        setAlertChannelIds(check.alertChannelIds ?? []);
         setTags(check.tags ?? []);
         if (check.alertConfig) {
           setConsecutiveFailures(check.alertConfig.consecutiveFailures);
@@ -145,10 +157,11 @@ export default function Playground() {
       alertConfig: alertPolicy === "custom"
         ? { consecutiveFailures, maxReminders, reminderIntervalMinutes: reminderInterval }
         : null,
+      alertChannelIds,
       tags,
       hashId: hashId ?? undefined,
     });
-  }, [saveMutation, script, environment, scheduleInterval, alertPolicy, consecutiveFailures, maxReminders, reminderInterval, tags, hashId]);
+  }, [saveMutation, script, environment, scheduleInterval, alertPolicy, consecutiveFailures, maxReminders, reminderInterval, alertChannelIds, tags, hashId]);
 
   // Cmd+S / Ctrl+S keyboard shortcut
   useEffect(() => {
@@ -314,6 +327,36 @@ export default function Playground() {
                 />
               </Box>
             )}
+
+            <Box sx={{ mt: 2.5 }}>
+              <Typography variant="body2" sx={{ fontWeight: 600, fontSize: 13, mb: 0.5 }}>
+                Alert channels
+              </Typography>
+              <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 1 }}>
+                Select on which alert channels you want to be alerted when this check fails and recovers.
+              </Typography>
+              <FormControl size="small" fullWidth>
+                <InputLabel sx={{ fontSize: 13 }}>Channel</InputLabel>
+                <Select
+                  value={alertChannelIds.length > 0 ? alertChannelIds[0] : ""}
+                  label="Channel"
+                  onChange={(e) => {
+                    const val = e.target.value as string;
+                    setAlertChannelIds(val ? [val] : []);
+                  }}
+                  sx={{ bgcolor: "#0d1117", fontSize: 13 }}
+                >
+                  <MenuItem value="">
+                    <em>All channels (default)</em>
+                  </MenuItem>
+                  {alertChannels.map((ch) => (
+                    <MenuItem key={ch.hashId} value={ch.hashId}>
+                      {ch.name} ({ch.type})
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Box>
           </AccordionDetails>
         </Accordion>
 

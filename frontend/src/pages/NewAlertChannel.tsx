@@ -17,6 +17,9 @@ export default function NewAlertChannel() {
         Choose an alert channel to receive notifications when your checks fail or recover.
       </Typography>
 
+      <Typography variant="subtitle2" sx={{ color: "text.secondary", fontWeight: 700, mb: 2 }}>
+        Messaging
+      </Typography>
       <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap" }}>
         <Paper
           onClick={() => navigate("/alerts/channels/new/email")}

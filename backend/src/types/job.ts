@@ -1,4 +1,4 @@
-export type JobStatus = "queued" | "running" | "completed" | "failed";
+export type JobStatus = "queued" | "running" | "healthy" | "degraded" | "failed";
 
 export interface TestStep {
   title: string;

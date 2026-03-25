@@ -15,7 +15,7 @@ export interface RunCheckResponse {
   jobId: string;
 }
 
-export type JobStatus = "queued" | "running" | "completed" | "failed";
+export type JobStatus = "queued" | "running" | "healthy" | "degraded" | "failed";
 
 export interface JobResult {
   status: JobStatus;
@@ -33,6 +33,24 @@ export async function getJobStatus(jobId: string): Promise<JobResult> {
   return data;
 }
 
+// --- Degradation ---
+
+export interface DegradationThresholds {
+  maxDurationMs: number;
+  maxNetworkErrorRate: number;
+  maxConsoleErrors: number;
+  maxStepDurationMs: number;
+  maxSlowNetworkRequestsRate: number;
+}
+
+export interface DegradationEvent {
+  metric: string;
+  actualValue: number;
+  threshold: number;
+  severity: "warning";
+  message: string;
+}
+
 // --- Save/Get Check ---
 
 export interface SaveCheckRequest {
@@ -43,6 +61,7 @@ export interface SaveCheckRequest {
   alertPolicy?: AlertPolicy;
   alertConfig?: CheckAlertConfig | null;
   alertChannelIds?: string[];
+  degradationThresholds?: DegradationThresholds | null;
   tags?: string[];
   hashId?: string;
 }
@@ -63,6 +82,7 @@ export interface SavedCheck {
   alertPolicy: AlertPolicy;
   alertConfig: CheckAlertConfig | null;
   alertChannelIds: string[];
+  degradationThresholds: DegradationThresholds | null;
   tags: string[];
   createdAt: string;
   updatedAt: string;
@@ -83,6 +103,7 @@ export interface CheckSummary {
   previousRunStatus: string | null;
   scheduleInterval: number | null;
   alertChannelIds: string[];
+  degradationThresholds: DegradationThresholds | null;
   tags: string[];
   createdAt: string;
   updatedAt: string;
@@ -220,6 +241,7 @@ export interface CheckEvent {
   consoleLogs: ConsoleEntry[] | null;
   networkLogs: NetworkEntry[] | null;
   navigations: NavigationEntry[] | null;
+  degradationReasons: DegradationEvent[] | null;
   createdAt: string;
 }
 

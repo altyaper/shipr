@@ -1,5 +1,6 @@
 import { DataTypes, Model, Sequelize } from "sequelize";
 import type { PlaywrightTestReport, ConsoleEntry, NetworkEntry, NavigationEntry } from "../types/job";
+import type { DegradationEvent } from "../types/check";
 
 export class CheckRun extends Model {
   declare id: number;
@@ -12,6 +13,7 @@ export class CheckRun extends Model {
   declare consoleLogs: ConsoleEntry[] | null;
   declare networkLogs: NetworkEntry[] | null;
   declare navigations: NavigationEntry[] | null;
+  declare degradationReasons: DegradationEvent[] | null;
   declare createdAt: Date;
 }
 
@@ -69,6 +71,11 @@ export function initCheckRun(sequelize: Sequelize): typeof CheckRun {
       navigations: {
         type: DataTypes.JSONB,
         allowNull: true,
+      },
+      degradationReasons: {
+        type: DataTypes.JSONB,
+        allowNull: true,
+        field: "degradation_reasons",
       },
     },
     {

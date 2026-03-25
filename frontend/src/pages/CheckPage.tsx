@@ -17,7 +17,9 @@ import CheckRunsChart, { type BucketData } from "../components/CheckRunsChart";
 import { formatDuration, timeAgo } from "../utils/dateUtils";
 
 const STATUS_CONFIG: Record<string, { color: string; icon: React.ReactNode }> = {
+  healthy: { color: "#3fb950", icon: <CheckCircleOutlineIcon sx={{ fontSize: 16 }} /> },
   completed: { color: "#3fb950", icon: <CheckCircleOutlineIcon sx={{ fontSize: 16 }} /> },
+  degraded: { color: "#d29922", icon: <ErrorOutlineIcon sx={{ fontSize: 16, color: "#d29922" }} /> },
   failed: { color: "#f85149", icon: <ErrorOutlineIcon sx={{ fontSize: 16 }} /> },
 };
 

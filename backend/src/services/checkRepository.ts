@@ -2,8 +2,9 @@ import { v4 as uuidv4 } from "uuid";
 import { Op, QueryTypes } from "sequelize";
 import sequelize from "../config/database";
 import { Check as CheckModel, CheckRun as CheckRunModel, Tag as TagModel } from "../models";
-import type { Check, CheckRun, AlertPolicy, CheckAlertConfig } from "../types/check";
+import type { Check, CheckRun, AlertPolicy, CheckAlertConfig, DegradationThresholds, DegradationEvent } from "../types/check";
 import type { PlaywrightTestReport, ConsoleEntry, NetworkEntry, NavigationEntry } from "../types/job";
+import { normalizeStatus } from "./degradationAnalyzer";
 
 function generateHashId(): string {
   return uuidv4();
@@ -21,11 +22,12 @@ function modelToCheck(m: CheckModel): Check {
     scriptContent: m.scriptContent,
     environment: m.environment,
     userId: m.userId,
-    previousRunStatus: m.previousRunStatus || null,
+    previousRunStatus: m.previousRunStatus ? normalizeStatus(m.previousRunStatus) : null,
     scheduleInterval: m.scheduleInterval != null ? m.scheduleInterval : null,
     alertPolicy: (m.alertPolicy as AlertPolicy) ?? "global",
     alertConfig: m.alertConfig ?? null,
     alertChannelIds: m.alertChannelIds ?? [],
+    degradationThresholds: m.degradationThresholds ?? null,
     tags,
     lastScheduledAt: m.lastScheduledAt ? m.lastScheduledAt : null,
     createdAt: m.createdAt,
@@ -60,6 +62,7 @@ export async function createCheck(
   alertConfig?: CheckAlertConfig | null,
   tags?: string[],
   alertChannelIds?: string[],
+  degradationThresholds?: DegradationThresholds | null,
 ): Promise<Check> {
   const hashId = generateHashId();
   const userId = "anonymous";
@@ -74,6 +77,7 @@ export async function createCheck(
     alertPolicy: alertPolicy ?? "global",
     alertConfig: alertPolicy === "custom" ? (alertConfig ?? null) : null,
     alertChannelIds: alertChannelIds && alertChannelIds.length > 0 ? alertChannelIds : null,
+    degradationThresholds: degradationThresholds ?? null,
   });
 
   if (tags && tags.length > 0) {
@@ -108,6 +112,7 @@ export async function updateCheck(
   alertConfig?: CheckAlertConfig | null,
   tags?: string[],
   alertChannelIds?: string[],
+  degradationThresholds?: DegradationThresholds | null,
 ): Promise<Check | null> {
   const instance = await CheckModel.findOne({ where: { hashId } });
   if (!instance) return null;
@@ -119,6 +124,7 @@ export async function updateCheck(
   instance.alertPolicy = alertPolicy ?? "global";
   instance.alertConfig = alertPolicy === "custom" ? (alertConfig ?? null) : null;
   instance.alertChannelIds = alertChannelIds && alertChannelIds.length > 0 ? alertChannelIds : null;
+  instance.degradationThresholds = degradationThresholds ?? null;
   await instance.save();
 
   await syncCheckTags(instance.id, tags ?? []);
@@ -216,6 +222,7 @@ export async function recordCheckRun(
   consoleLogs?: ConsoleEntry[],
   networkLogs?: NetworkEntry[],
   navigations?: NavigationEntry[],
+  degradationReasons?: DegradationEvent[],
 ): Promise<void> {
   const hashId = generateHashId();
   await CheckRunModel.create({
@@ -228,6 +235,7 @@ export async function recordCheckRun(
     consoleLogs: sanitizeJsonb(consoleLogs),
     networkLogs: sanitizeJsonb(networkLogs),
     navigations: sanitizeJsonb(navigations),
+    degradationReasons: sanitizeJsonb(degradationReasons) ?? null,
   });
 }
 
@@ -238,13 +246,14 @@ export async function getCheckRunById(runId: number): Promise<CheckRun | null> {
     id: instance.id,
     hashId: instance.hashId,
     checkHashId: instance.checkHashId,
-    status: instance.status,
+    status: normalizeStatus(instance.status),
     durationMs: instance.durationMs,
     logs: instance.logs ?? undefined,
     report: instance.report ?? undefined,
     consoleLogs: instance.consoleLogs ?? undefined,
     networkLogs: instance.networkLogs ?? undefined,
     navigations: instance.navigations ?? undefined,
+    degradationReasons: instance.degradationReasons ?? undefined,
     createdAt: instance.createdAt,
   };
 }
@@ -289,7 +298,7 @@ export async function getRecentRunsByCheckIds(
       id: row.id,
       hashId: row.hash_id,
       checkHashId,
-      status: row.status,
+      status: normalizeStatus(row.status),
       durationMs: row.duration_ms != null ? row.duration_ms : null,
       createdAt: row.created_at,
     });
@@ -319,6 +328,7 @@ export interface CheckEvent {
   consoleLogs: ConsoleEntry[] | null;
   networkLogs: NetworkEntry[] | null;
   navigations: NavigationEntry[] | null;
+  degradationReasons: DegradationEvent[] | null;
   createdAt: Date;
 }
 
@@ -356,13 +366,14 @@ export async function getEvents(): Promise<CheckEvent[]> {
     checkHashId: r.check_hash_id,
     checkName: r.check_name,
     checkEnvironment: r.check_environment,
-    status: r.status,
+    status: normalizeStatus(r.status),
     durationMs: r.duration_ms,
     logs: r.logs,
     report: null,
     consoleLogs: null,
     networkLogs: null,
     navigations: null,
+    degradationReasons: null,
     createdAt: r.created_at,
   }));
 }
@@ -381,6 +392,7 @@ export async function getEventByHashId(hashId: string): Promise<CheckEvent | nul
     console_logs: ConsoleEntry[] | null;
     network_logs: NetworkEntry[] | null;
     navigations: NavigationEntry[] | null;
+    degradation_reasons: DegradationEvent[] | null;
     created_at: Date;
   }>(
     `SELECT cr.id,
@@ -395,6 +407,7 @@ export async function getEventByHashId(hashId: string): Promise<CheckEvent | nul
             cr.console_logs,
             cr.network_logs,
             cr.navigations,
+            cr.degradation_reasons,
             cr.created_at
      FROM check_runs cr
      JOIN checks c ON c.hash_id = cr.check_hash_id
@@ -412,13 +425,14 @@ export async function getEventByHashId(hashId: string): Promise<CheckEvent | nul
     checkHashId: r.check_hash_id,
     checkName: r.check_name,
     checkEnvironment: r.check_environment,
-    status: r.status,
+    status: normalizeStatus(r.status),
     durationMs: r.duration_ms,
     logs: r.logs,
     report: r.report,
     consoleLogs: r.console_logs,
     networkLogs: r.network_logs,
     navigations: r.navigations,
+    degradationReasons: r.degradation_reasons,
     createdAt: r.created_at,
   };
 }
@@ -463,7 +477,7 @@ export async function getCheckRuns(
 
   return rows.map((r) => ({
     hashId: r.hash_id,
-    status: r.status,
+    status: normalizeStatus(r.status),
     createdAt: r.created_at,
     durationMs: r.duration_ms,
   }));

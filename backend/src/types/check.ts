@@ -1,5 +1,23 @@
 import type { PlaywrightTestReport, ConsoleEntry, NetworkEntry, NavigationEntry } from "./job";
 
+export type CheckRunStatus = "healthy" | "degraded" | "failed";
+
+export interface DegradationEvent {
+  metric: string;
+  actualValue: number;
+  threshold: number;
+  severity: "warning";
+  message: string;
+}
+
+export interface DegradationThresholds {
+  maxDurationMs: number;
+  maxNetworkErrorRate: number;
+  maxConsoleErrors: number;
+  maxStepDurationMs: number;
+  maxSlowNetworkRequestsRate: number;
+}
+
 export type AlertChannelType = "email" | "webhook";
 
 export interface AlertChannelRecord {
@@ -33,6 +51,7 @@ export interface Check {
   alertPolicy: AlertPolicy;
   alertConfig: CheckAlertConfig | null;
   alertChannelIds: string[];
+  degradationThresholds: DegradationThresholds | null;
   tags: string[];
   lastScheduledAt: Date | null;
   createdAt: Date;
@@ -47,6 +66,7 @@ export interface CreateCheckRequest {
   alertPolicy?: AlertPolicy;
   alertConfig?: CheckAlertConfig | null;
   alertChannelIds?: string[];
+  degradationThresholds?: DegradationThresholds | null;
   tags?: string[];
 }
 
@@ -66,6 +86,7 @@ export interface CheckRun {
   consoleLogs?: ConsoleEntry[];
   networkLogs?: NetworkEntry[];
   navigations?: NavigationEntry[];
+  degradationReasons?: DegradationEvent[];
   createdAt: Date;
 }
 

@@ -26,6 +26,7 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
+import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
@@ -39,7 +40,7 @@ import { listChecks, deleteCheck, getCheck, runCheck, getJobStatus, saveCheck, t
 import RunHistoryChart from "../components/RunHistoryChart";
 import { timeAgo } from "../utils/dateUtils";
 
-type StatusFilter = "all" | "completed" | "failed";
+type StatusFilter = "all" | "healthy" | "degraded" | "failed";
 
 const MS_24H = 24 * 60 * 60 * 1000;
 const MS_7D = 7 * 24 * 60 * 60 * 1000;
@@ -51,7 +52,7 @@ function getRunsInWindow(runs: CheckRun[], windowMs: number): CheckRun[] {
 
 function successRate(runs: CheckRun[]): number | null {
   if (runs.length === 0) return null;
-  const passed = runs.filter((r) => r.status === "completed").length;
+  const passed = runs.filter((r) => r.status === "healthy" || r.status === "completed").length;
   return Math.round((passed / runs.length) * 100);
 }
 
@@ -138,7 +139,7 @@ export default function ChecksList() {
       const poll = async () => {
         for (;;) {
           const result = await getJobStatus(jobId);
-          if (result.status === "completed" || result.status === "failed") break;
+          if (result.status === "healthy" || result.status === "degraded" || result.status === "failed") break;
           await new Promise((r) => setTimeout(r, 2000));
         }
       };
@@ -154,14 +155,16 @@ export default function ChecksList() {
   }, [queryClient]);
 
   const counts = useMemo(() => {
-    if (!checks) return { total: 0, passing: 0, failing: 0 };
+    if (!checks) return { total: 0, passing: 0, degraded: 0, failing: 0 };
     let passing = 0;
+    let degraded = 0;
     let failing = 0;
     for (const c of checks) {
-      if (c.previousRunStatus === "completed") passing++;
+      if (c.previousRunStatus === "healthy" || c.previousRunStatus === "completed") passing++;
+      else if (c.previousRunStatus === "degraded") degraded++;
       else if (c.previousRunStatus === "failed") failing++;
     }
-    return { total: checks.length, passing, failing };
+    return { total: checks.length, passing, degraded, failing };
   }, [checks]);
 
   const availableTags = useMemo(() => {
@@ -177,7 +180,8 @@ export default function ChecksList() {
     if (!checks) return [];
     const nameLower = nameFilter.toLowerCase();
     return checks.filter((c) => {
-      if (filter === "completed" && c.previousRunStatus !== "completed") return false;
+      if (filter === "healthy" && c.previousRunStatus !== "healthy" && c.previousRunStatus !== "completed") return false;
+      if (filter === "degraded" && c.previousRunStatus !== "degraded") return false;
       if (filter === "failed" && c.previousRunStatus !== "failed") return false;
       if (nameLower && !c.name.toLowerCase().includes(nameLower)) return false;
       if (tagFilter.length > 0 && !tagFilter.every((t) => c.tags.includes(t))) return false;
@@ -251,7 +255,7 @@ export default function ChecksList() {
               icon={<FormatListBulletedIcon />}
               label={`All ${counts.total}`}
               variant={filter === "all" ? "filled" : "outlined"}
-              onClick={() => setFilter(filter === "all" ? "all" : "all")}
+              onClick={() => setFilter("all")}
               sx={{
                 fontWeight: 600,
                 ...(filter === "all" && { bgcolor: "action.selected" }),
@@ -261,8 +265,16 @@ export default function ChecksList() {
               icon={<CheckCircleOutlineIcon />}
               label={`Passing ${counts.passing}`}
               color="success"
-              variant={filter === "completed" ? "filled" : "outlined"}
-              onClick={() => setFilter(filter === "completed" ? "all" : "completed")}
+              variant={filter === "healthy" ? "filled" : "outlined"}
+              onClick={() => setFilter(filter === "healthy" ? "all" : "healthy")}
+              sx={{ fontWeight: 600 }}
+            />
+            <Chip
+              icon={<WarningAmberIcon />}
+              label={`Degraded ${counts.degraded}`}
+              color="warning"
+              variant={filter === "degraded" ? "filled" : "outlined"}
+              onClick={() => setFilter(filter === "degraded" ? "all" : "degraded")}
               sx={{ fontWeight: 600 }}
             />
             <Chip
@@ -309,8 +321,10 @@ export default function ChecksList() {
                       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                         {runningChecks.has(check.hashId) ? (
                           <CircularProgress size={18} thickness={5} sx={{ color: "warning.main", flexShrink: 0 }} />
-                        ) : check.previousRunStatus === "completed" ? (
+                        ) : check.previousRunStatus === "healthy" || check.previousRunStatus === "completed" ? (
                           <CheckCircleIcon sx={{ fontSize: 18, color: "success.main", flexShrink: 0 }} />
+                        ) : check.previousRunStatus === "degraded" ? (
+                          <WarningAmberIcon sx={{ fontSize: 18, color: "#d29922", flexShrink: 0 }} />
                         ) : check.previousRunStatus === "failed" ? (
                           <CancelIcon sx={{ fontSize: 18, color: "error.main", flexShrink: 0 }} />
                         ) : (

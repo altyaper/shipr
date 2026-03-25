@@ -7,6 +7,7 @@ import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
+import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
@@ -14,7 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { listEvents, type CheckEvent } from "../services/api";
 import { formatDuration, timeAgo } from "../utils/dateUtils";
 
-type StatusFilter = "all" | "completed" | "failed";
+type StatusFilter = "all" | "healthy" | "degraded" | "failed";
 
 function EventCard({ event }: { event: CheckEvent }) {
   return (
@@ -35,13 +36,16 @@ function EventCard({ event }: { event: CheckEvent }) {
     >
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: event.status === "failed" && event.logs ? 1.5 : 0 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
-          {event.status === "completed" && (
+          {(event.status === "healthy" || event.status === "completed") && (
             <CheckCircleIcon sx={{ fontSize: 18, color: "success.main", flexShrink: 0 }} />
+          )}
+          {event.status === "degraded" && (
+            <WarningAmberIcon sx={{ fontSize: 18, color: "#d29922", flexShrink: 0 }} />
           )}
           {event.status === "failed" && (
             <CancelIcon sx={{ fontSize: 18, color: "error.main", flexShrink: 0 }} />
           )}
-          {event.status !== "completed" && event.status !== "failed" && (
+          {event.status !== "healthy" && event.status !== "completed" && event.status !== "degraded" && event.status !== "failed" && (
             <Box sx={{ width: 18, height: 18, flexShrink: 0 }} />
           )}
           <Typography
@@ -63,7 +67,7 @@ function EventCard({ event }: { event: CheckEvent }) {
           </Typography>
           <Chip
             label={event.status}
-            color={event.status === "completed" ? "success" : event.status === "failed" ? "error" : "default"}
+            color={event.status === "healthy" || event.status === "completed" ? "success" : event.status === "degraded" ? "warning" : event.status === "failed" ? "error" : "default"}
             size="small"
             variant="outlined"
             sx={{ textTransform: "capitalize", flexShrink: 0 }}
@@ -158,19 +162,22 @@ export default function EventsList() {
   const [filter, setFilter] = useState<StatusFilter>("all");
 
   const counts = useMemo(() => {
-    if (!events) return { total: 0, completed: 0, failed: 0 };
-    let completed = 0;
+    if (!events) return { total: 0, healthy: 0, degraded: 0, failed: 0 };
+    let healthy = 0;
+    let degraded = 0;
     let failed = 0;
     for (const e of events) {
-      if (e.status === "completed") completed++;
+      if (e.status === "healthy" || e.status === "completed") healthy++;
+      else if (e.status === "degraded") degraded++;
       else if (e.status === "failed") failed++;
     }
-    return { total: events.length, completed, failed };
+    return { total: events.length, healthy, degraded, failed };
   }, [events]);
 
   const filteredEvents = useMemo(() => {
     if (!events) return [];
-    if (filter === "completed") return events.filter((e) => e.status === "completed");
+    if (filter === "healthy") return events.filter((e) => e.status === "healthy" || e.status === "completed");
+    if (filter === "degraded") return events.filter((e) => e.status === "degraded");
     if (filter === "failed") return events.filter((e) => e.status === "failed");
     return events;
   }, [events, filter]);
@@ -201,10 +208,18 @@ export default function EventsList() {
             />
             <Chip
               icon={<CheckCircleOutlineIcon />}
-              label={`Completed ${counts.completed}`}
+              label={`Healthy ${counts.healthy}`}
               color="success"
-              variant={filter === "completed" ? "filled" : "outlined"}
-              onClick={() => setFilter(filter === "completed" ? "all" : "completed")}
+              variant={filter === "healthy" ? "filled" : "outlined"}
+              onClick={() => setFilter(filter === "healthy" ? "all" : "healthy")}
+              sx={{ fontWeight: 600 }}
+            />
+            <Chip
+              icon={<WarningAmberIcon />}
+              label={`Degraded ${counts.degraded}`}
+              color="warning"
+              variant={filter === "degraded" ? "filled" : "outlined"}
+              onClick={() => setFilter(filter === "degraded" ? "all" : "degraded")}
               sx={{ fontWeight: 600 }}
             />
             <Chip

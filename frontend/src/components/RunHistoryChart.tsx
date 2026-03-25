@@ -23,7 +23,9 @@ function formatTimestamp(iso: string): string {
 }
 
 const STATUS_COLORS: Record<string, string> = {
+  healthy: "#3fb950",
   completed: "#3fb950",
+  degraded: "#d29922",
   failed: "#f85149",
 };
 

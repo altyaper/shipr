@@ -56,7 +56,8 @@ export interface BucketData {
   label: string;
   startMs: number;
   endMs: number;
-  completed: number;
+  healthy: number;
+  degraded: number;
   failed: number;
   other: number;
   total: number;
@@ -124,7 +125,8 @@ function bucketizeRange(
       label: formatTickLabel(new Date(s), useDateFormat),
       startMs: s,
       endMs: e,
-      completed: 0,
+      healthy: 0,
+      degraded: 0,
       failed: 0,
       other: 0,
       total: 0,
@@ -136,7 +138,8 @@ function bucketizeRange(
     const idx = Math.floor((t - windowStart) / bucketMs);
     if (idx < 0 || idx >= bucketCount) continue;
     buckets[idx].total++;
-    if (run.status === "completed") buckets[idx].completed++;
+    if (run.status === "healthy" || run.status === "completed") buckets[idx].healthy++;
+    else if (run.status === "degraded") buckets[idx].degraded++;
     else if (run.status === "failed") buckets[idx].failed++;
     else buckets[idx].other++;
   }
@@ -188,8 +191,11 @@ function ChartTooltip({ active, payload }: TooltipProps<number, string>) {
       ) : (
         <>
           <Typography sx={{ fontSize: 11 }}>{data.total} run{data.total > 1 ? "s" : ""}</Typography>
-          {data.completed > 0 && (
-            <Typography sx={{ color: "#3fb950", fontSize: 11 }}>{data.completed} completed</Typography>
+          {data.healthy > 0 && (
+            <Typography sx={{ color: "#3fb950", fontSize: 11 }}>{data.healthy} healthy</Typography>
+          )}
+          {data.degraded > 0 && (
+            <Typography sx={{ color: "#d29922", fontSize: 11 }}>{data.degraded} degraded</Typography>
           )}
           {data.failed > 0 && (
             <Typography sx={{ color: "#f85149", fontSize: 11 }}>{data.failed} failed</Typography>
@@ -606,7 +612,15 @@ export default function CheckRunsChart({ checkHashId, selectedBucketIndex, onBuc
               content={<ChartTooltip />}
               cursor={{ fill: "rgba(255,255,255,0.04)" }}
             />
-            <Bar dataKey="completed" stackId="runs" fill="#3fb950" radius={[0, 0, 0, 0]}>
+            <Bar dataKey="healthy" stackId="runs" fill="#3fb950" radius={[0, 0, 0, 0]}>
+              {buckets.map((_, i) => (
+                <Cell
+                  key={i}
+                  fillOpacity={selectedBucketIndex != null && selectedBucketIndex !== i ? 0.3 : 1}
+                />
+              ))}
+            </Bar>
+            <Bar dataKey="degraded" stackId="runs" fill="#d29922" radius={[0, 0, 0, 0]}>
               {buckets.map((_, i) => (
                 <Cell
                   key={i}

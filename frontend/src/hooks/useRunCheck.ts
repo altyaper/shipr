@@ -33,7 +33,7 @@ export function useRunCheck() {
         if (msg.report) {
           setReport(msg.report);
         }
-        if (msg.status === "completed" || msg.status === "failed") {
+        if (msg.status === "healthy" || msg.status === "degraded" || msg.status === "failed") {
           subscribedRef.current = false;
         }
       });

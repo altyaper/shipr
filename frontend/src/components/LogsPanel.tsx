@@ -16,6 +16,8 @@ interface LogsPanelProps {
 const STATUS_CONFIG: Record<string, { label: string; color: "default" | "info" | "warning" | "success" | "error" }> = {
   queued: { label: "Queued", color: "default" },
   running: { label: "Running", color: "info" },
+  healthy: { label: "Healthy", color: "success" },
+  degraded: { label: "Degraded", color: "warning" },
   completed: { label: "Completed", color: "success" },
   failed: { label: "Failed", color: "error" },
 };

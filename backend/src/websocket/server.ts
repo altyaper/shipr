@@ -73,7 +73,7 @@ export function setupWebSocketServer(httpServer: Server): WebSocketServer {
     }
 
     // Clean up subscriptions for terminal states
-    if (event.status === "completed" || event.status === "failed") {
+    if (event.status === "healthy" || event.status === "degraded" || event.status === "failed") {
       subscriptions.delete(event.jobId);
     }
   });

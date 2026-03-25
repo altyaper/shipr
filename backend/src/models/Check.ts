@@ -1,5 +1,5 @@
 import { DataTypes, Model, Sequelize } from "sequelize";
-import type { CheckAlertConfig } from "../types/check";
+import type { CheckAlertConfig, DegradationThresholds } from "../types/check";
 
 export class Check extends Model {
   declare id: number;
@@ -13,6 +13,7 @@ export class Check extends Model {
   declare alertPolicy: string;
   declare alertConfig: CheckAlertConfig | null;
   declare alertChannelIds: string[] | null;
+  declare degradationThresholds: DegradationThresholds | null;
   declare lastScheduledAt: Date | null;
   declare createdAt: Date;
   declare updatedAt: Date;
@@ -78,6 +79,12 @@ export function initCheck(sequelize: Sequelize): typeof Check {
         allowNull: true,
         defaultValue: null,
         field: "alert_channel_ids",
+      },
+      degradationThresholds: {
+        type: DataTypes.JSONB,
+        allowNull: true,
+        defaultValue: null,
+        field: "degradation_thresholds",
       },
       lastScheduledAt: {
         type: DataTypes.DATE,

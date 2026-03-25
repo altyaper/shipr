@@ -23,6 +23,7 @@ import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import ScienceIcon from "@mui/icons-material/Science";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
@@ -357,7 +358,7 @@ export default function EventDetail() {
                 </Typography>
                 <Chip
                   label={event.status}
-                  color={event.status === "completed" ? "success" : event.status === "failed" ? "error" : "default"}
+                  color={event.status === "healthy" || event.status === "completed" ? "success" : event.status === "degraded" ? "warning" : event.status === "failed" ? "error" : "default"}
                   size="small"
                   variant="outlined"
                   sx={{ textTransform: "capitalize" }}
@@ -448,6 +449,62 @@ export default function EventDetail() {
             </Paper>
 
 
+
+            {event.degradationReasons && event.degradationReasons.length > 0 && (
+              <Paper
+                elevation={0}
+                sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider", mb: 3 }}
+              >
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 3, py: 2, borderBottom: 1, borderColor: "divider" }}>
+                  <WarningAmberIcon sx={{ fontSize: 20, color: "#d29922" }} />
+                  <Typography variant="h6" sx={{ fontWeight: 600, fontSize: 16, color: "#d29922" }}>
+                    Degradation Detected
+                  </Typography>
+                </Box>
+                <Box sx={{ px: 3, py: 2 }}>
+                  {event.degradationReasons.map((reason, i) => (
+                    <Box
+                      key={i}
+                      sx={{
+                        display: "flex",
+                        alignItems: "flex-start",
+                        gap: 1.5,
+                        py: 1,
+                        borderBottom: i < event.degradationReasons!.length - 1 ? 1 : 0,
+                        borderColor: "divider",
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: "50%",
+                          bgcolor: "#d29922",
+                          mt: 0.8,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <Box sx={{ flex: 1 }}>
+                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: 13 }}>
+                          {reason.message}
+                        </Typography>
+                        <Box sx={{ display: "flex", gap: 2, mt: 0.5 }}>
+                          <Typography variant="caption" sx={{ color: "text.disabled", fontFamily: "monospace", fontSize: 11 }}>
+                            Metric: {reason.metric}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: "#f85149", fontFamily: "monospace", fontSize: 11 }}>
+                            Actual: {reason.actualValue}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: "text.disabled", fontFamily: "monospace", fontSize: 11 }}>
+                            Threshold: {reason.threshold}
+                          </Typography>
+                        </Box>
+                      </Box>
+                    </Box>
+                  ))}
+                </Box>
+              </Paper>
+            )}
 
             <Paper
               elevation={0}

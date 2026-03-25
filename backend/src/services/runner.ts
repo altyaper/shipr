@@ -3,8 +3,9 @@ import fs from "fs";
 import path from "path";
 import os from "os";
 import { updateJob } from "./jobStore";
-import { updateRunStatus, recordCheckRun } from "./checkRepository";
+import { updateRunStatus, recordCheckRun, getCheckByHashId } from "./checkRepository";
 import { evaluateAlert } from "./alertService";
+import { analyzeCheckRun } from "./degradationAnalyzer";
 import jobEvents from "./jobEvents";
 import type { JobUpdateEvent } from "./jobEvents";
 import type {
@@ -239,7 +240,7 @@ export function executePlaywrightJobAsync(
       emitUpdate({ jobId, status: "running", logs: output });
     });
 
-    child.on("close", (code) => {
+    child.on("close", async (code) => {
       // Parse JSON report and collect screenshots before cleaning up tmp dir
       let report: PlaywrightTestReport | undefined;
       try {
@@ -270,13 +271,9 @@ export function executePlaywrightJobAsync(
 
       fs.rmSync(tmpDir, { recursive: true, force: true });
 
-      const status = code === 0 ? ("completed" as const) : ("failed" as const);
+      const durationMs = Date.now() - startTime;
 
-      if (code === 0) {
-        output += "\n[Shipr] Check passed.\n";
-        updateJob(jobId, { status: "completed", logs: output, report });
-        emitUpdate({ jobId, status: "completed", logs: output, report });
-      } else {
+      if (code !== 0) {
         const errorMsg = `Process exited with code ${code}`;
         output += `\n[Shipr] Check failed with exit code ${code}.\n`;
         updateJob(jobId, {
@@ -292,31 +289,79 @@ export function executePlaywrightJobAsync(
           error: errorMsg,
           report,
         });
-      }
 
-      if (checkHashId) {
-        const durationMs = Date.now() - startTime;
-        updateRunStatus(checkHashId, status).catch((err) =>
-          console.error("[runner] Failed to update check run status:", err),
-        );
-        recordCheckRun(
-          checkHashId,
-          status,
-          durationMs,
-          stripAnsi(output),
-          report,
-          traces.console,
-          traces.network,
-          traces.navigations,
-        )
-          .then(() => {
-            if (status === "failed") {
-              return evaluateAlert(checkHashId);
-            }
-          })
-          .catch((err) =>
-            console.error("[runner] Failed to record check run:", err),
+        if (checkHashId) {
+          updateRunStatus(checkHashId, "failed").catch((err) =>
+            console.error("[runner] Failed to update check run status:", err),
           );
+          recordCheckRun(
+            checkHashId,
+            "failed",
+            durationMs,
+            stripAnsi(output),
+            report,
+            traces.console,
+            traces.network,
+            traces.navigations,
+            [],
+          )
+            .then(() => evaluateAlert(checkHashId))
+            .catch((err) =>
+              console.error("[runner] Failed to record check run:", err),
+            );
+        }
+      } else {
+        // code === 0: analyze for degradation
+        let status: "healthy" | "degraded" = "healthy";
+        let degradationReasons: import("../types/check").DegradationEvent[] = [];
+
+        if (checkHashId) {
+          try {
+            const check = await getCheckByHashId(checkHashId);
+            const result = analyzeCheckRun(
+              0,
+              durationMs,
+              report,
+              traces.console,
+              traces.network,
+              traces.navigations,
+              check?.degradationThresholds ?? null,
+            );
+            status = result.status as "healthy" | "degraded";
+            degradationReasons = result.degradationReasons;
+          } catch (err) {
+            console.error("[runner] Failed to analyze check run:", err);
+          }
+        }
+
+        if (status === "degraded") {
+          output += "\n[Shipr] Check passed with degraded performance.\n";
+        } else {
+          output += "\n[Shipr] Check passed.\n";
+        }
+        updateJob(jobId, { status, logs: output, report });
+        emitUpdate({ jobId, status, logs: output, report });
+
+        if (checkHashId) {
+          updateRunStatus(checkHashId, status).catch((err) =>
+            console.error("[runner] Failed to update check run status:", err),
+          );
+          recordCheckRun(
+            checkHashId,
+            status,
+            durationMs,
+            stripAnsi(output),
+            report,
+            traces.console,
+            traces.network,
+            traces.navigations,
+            degradationReasons,
+          )
+            .then(() => evaluateAlert(checkHashId))
+            .catch((err) =>
+              console.error("[runner] Failed to record check run:", err),
+            );
+        }
       }
 
       resolve();
@@ -338,15 +383,20 @@ export function executePlaywrightJobAsync(
       });
 
       if (checkHashId) {
-        const durationMs = Date.now() - startTime;
+        const errDurationMs = Date.now() - startTime;
         updateRunStatus(checkHashId, "failed").catch((e) =>
           console.error("[runner] Failed to update check run status:", e),
         );
         recordCheckRun(
           checkHashId,
           "failed",
-          durationMs,
+          errDurationMs,
           stripAnsi(errorLogs),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          [],
         )
           .then(() => evaluateAlert(checkHashId))
           .catch((e) =>

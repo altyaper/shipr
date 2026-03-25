@@ -98,7 +98,7 @@ class WebSocketService {
         this.handler(msg as JobUpdateMessage);
 
         // Auto-unsubscribe on terminal state
-        if (msg.status === "completed" || msg.status === "failed") {
+        if (msg.status === "healthy" || msg.status === "degraded" || msg.status === "failed") {
           this.subscribedJobId = null;
           this.handler = null;
           ws.close();

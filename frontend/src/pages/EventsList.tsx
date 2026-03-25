@@ -1,10 +1,11 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Paper from "@mui/material/Paper";
 import Chip from "@mui/material/Chip";
 import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
+import CircularProgress from "@mui/material/CircularProgress";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
@@ -12,9 +13,11 @@ import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
 import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { listEvents, type CheckEvent } from "../services/api";
 import { formatDuration, timeAgo } from "../utils/dateUtils";
+
+const PAGE_SIZE = 20;
 
 type EventType = "failure" | "degradation" | "recovery" | "healthy";
 type StatusFilter = "all" | "failures" | "degradations" | "recoveries";
@@ -27,7 +30,7 @@ const EVENT_TYPE_CONFIG: Record<EventType, { label: string; color: "success" | "
 };
 
 /**
- * Walk events from oldest → newest, tracking the last seen status per check.
+ * Walk events from oldest -> newest, tracking the last seen status per check.
  * A "recovery" is a healthy/completed run whose previous run (for the same check) was failed.
  */
 function computeEventTypes(events: CheckEvent[]): Map<number, EventType> {
@@ -255,10 +258,23 @@ function EventCard({ event, eventType }: { event: CheckEvent; eventType: EventTy
 }
 
 export default function EventsList() {
-  const { data: events, isLoading } = useQuery({
+  const {
+    data,
+    isLoading,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+  } = useInfiniteQuery({
     queryKey: ["events"],
-    queryFn: listEvents,
+    queryFn: ({ pageParam = 0 }) => listEvents({ limit: PAGE_SIZE, offset: pageParam }),
+    getNextPageParam: (lastPage, allPages) => {
+      if (lastPage.length < PAGE_SIZE) return undefined;
+      return allPages.reduce((sum, page) => sum + page.length, 0);
+    },
+    initialPageParam: 0,
   });
+
+  const events = useMemo(() => data?.pages.flat() ?? [], [data]);
 
   const [filter, setFilter] = useState<StatusFilter>("all");
 
@@ -266,13 +282,12 @@ export default function EventsList() {
   // so a recovery is correctly detected even if the preceding failure
   // would be hidden by the current filter.
   const eventTypes = useMemo(() => {
-    if (!events) return new Map<number, EventType>();
+    if (events.length === 0) return new Map<number, EventType>();
     return computeEventTypes(events);
   }, [events]);
 
   // Exclude plain healthy events — only show failures, degradations, recoveries
   const noteworthyEvents = useMemo(() => {
-    if (!events) return [];
     return events.filter((e) => eventTypes.get(e.id) !== "healthy");
   }, [events, eventTypes]);
 
@@ -298,11 +313,38 @@ export default function EventsList() {
 
   const dateGroups = useMemo(() => groupByDate(filteredEvents), [filteredEvents]);
 
+  // Infinite scroll: observe a sentinel element at the bottom
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const handleObserver = useCallback(
+    (entries: IntersectionObserverEntry[]) => {
+      const target = entries[0];
+      if (target.isIntersecting && hasNextPage && !isFetchingNextPage) {
+        fetchNextPage();
+      }
+    },
+    [hasNextPage, isFetchingNextPage, fetchNextPage],
+  );
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(handleObserver, {
+      root: scrollContainerRef.current,
+      rootMargin: "200px",
+      threshold: 0,
+    });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [handleObserver]);
+
   return (
     <Box sx={{ display: "flex", flexDirection: "column", flex: 1, overflow: "hidden", bgcolor: "background.default" }}>
       {isLoading && <LinearProgress color="success" />}
 
-      <Box sx={{ flex: 1, overflow: "auto", p: 3 }}>
+      <Box ref={scrollContainerRef} sx={{ flex: 1, overflow: "auto", p: 3 }}>
         <Typography variant="h5" sx={{ fontWeight: 700, mb: 0.5 }}>
           Events
         </Typography>
@@ -349,7 +391,7 @@ export default function EventsList() {
           </Box>
         )}
 
-        {events && noteworthyEvents.length === 0 && (
+        {!isLoading && events.length === 0 && (
           <Typography variant="body2" sx={{ color: "text.disabled" }}>
             No events yet. Run a check to see results here.
           </Typography>
@@ -434,6 +476,13 @@ export default function EventsList() {
             ))}
           </Box>
         )}
+
+        {/* Scroll sentinel + loading spinner */}
+        <Box ref={sentinelRef} sx={{ display: "flex", justifyContent: "center", py: 3 }}>
+          {isFetchingNextPage && (
+            <CircularProgress size={24} thickness={4} sx={{ color: "text.disabled" }} />
+          )}
+        </Box>
 
         {noteworthyEvents.length > 0 && filteredEvents.length === 0 && (
           <Typography variant="body2" sx={{ color: "text.disabled", mt: 1 }}>

@@ -332,7 +332,7 @@ export interface CheckEvent {
   createdAt: Date;
 }
 
-export async function getEvents(): Promise<CheckEvent[]> {
+export async function getEvents(limit = 100, offset = 0): Promise<CheckEvent[]> {
   const rows = await sequelize.query<{
     id: number;
     hash_id: string;
@@ -356,8 +356,8 @@ export async function getEvents(): Promise<CheckEvent[]> {
      FROM check_runs cr
      JOIN checks c ON c.hash_id = cr.check_hash_id
      ORDER BY cr.created_at DESC
-     LIMIT 100`,
-    { type: QueryTypes.SELECT },
+     LIMIT :limit OFFSET :offset`,
+    { replacements: { limit, offset }, type: QueryTypes.SELECT },
   );
 
   return rows.map((r) => ({

@@ -66,9 +66,11 @@ router.get("/job/:jobId", (req: Request, res: Response) => {
 });
 
 // GET /api/events — list recent check run events
-router.get("/events", async (_req: Request, res: Response) => {
+router.get("/events", async (req: Request, res: Response) => {
   try {
-    const events = await getEvents();
+    const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 50, 1), 200);
+    const offset = Math.max(parseInt(req.query.offset as string) || 0, 0);
+    const events = await getEvents(limit, offset);
     res.json(
       events.map((e) => ({
         id: e.id,

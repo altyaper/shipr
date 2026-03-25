@@ -245,8 +245,8 @@ export interface CheckEvent {
   createdAt: string;
 }
 
-export async function listEvents(): Promise<CheckEvent[]> {
-  const { data } = await client.get<CheckEvent[]>("/events");
+export async function listEvents(params?: { limit?: number; offset?: number }): Promise<CheckEvent[]> {
+  const { data } = await client.get<CheckEvent[]>("/events", { params });
   return data;
 }
 

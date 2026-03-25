@@ -15,6 +15,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { getCheck, runCheck, type CheckRunPoint } from "../services/api";
 import CheckRunsChart, { type BucketData } from "../components/CheckRunsChart";
 import CheckDurationChart from "../components/CheckDurationChart";
+import LoadingMetricsChart from "../components/LoadingMetricsChart";
 import { formatDuration, timeAgo } from "../utils/dateUtils";
 
 const STATUS_CONFIG: Record<string, { color: string; icon: React.ReactNode }> = {
@@ -63,9 +64,9 @@ export default function CheckPage() {
   const filteredRuns = useMemo(() => {
     const runs = selectedBucket
       ? allRuns.filter((r) => {
-          const t = new Date(r.createdAt).getTime();
-          return t >= selectedBucket.startMs && t < selectedBucket.endMs;
-        })
+        const t = new Date(r.createdAt).getTime();
+        return t >= selectedBucket.startMs && t < selectedBucket.endMs;
+      })
       : allRuns;
     return [...runs].reverse();
   }, [allRuns, selectedBucket]);
@@ -129,8 +130,13 @@ export default function CheckPage() {
                 />
               </Box>
 
-              <Box sx={{ mt: 3 }}>
-                <CheckDurationChart checkHashId={check.hashId} />
+              <Box sx={{ display: "flex", gap: 3, mt: 3 }}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <CheckDurationChart checkHashId={check.hashId} />
+                </Box>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <LoadingMetricsChart checkHashId={check.hashId} />
+                </Box>
               </Box>
             </Box>
           )}

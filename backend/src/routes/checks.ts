@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { createJob, getJob } from "../services/jobStore";
 import { addPlaywrightJob } from "../queue/jobQueue";
-import { createCheck, updateCheck, updateCheckAlertChannels, bulkUpdateAlertChannel, deleteCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId, getCheckRuns } from "../services/checkRepository";
+import { createCheck, updateCheck, updateCheckAlertChannels, bulkUpdateAlertChannel, deleteCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId, getCheckRuns, getCheckLoadingMetrics } from "../services/checkRepository";
 import { sendTestEmail } from "../services/emailService";
 import { validateScript } from "../services/scriptValidator";
 import type { Job } from "../types/job";
@@ -321,6 +321,44 @@ router.get("/checks/:hashId/runs", async (req: Request, res: Response) => {
   } catch (err) {
     console.error("[checks] Failed to get check runs:", err);
     res.status(500).json({ error: "Failed to get check runs" });
+  }
+});
+
+// GET /api/checks/:hashId/loading — Web Vitals from first navigation per run
+router.get("/checks/:hashId/loading", async (req: Request, res: Response) => {
+  const hashId = req.params.hashId as string;
+
+  try {
+    let since: Date;
+    let until: Date | undefined;
+
+    if (req.query.start && req.query.end) {
+      since = new Date(req.query.start as string);
+      until = new Date(req.query.end as string);
+      if (isNaN(since.getTime()) || isNaN(until.getTime())) {
+        res.status(400).json({ error: "Invalid start or end date" });
+        return;
+      }
+    } else {
+      // Default to 3 days
+      since = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+    }
+
+    const rows = await getCheckLoadingMetrics(hashId, since, until);
+    res.json(
+      rows.map((r) => ({
+        hashId: r.hashId,
+        createdAt: r.createdAt.toISOString(),
+        ttfbMs: r.ttfbMs,
+        fcpMs: r.fcpMs,
+        lcpMs: r.lcpMs,
+        domContentLoadedMs: r.domContentLoadedMs,
+        loadedMs: r.loadedMs,
+      })),
+    );
+  } catch (err) {
+    console.error("[checks] Failed to get loading metrics:", err);
+    res.status(500).json({ error: "Failed to get loading metrics" });
   }
 });
 

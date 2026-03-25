@@ -3,7 +3,7 @@
 import * as __shiprFs from "fs";
 const __shiprConsole: Array<{ level: string; text: string; timestamp: string }> = [];
 const __shiprNetwork: Array<{ url: string; method: string; status: number; resourceType: string; durationMs: number }> = [];
-const __shiprNavigations: Array<{ url: string; domainLookupMs: number; connectionMs: number; secureConnectionMs: number; requestMs: number; responseMs: number }> = [];
+const __shiprNavigations: Array<{ url: string; domainLookupMs: number; connectionMs: number; secureConnectionMs: number; requestMs: number; responseMs: number; fcpMs: number | null; lcpMs: number | null; domContentLoadedMs: number | null; loadedMs: number | null }> = [];
 const __shiprReqTimings = new Map<string, number>();
 
 test.beforeEach(async ({ page }) => {
@@ -41,6 +41,10 @@ test.beforeEach(async ({ page }) => {
           secureConnectionMs: t.secureConnectionStart >= 0 ? t.connectEnd - t.secureConnectionStart : -1,
           requestMs: t.responseStart >= 0 && t.requestStart >= 0 ? t.responseStart - t.requestStart : -1,
           responseMs: t.responseEnd >= 0 && t.responseStart >= 0 ? t.responseEnd - t.responseStart : -1,
+          fcpMs: null,
+          lcpMs: null,
+          domContentLoadedMs: null,
+          loadedMs: null,
         });
       } catch {}
     }
@@ -57,6 +61,29 @@ test.beforeEach(async ({ page }) => {
       durationMs: Date.now() - startTime,
     });
   });
+});
+
+test.afterEach(async ({ page }) => {
+  if (__shiprNavigations.length === 0) return;
+  try {
+    const vitals = await page.evaluate(() => {
+      const fcp = performance.getEntriesByName("first-contentful-paint")[0] as PerformancePaintTiming | undefined;
+      const lcpEntries = performance.getEntriesByType("largest-contentful-paint");
+      const lcp = lcpEntries.length > 0 ? lcpEntries[lcpEntries.length - 1] : undefined;
+      const t = performance.timing;
+      return {
+        fcpMs: fcp ? fcp.startTime : null,
+        lcpMs: lcp ? (lcp as any).startTime : null,
+        domContentLoadedMs: t.domContentLoadedEventEnd > 0 ? t.domContentLoadedEventEnd - t.navigationStart : null,
+        loadedMs: t.loadEventEnd > 0 ? t.loadEventEnd - t.navigationStart : null,
+      };
+    });
+    const first = __shiprNavigations[0];
+    first.fcpMs = vitals.fcpMs;
+    first.lcpMs = vitals.lcpMs;
+    first.domContentLoadedMs = vitals.domContentLoadedMs;
+    first.loadedMs = vitals.loadedMs;
+  } catch {}
 });
 
 test.afterAll(async () => {

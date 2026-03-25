@@ -178,6 +178,25 @@ export async function getCheckRunsRange(hashId: string, start: string, end: stri
   return data;
 }
 
+// --- Loading Metrics ---
+
+export interface LoadingMetricsPoint {
+  hashId: string;
+  createdAt: string;
+  ttfbMs: number | null;
+  fcpMs: number | null;
+  lcpMs: number | null;
+  domContentLoadedMs: number | null;
+  loadedMs: number | null;
+}
+
+export async function getLoadingMetrics(hashId: string, start: string, end: string): Promise<LoadingMetricsPoint[]> {
+  const { data } = await client.get<LoadingMetricsPoint[]>(`/checks/${hashId}/loading`, {
+    params: { start, end },
+  });
+  return data;
+}
+
 // --- Events ---
 
 export interface ConsoleEntry {
@@ -201,6 +220,10 @@ export interface NavigationEntry {
   secureConnectionMs: number;
   requestMs: number;
   responseMs: number;
+  fcpMs: number | null;
+  lcpMs: number | null;
+  domContentLoadedMs: number | null;
+  loadedMs: number | null;
 }
 
 export interface TestStep {

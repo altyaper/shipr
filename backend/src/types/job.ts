@@ -51,6 +51,10 @@ export interface NavigationEntry {
   secureConnectionMs: number;
   requestMs: number;
   responseMs: number;
+  fcpMs: number | null;
+  lcpMs: number | null;
+  domContentLoadedMs: number | null;
+  loadedMs: number | null;
 }
 
 export interface Job {

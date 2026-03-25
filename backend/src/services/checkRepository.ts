@@ -482,3 +482,72 @@ export async function getCheckRuns(
     durationMs: r.duration_ms,
   }));
 }
+
+export interface LoadingMetricsRow {
+  hashId: string;
+  createdAt: Date;
+  ttfbMs: number | null;
+  fcpMs: number | null;
+  lcpMs: number | null;
+  domContentLoadedMs: number | null;
+  loadedMs: number | null;
+}
+
+export async function getCheckLoadingMetrics(
+  checkHashId: string,
+  since: Date,
+  until?: Date,
+): Promise<LoadingMetricsRow[]> {
+  const query = until
+    ? `SELECT hash_id, created_at,
+              (navigations->0->>'requestMs')::float AS ttfb_ms,
+              (navigations->0->>'fcpMs')::float AS fcp_ms,
+              (navigations->0->>'lcpMs')::float AS lcp_ms,
+              (navigations->0->>'domContentLoadedMs')::float AS dom_content_loaded_ms,
+              (navigations->0->>'loadedMs')::float AS loaded_ms
+       FROM check_runs
+       WHERE check_hash_id = :checkHashId
+         AND created_at >= :since
+         AND created_at <= :until
+         AND navigations IS NOT NULL
+         AND jsonb_array_length(navigations) > 0
+       ORDER BY created_at ASC`
+    : `SELECT hash_id, created_at,
+              (navigations->0->>'requestMs')::float AS ttfb_ms,
+              (navigations->0->>'fcpMs')::float AS fcp_ms,
+              (navigations->0->>'lcpMs')::float AS lcp_ms,
+              (navigations->0->>'domContentLoadedMs')::float AS dom_content_loaded_ms,
+              (navigations->0->>'loadedMs')::float AS loaded_ms
+       FROM check_runs
+       WHERE check_hash_id = :checkHashId
+         AND created_at >= :since
+         AND navigations IS NOT NULL
+         AND jsonb_array_length(navigations) > 0
+       ORDER BY created_at ASC`;
+
+  const replacements: Record<string, string> = {
+    checkHashId,
+    since: since.toISOString(),
+  };
+  if (until) replacements.until = until.toISOString();
+
+  const rows = await sequelize.query<{
+    hash_id: string;
+    created_at: Date;
+    ttfb_ms: number | null;
+    fcp_ms: number | null;
+    lcp_ms: number | null;
+    dom_content_loaded_ms: number | null;
+    loaded_ms: number | null;
+  }>(query, { replacements, type: QueryTypes.SELECT });
+
+  return rows.map((r) => ({
+    hashId: r.hash_id,
+    createdAt: r.created_at,
+    ttfbMs: r.ttfb_ms,
+    fcpMs: r.fcp_ms,
+    lcpMs: r.lcp_ms,
+    domContentLoadedMs: r.dom_content_loaded_ms,
+    loadedMs: r.loaded_ms,
+  }));
+}

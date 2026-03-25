@@ -14,6 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import { getCheck, runCheck, type CheckRunPoint } from "../services/api";
 import CheckRunsChart, { type BucketData } from "../components/CheckRunsChart";
+import CheckDurationChart from "../components/CheckDurationChart";
 import { formatDuration, timeAgo } from "../utils/dateUtils";
 
 const STATUS_CONFIG: Record<string, { color: string; icon: React.ReactNode }> = {
@@ -126,6 +127,10 @@ export default function CheckPage() {
                   onBucketClick={handleBucketClick}
                   onRunsLoaded={handleRunsLoaded}
                 />
+              </Box>
+
+              <Box sx={{ mt: 3 }}>
+                <CheckDurationChart checkHashId={check.hashId} />
               </Box>
             </Box>
           )}

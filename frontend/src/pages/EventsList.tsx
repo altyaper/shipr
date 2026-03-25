@@ -257,6 +257,159 @@ function EventCard({ event, eventType }: { event: CheckEvent; eventType: EventTy
   );
 }
 
+function EventFilters({
+  counts,
+  filter,
+  onFilterChange,
+}: {
+  counts: { total: number; failures: number; degradations: number; recoveries: number };
+  filter: StatusFilter;
+  onFilterChange: (f: StatusFilter) => void;
+}) {
+  return (
+    <Box sx={{ display: "flex", gap: 1.5, mb: 2 }}>
+      <Chip
+        icon={<FormatListBulletedIcon />}
+        label={`All ${counts.total}`}
+        variant={filter === "all" ? "filled" : "outlined"}
+        onClick={() => onFilterChange("all")}
+        sx={{
+          fontWeight: 600,
+          ...(filter === "all" && { bgcolor: "action.selected" }),
+        }}
+      />
+      <Chip
+        icon={<ErrorOutlineIcon />}
+        label={`Failures ${counts.failures}`}
+        color="error"
+        variant={filter === "failures" ? "filled" : "outlined"}
+        onClick={() => onFilterChange(filter === "failures" ? "all" : "failures")}
+        sx={{ fontWeight: 600 }}
+      />
+      <Chip
+        icon={<WarningAmberIcon />}
+        label={`Degradations ${counts.degradations}`}
+        color="warning"
+        variant={filter === "degradations" ? "filled" : "outlined"}
+        onClick={() => onFilterChange(filter === "degradations" ? "all" : "degradations")}
+        sx={{ fontWeight: 600 }}
+      />
+      <Chip
+        icon={<CheckCircleOutlineIcon />}
+        label={`Recoveries ${counts.recoveries}`}
+        color="success"
+        variant={filter === "recoveries" ? "filled" : "outlined"}
+        onClick={() => onFilterChange(filter === "recoveries" ? "all" : "recoveries")}
+        sx={{ fontWeight: 600 }}
+      />
+    </Box>
+  );
+}
+
+function EventTimeline({
+  dateGroups,
+  eventTypes,
+}: {
+  dateGroups: DateGroup[];
+  eventTypes: Map<number, EventType>;
+}) {
+  return (
+    <Box>
+      {dateGroups.map((group, groupIdx) => (
+        <Box key={group.key} sx={{ display: "flex" }}>
+          {/* Timeline line */}
+          <Box
+            sx={{
+              display: "flex",
+              justifyContent: "center",
+              width: 24,
+              flexShrink: 0,
+              mr: 2,
+              transform: "translateX(35px)",
+            }}
+          >
+            <Box
+              sx={{
+                width: "1px",
+                height: "100%",
+                bgcolor: groupIdx === 0 && groupIdx === dateGroups.length - 1
+                  ? "transparent"
+                  : "divider",
+                ...(groupIdx === 0 && { mt: "12px" }),
+                ...(groupIdx === dateGroups.length - 1 && { mb: "100%" }),
+              }}
+            />
+          </Box>
+
+          {/* Content column */}
+          <Box sx={{ flex: 1, minWidth: 0, pb: 3 }}>
+            {/* Date header */}
+            <Box
+              sx={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 1,
+                mb: 1.5,
+                bgcolor: "background.default",
+                px: 1.5,
+                py: 0.5,
+                borderRadius: 1,
+                position: "relative",
+                zIndex: 1,
+                left: -12,
+              }}
+            >
+              <CalendarTodayIcon sx={{ fontSize: 14, color: "text.primary" }} />
+              <Typography
+                variant="body2"
+                sx={{ fontWeight: 600, fontSize: 14, color: "text.primary", lineHeight: 1 }}
+              >
+                {group.label}
+              </Typography>
+            </Box>
+
+            {/* Events or empty state */}
+            {group.events.length > 0 ? (
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 3, mt: 1.5, transform: "translateX(-35px)" }}>
+                {group.events.map((event) => (
+                  <EventCard
+                    key={event.id}
+                    event={event}
+                    eventType={eventTypes.get(event.id) ?? "healthy"}
+                  />
+                ))}
+              </Box>
+            ) : (
+              <Typography
+                variant="body2"
+                sx={{ color: "text.disabled", py: 0.5, mt: 1, fontSize: 13 }}
+              >
+                No events
+              </Typography>
+            )}
+          </Box>
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+function EmptyState() {
+  return (
+    <Typography variant="body2" sx={{ color: "text.disabled" }}>
+      No events yet. Run a check to see results here.
+    </Typography>
+  );
+}
+
+function NoFilterMatch() {
+  return (
+    <Typography variant="body2" sx={{ color: "text.disabled", mt: 1 }}>
+      No events match the selected filter.
+    </Typography>
+  );
+}
+
 export default function EventsList() {
   const {
     data,
@@ -353,128 +506,13 @@ export default function EventsList() {
         </Typography>
 
         {noteworthyEvents.length > 0 && (
-          <Box sx={{ display: "flex", gap: 1.5, mb: 2 }}>
-            <Chip
-              icon={<FormatListBulletedIcon />}
-              label={`All ${counts.total}`}
-              variant={filter === "all" ? "filled" : "outlined"}
-              onClick={() => setFilter("all")}
-              sx={{
-                fontWeight: 600,
-                ...(filter === "all" && { bgcolor: "action.selected" }),
-              }}
-            />
-            <Chip
-              icon={<ErrorOutlineIcon />}
-              label={`Failures ${counts.failures}`}
-              color="error"
-              variant={filter === "failures" ? "filled" : "outlined"}
-              onClick={() => setFilter(filter === "failures" ? "all" : "failures")}
-              sx={{ fontWeight: 600 }}
-            />
-            <Chip
-              icon={<WarningAmberIcon />}
-              label={`Degradations ${counts.degradations}`}
-              color="warning"
-              variant={filter === "degradations" ? "filled" : "outlined"}
-              onClick={() => setFilter(filter === "degradations" ? "all" : "degradations")}
-              sx={{ fontWeight: 600 }}
-            />
-            <Chip
-              icon={<CheckCircleOutlineIcon />}
-              label={`Recoveries ${counts.recoveries}`}
-              color="success"
-              variant={filter === "recoveries" ? "filled" : "outlined"}
-              onClick={() => setFilter(filter === "recoveries" ? "all" : "recoveries")}
-              sx={{ fontWeight: 600 }}
-            />
-          </Box>
+          <EventFilters counts={counts} filter={filter} onFilterChange={setFilter} />
         )}
 
-        {!isLoading && events.length === 0 && (
-          <Typography variant="body2" sx={{ color: "text.disabled" }}>
-            No events yet. Run a check to see results here.
-          </Typography>
-        )}
+        {!isLoading && events.length === 0 && <EmptyState />}
 
         {dateGroups.length > 0 && (
-          <Box>
-            {dateGroups.map((group, groupIdx) => (
-              <Box key={group.key} sx={{ display: "flex" }}>
-                {/* Timeline line */}
-                <Box
-                  sx={{
-                    display: "flex",
-                    justifyContent: "center",
-                    width: 24,
-                    flexShrink: 0,
-                    mr: 2,
-                    transform: "translateX(35px)",
-                  }}
-                >
-                  <Box
-                    sx={{
-                      width: "1px",
-                      height: "100%",
-                      bgcolor: groupIdx === 0 && groupIdx === dateGroups.length - 1
-                        ? "transparent"
-                        : "divider",
-                      ...(groupIdx === 0 && { mt: "12px" }),
-                      ...(groupIdx === dateGroups.length - 1 && { mb: "100%" }),
-                    }}
-                  />
-                </Box>
-
-                {/* Content column */}
-                <Box sx={{ flex: 1, minWidth: 0, pb: 3 }}>
-                  {/* Date header */}
-                  <Box
-                    sx={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 1,
-                      mb: 1.5,
-                      bgcolor: "background.default",
-                      px: 1.5,
-                      py: 0.5,
-                      borderRadius: 1,
-                      position: "relative",
-                      zIndex: 1,
-                      left: -12,
-                    }}
-                  >
-                    <CalendarTodayIcon sx={{ fontSize: 14, color: "text.primary" }} />
-                    <Typography
-                      variant="body2"
-                      sx={{ fontWeight: 600, fontSize: 14, color: "text.primary", lineHeight: 1 }}
-                    >
-                      {group.label}
-                    </Typography>
-                  </Box>
-
-                  {/* Events or empty state */}
-                  {group.events.length > 0 ? (
-                    <Box sx={{ display: "flex", flexDirection: "column", gap: 3, mt: 1.5, transform: "translateX(-35px)" }}>
-                      {group.events.map((event) => (
-                        <EventCard
-                          key={event.id}
-                          event={event}
-                          eventType={eventTypes.get(event.id) ?? "healthy"}
-                        />
-                      ))}
-                    </Box>
-                  ) : (
-                    <Typography
-                      variant="body2"
-                      sx={{ color: "text.disabled", py: 0.5, mt: 1, fontSize: 13 }}
-                    >
-                      No events
-                    </Typography>
-                  )}
-                </Box>
-              </Box>
-            ))}
-          </Box>
+          <EventTimeline dateGroups={dateGroups} eventTypes={eventTypes} />
         )}
 
         {/* Scroll sentinel + loading spinner */}
@@ -484,11 +522,7 @@ export default function EventsList() {
           )}
         </Box>
 
-        {noteworthyEvents.length > 0 && filteredEvents.length === 0 && (
-          <Typography variant="body2" sx={{ color: "text.disabled", mt: 1 }}>
-            No events match the selected filter.
-          </Typography>
-        )}
+        {noteworthyEvents.length > 0 && filteredEvents.length === 0 && <NoFilterMatch />}
       </Box>
     </Box>
   );

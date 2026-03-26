@@ -16,6 +16,11 @@ import Tooltip from "@mui/material/Tooltip";
 import Snackbar from "@mui/material/Snackbar";
 import Alert from "@mui/material/Alert";
 import LinearProgress from "@mui/material/LinearProgress";
+import Dialog from "@mui/material/Dialog";
+import DialogTitle from "@mui/material/DialogTitle";
+import DialogContent from "@mui/material/DialogContent";
+import DialogContentText from "@mui/material/DialogContentText";
+import DialogActions from "@mui/material/DialogActions";
 import AddIcon from "@mui/icons-material/Add";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -54,6 +59,9 @@ export default function EnvironmentVariables() {
 
   // Inline edit state
   const [editing, setEditing] = useState<EditState | null>(null);
+
+  // Delete confirmation state
+  const [deleteTarget, setDeleteTarget] = useState<EnvVariable | null>(null);
 
   const [snack, setSnack] = useState<SnackState>({
     open: false,
@@ -135,9 +143,14 @@ export default function EnvironmentVariables() {
     setNewSecretValue("");
   };
 
-  const handleDelete = (v: EnvVariable) => {
-    if (!confirm(`Delete "${v.key}"?`)) return;
-    deleteMutation.mutate(v.hashId);
+  const handleDeleteClick = (v: EnvVariable) => {
+    setDeleteTarget(v);
+  };
+
+  const handleDeleteConfirm = () => {
+    if (!deleteTarget) return;
+    deleteMutation.mutate(deleteTarget.hashId);
+    setDeleteTarget(null);
   };
 
   const handleStartEdit = (v: EnvVariable) => {
@@ -328,7 +341,7 @@ export default function EnvironmentVariables() {
                             <span>
                               <IconButton
                                 size="small"
-                                onClick={() => handleDelete(v)}
+                                onClick={() => handleDeleteClick(v)}
                                 disabled={deleteMutation.isPending}
                               >
                                 <DeleteIcon fontSize="small" />
@@ -504,7 +517,7 @@ export default function EnvironmentVariables() {
                             <span>
                               <IconButton
                                 size="small"
-                                onClick={() => handleDelete(v)}
+                                onClick={() => handleDeleteClick(v)}
                                 disabled={deleteMutation.isPending}
                               >
                                 <DeleteIcon fontSize="small" />
@@ -521,6 +534,32 @@ export default function EnvironmentVariables() {
           </Table>
         </TableContainer>
       </Paper>
+
+      {/* Delete confirmation dialog */}
+      <Dialog
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        slotProps={{ paper: { sx: { bgcolor: "#161b22", backgroundImage: "none" } } }}
+      >
+        <DialogTitle>Delete {deleteTarget?.isSecret ? "secret" : "variable"}</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Are you sure you want to delete{" "}
+            <strong>{deleteTarget?.key}</strong>? This action cannot be undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleteTarget(null)}>Cancel</Button>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={handleDeleteConfirm}
+            disabled={deleteMutation.isPending}
+          >
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {/* Snackbar */}
       <Snackbar

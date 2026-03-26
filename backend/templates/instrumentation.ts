@@ -5,8 +5,20 @@ const __shiprConsole: Array<{ level: string; text: string; timestamp: string }> 
 const __shiprNetwork: Array<{ url: string; method: string; status: number; resourceType: string; durationMs: number }> = [];
 const __shiprNavigations: Array<{ url: string; domainLookupMs: number; connectionMs: number; secureConnectionMs: number; requestMs: number; responseMs: number; fcpMs: number | null; lcpMs: number | null; domContentLoadedMs: number | null; loadedMs: number | null }> = [];
 const __shiprReqTimings = new Map<string, number>();
+let __shiprScreenshotIndex = 0;
 
 test.beforeEach(async ({ page }) => {
+  // Wrap page.screenshot() to auto-save when no path is provided
+  const __origScreenshot = page.screenshot.bind(page);
+  page.screenshot = async (options?: any) => {
+    const buffer = await __origScreenshot(options);
+    if (!options?.path) {
+      __shiprScreenshotIndex++;
+      const autoPath = `/app/tests/screenshot-${__shiprScreenshotIndex}.png`;
+      __shiprFs.writeFileSync(autoPath, buffer);
+    }
+    return buffer;
+  };
   // Inject Web Vitals observers before any navigation so they capture FCP and LCP
   await page.addInitScript(() => {
     (window as any).__shiprFcp = null;

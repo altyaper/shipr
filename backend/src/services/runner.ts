@@ -16,6 +16,7 @@ import type {
   PlaywrightTestReport,
   ReportScreenshot,
   TestStep,
+  TestResult,
   ConsoleEntry,
   NetworkEntry,
   NavigationEntry,
@@ -59,14 +60,25 @@ function transformSteps(raw: any[]): TestStep[] {
   }));
 }
 
+function normalizeResultStatus(
+  status: string,
+): "passed" | "failed" | "timedOut" | "skipped" {
+  if (["passed", "failed", "timedOut", "skipped"].includes(status)) {
+    return status as "passed" | "failed" | "timedOut" | "skipped";
+  }
+  return status === "interrupted" ? "failed" : "skipped";
+}
+
 /**
  * Transforms a raw Playwright JSON report into a normalised {@link PlaywrightTestReport}.
  *
  * Walks the nested suite/spec/test tree, flattens describe-block hierarchies into
  * titled suites, and maps each test result to a consistent status enum.
+ * Preserves all retry attempts in the `results` array.
  */
-function transformPlaywrightReport(raw: any): PlaywrightTestReport {
+function transformPlaywrightReport(raw: any): { report: PlaywrightTestReport; retryCount: number } {
   const suites: PlaywrightTestReport["suites"] = [];
+  let maxRetryCount = 0;
 
   function collectFromSuite(suite: any, parentTitle: string): void {
     const title = parentTitle
@@ -79,18 +91,12 @@ function transformPlaywrightReport(raw: any): PlaywrightTestReport {
         specs: suite.specs.map((spec: any) => ({
           title: spec.title ?? "",
           tests: (spec.tests ?? []).map((test: any) => {
-            // Take the last result (final retry)
-            const result = test.results?.[test.results.length - 1];
-            const status: string = result?.status ?? "skipped";
-            return {
-              title: test.title ?? spec.title ?? "",
-              status: (["passed", "failed", "timedOut", "skipped"].includes(
-                status,
-              )
-                ? status
-                : status === "interrupted"
-                  ? "failed"
-                  : "skipped") as "passed" | "failed" | "timedOut" | "skipped",
+            const rawResults: any[] = test.results ?? [];
+            const retryCount = Math.max(0, rawResults.length - 1);
+            if (retryCount > maxRetryCount) maxRetryCount = retryCount;
+
+            const results: TestResult[] = rawResults.map((result: any) => ({
+              status: normalizeResultStatus(result?.status ?? "skipped"),
               duration: result?.duration ?? 0,
               error: result?.error
                 ? {
@@ -99,6 +105,17 @@ function transformPlaywrightReport(raw: any): PlaywrightTestReport {
                   }
                 : undefined,
               steps: transformSteps(result?.steps ?? []),
+            }));
+
+            // Final status is from the last result
+            const lastResult = results[results.length - 1];
+            const finalStatus = lastResult?.status ?? "skipped";
+
+            return {
+              title: test.title ?? spec.title ?? "",
+              status: finalStatus,
+              retryCount,
+              results,
             };
           }),
         })),
@@ -115,7 +132,7 @@ function transformPlaywrightReport(raw: any): PlaywrightTestReport {
     collectFromSuite(suite, "");
   }
 
-  return { suites, screenshots: [] };
+  return { report: { suites, screenshots: [] }, retryCount: maxRetryCount };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -262,11 +279,14 @@ export function executePlaywrightJobAsync(
     child.on("close", async (code) => {
       // Parse JSON report and collect screenshots before cleaning up tmp dir
       let report: PlaywrightTestReport | undefined;
+      let retryCount = 0;
       try {
         const reportPath = path.join(tmpDir, "report.json");
         if (fs.existsSync(reportPath)) {
           const raw = JSON.parse(fs.readFileSync(reportPath, "utf-8"));
-          report = transformPlaywrightReport(raw);
+          const transformed = transformPlaywrightReport(raw);
+          report = transformed.report;
+          retryCount = transformed.retryCount;
         }
       } catch (e) {
         console.error("[runner] Failed to parse Playwright JSON report:", e);
@@ -323,6 +343,7 @@ export function executePlaywrightJobAsync(
             traces.network,
             traces.navigations,
             [],
+            retryCount,
           )
             .then(() => evaluateAlert(checkHashId))
             .catch((err) =>
@@ -376,6 +397,7 @@ export function executePlaywrightJobAsync(
             traces.network,
             traces.navigations,
             degradationReasons,
+            retryCount,
           )
             .then(() => evaluateAlert(checkHashId))
             .catch((err) =>
@@ -417,6 +439,7 @@ export function executePlaywrightJobAsync(
           undefined,
           undefined,
           [],
+          0,
         )
           .then(() => evaluateAlert(checkHashId))
           .catch((e) =>

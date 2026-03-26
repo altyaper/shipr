@@ -31,7 +31,7 @@ import SkipNextIcon from "@mui/icons-material/SkipNext";
 import TimerOffIcon from "@mui/icons-material/TimerOff";
 import Editor, { type BeforeMount } from "@monaco-editor/react";
 import { useQuery } from "@tanstack/react-query";
-import { getEvent, getCheck, type NavigationEntry, type TestStep } from "../services/api";
+import { getEvent, getCheck, type NavigationEntry, type TestStep, type TestResult } from "../services/api";
 import { formatDuration } from "../utils/dateUtils";
 import PLAYWRIGHT_TYPES from "../types/playwright.d.ts?raw";
 import NODE_TYPES from "../types/node.d.ts?raw";
@@ -240,6 +240,7 @@ export default function EventDetail() {
   const hashId = window.location.pathname.split("/events/")[1];
   const [configOpen, setConfigOpen] = useState(false);
   const [activeTab, setActiveTab] = useState(0);
+  const [retryAttemptTab, setRetryAttemptTab] = useState<Record<string, number>>({});
 
   // Console filters
   const [consoleFilter, setConsoleFilter] = useState("");
@@ -984,9 +985,15 @@ export default function EventDetail() {
                       </Box>
                       {suite.specs.map((spec, spi) =>
                         spec.tests.map((test, ti) => {
-                          const beforeHooks = test.steps.filter((s) => s.category === "hook" && /before/i.test(s.title));
-                          const afterHooks = test.steps.filter((s) => s.category === "hook" && /after/i.test(s.title));
-                          const testSteps = test.steps.filter((s) => s.category !== "hook");
+                          const testKey = `${si}-${spi}-${ti}`;
+                          const hasRetries = test.retryCount > 0 && test.results && test.results.length > 1;
+                          const selectedAttempt = retryAttemptTab[testKey] ?? (test.results ? test.results.length - 1 : 0);
+                          const currentResult: TestResult | undefined = test.results?.[selectedAttempt];
+                          const steps = currentResult?.steps ?? [];
+                          const beforeHooks = steps.filter((s) => s.category === "hook" && /before/i.test(s.title));
+                          const afterHooks = steps.filter((s) => s.category === "hook" && /after/i.test(s.title));
+                          const testSteps = steps.filter((s) => s.category !== "hook");
+                          const resultError = currentResult?.error;
                           return (
                             <Box key={`${spi}-${ti}`} sx={{ borderBottom: 1, borderColor: "divider" }}>
                               {/* Test header */}
@@ -1018,31 +1025,69 @@ export default function EventDetail() {
                                       : "text.secondary",
                                   }}
                                 />
-                                <Typography variant="caption" sx={{ color: "text.disabled", fontFamily: "monospace", fontSize: 11, flexShrink: 0 }}>
-                                  {formatStepDuration(test.duration)}
-                                </Typography>
+                                {currentResult && (
+                                  <Typography variant="caption" sx={{ color: "text.disabled", fontFamily: "monospace", fontSize: 11, flexShrink: 0 }}>
+                                    {formatStepDuration(currentResult.duration)}
+                                  </Typography>
+                                )}
                               </Box>
+                              {/* Retry attempt tabs */}
+                              {hasRetries && (
+                                <Box sx={{ px: 3, pb: 1 }}>
+                                  <Tabs
+                                    value={selectedAttempt}
+                                    onChange={(_, v) => setRetryAttemptTab((prev) => ({ ...prev, [testKey]: v }))}
+                                    sx={{
+                                      minHeight: 32,
+                                      "& .MuiTab-root": {
+                                        textTransform: "none",
+                                        fontWeight: 600,
+                                        fontSize: 11,
+                                        fontFamily: "monospace",
+                                        minHeight: 32,
+                                        py: 0,
+                                        px: 1.5,
+                                        color: "text.secondary",
+                                        "&.Mui-selected": { color: "text.primary" },
+                                      },
+                                      "& .MuiTabs-indicator": { bgcolor: "success.main", height: 2 },
+                                    }}
+                                  >
+                                    {test.results.map((r, ri) => (
+                                      <Tab
+                                        key={ri}
+                                        label={`Attempt ${ri + 1} (${r.status})`}
+                                        sx={{
+                                          color: r.status === "passed" ? "#3fb950 !important"
+                                            : r.status === "failed" ? "#f85149 !important"
+                                            : undefined,
+                                        }}
+                                      />
+                                    ))}
+                                  </Tabs>
+                                </Box>
+                              )}
                               {/* Steps tree */}
                               <Box sx={{ pb: 1.5 }}>
                                 {beforeHooks.map((hook, hi) => (
                                   <StepRow key={`bh-${hi}`} step={hook} depth={0} />
                                 ))}
-                                {testSteps.map((step, si) => (
-                                  <StepRow key={`ts-${si}`} step={step} depth={0} />
+                                {testSteps.map((step, stepi) => (
+                                  <StepRow key={`ts-${stepi}`} step={step} depth={0} />
                                 ))}
                                 {afterHooks.map((hook, hi) => (
                                   <StepRow key={`ah-${hi}`} step={hook} depth={0} />
                                 ))}
                               </Box>
                               {/* Test-level error */}
-                              {test.error && (
+                              {resultError && (
                                 <Box sx={{ mx: 3, mb: 1.5, bgcolor: "rgba(248,81,73,0.08)", border: 1, borderColor: "rgba(248,81,73,0.3)", borderRadius: 1, p: 2 }}>
                                   <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 12, color: "#f85149", whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
-                                    {test.error.message}
+                                    {resultError.message}
                                   </Typography>
-                                  {test.error.stack && (
+                                  {resultError.stack && (
                                     <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 11, color: "text.disabled", whiteSpace: "pre-wrap", wordBreak: "break-all", mt: 1 }}>
-                                      {test.error.stack}
+                                      {resultError.stack}
                                     </Typography>
                                   )}
                                 </Box>

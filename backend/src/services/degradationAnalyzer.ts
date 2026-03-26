@@ -93,13 +93,15 @@ export function analyzeCheckRun(
     for (const suite of report.suites) {
       for (const spec of suite.specs) {
         for (const test of spec.tests) {
-          if (test.duration > t.maxStepDurationMs) {
+          const lastResult = test.results?.[test.results.length - 1];
+          const duration = lastResult?.duration ?? 0;
+          if (duration > t.maxStepDurationMs) {
             reasons.push({
               metric: "slow_test_step",
-              actualValue: test.duration,
+              actualValue: duration,
               threshold: t.maxStepDurationMs,
               severity: "warning",
-              message: `Test step "${test.title}" took ${(test.duration / 1000).toFixed(1)}s, exceeds threshold of ${(t.maxStepDurationMs / 1000).toFixed(1)}s`,
+              message: `Test step "${test.title}" took ${(duration / 1000).toFixed(1)}s, exceeds threshold of ${(t.maxStepDurationMs / 1000).toFixed(1)}s`,
             });
           }
         }

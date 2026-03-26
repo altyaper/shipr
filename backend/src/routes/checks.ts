@@ -82,6 +82,7 @@ router.get("/events", async (req: Request, res: Response) => {
         durationMs: e.durationMs,
         logs: e.logs,
         degradationReasons: e.degradationReasons,
+        retryCount: e.retryCount,
         createdAt: e.createdAt.toISOString(),
       })),
     );
@@ -116,6 +117,7 @@ router.get("/events/:hashId", async (req: Request, res: Response) => {
       networkLogs: event.networkLogs,
       navigations: event.navigations,
       degradationReasons: event.degradationReasons,
+      retryCount: event.retryCount,
       createdAt: event.createdAt.toISOString(),
     });
   } catch (err) {
@@ -315,6 +317,7 @@ router.get("/checks/:hashId/runs", async (req: Request, res: Response) => {
         hashId: r.hashId,
         status: r.status,
         durationMs: r.durationMs,
+        retryCount: r.retryCount,
         createdAt: r.createdAt.toISOString(),
       })),
     );

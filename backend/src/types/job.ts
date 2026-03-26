@@ -13,6 +13,13 @@ export interface ReportScreenshot {
   body: string; // base64 data URI
 }
 
+export interface TestResult {
+  status: "passed" | "failed" | "timedOut" | "skipped";
+  duration: number;
+  error?: { message: string; stack?: string };
+  steps: TestStep[];
+}
+
 export interface PlaywrightTestReport {
   suites: Array<{
     title: string;
@@ -21,9 +28,8 @@ export interface PlaywrightTestReport {
       tests: Array<{
         title: string;
         status: "passed" | "failed" | "timedOut" | "skipped";
-        duration: number;
-        error?: { message: string; stack?: string };
-        steps: TestStep[];
+        retryCount: number;
+        results: TestResult[];
       }>;
     }>;
   }>;

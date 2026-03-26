@@ -14,6 +14,7 @@ export class CheckRun extends Model {
   declare networkLogs: NetworkEntry[] | null;
   declare navigations: NavigationEntry[] | null;
   declare degradationReasons: DegradationEvent[] | null;
+  declare retryCount: number;
   declare createdAt: Date;
 }
 
@@ -76,6 +77,12 @@ export function initCheckRun(sequelize: Sequelize): typeof CheckRun {
         type: DataTypes.JSONB,
         allowNull: true,
         field: "degradation_reasons",
+      },
+      retryCount: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 0,
+        field: "retry_count",
       },
     },
     {

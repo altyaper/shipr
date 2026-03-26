@@ -81,6 +81,7 @@ export interface CheckRun {
   checkHashId: string;
   status: string;
   durationMs: number | null;
+  retryCount?: number;
   logs?: string;
   report?: PlaywrightTestReport;
   consoleLogs?: ConsoleEntry[];

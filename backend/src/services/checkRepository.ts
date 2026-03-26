@@ -223,6 +223,7 @@ export async function recordCheckRun(
   networkLogs?: NetworkEntry[],
   navigations?: NavigationEntry[],
   degradationReasons?: DegradationEvent[],
+  retryCount?: number,
 ): Promise<void> {
   const hashId = generateHashId();
   await CheckRunModel.create({
@@ -236,6 +237,7 @@ export async function recordCheckRun(
     networkLogs: sanitizeJsonb(networkLogs),
     navigations: sanitizeJsonb(navigations),
     degradationReasons: sanitizeJsonb(degradationReasons) ?? null,
+    retryCount: retryCount ?? 0,
   });
 }
 
@@ -329,6 +331,7 @@ export interface CheckEvent {
   networkLogs: NetworkEntry[] | null;
   navigations: NavigationEntry[] | null;
   degradationReasons: DegradationEvent[] | null;
+  retryCount: number;
   createdAt: Date;
 }
 
@@ -342,6 +345,7 @@ export async function getEvents(limit = 100, offset = 0): Promise<CheckEvent[]> 
     status: string;
     duration_ms: number | null;
     logs: string | null;
+    retry_count: number;
     created_at: Date;
   }>(
     `SELECT cr.id,
@@ -352,6 +356,7 @@ export async function getEvents(limit = 100, offset = 0): Promise<CheckEvent[]> 
             cr.status,
             cr.duration_ms,
             cr.logs,
+            cr.retry_count,
             cr.created_at
      FROM check_runs cr
      JOIN checks c ON c.hash_id = cr.check_hash_id
@@ -374,6 +379,7 @@ export async function getEvents(limit = 100, offset = 0): Promise<CheckEvent[]> 
     networkLogs: null,
     navigations: null,
     degradationReasons: null,
+    retryCount: r.retry_count ?? 0,
     createdAt: r.created_at,
   }));
 }
@@ -393,6 +399,7 @@ export async function getEventByHashId(hashId: string): Promise<CheckEvent | nul
     network_logs: NetworkEntry[] | null;
     navigations: NavigationEntry[] | null;
     degradation_reasons: DegradationEvent[] | null;
+    retry_count: number;
     created_at: Date;
   }>(
     `SELECT cr.id,
@@ -408,6 +415,7 @@ export async function getEventByHashId(hashId: string): Promise<CheckEvent | nul
             cr.network_logs,
             cr.navigations,
             cr.degradation_reasons,
+            cr.retry_count,
             cr.created_at
      FROM check_runs cr
      JOIN checks c ON c.hash_id = cr.check_hash_id
@@ -433,6 +441,7 @@ export async function getEventByHashId(hashId: string): Promise<CheckEvent | nul
     networkLogs: r.network_logs,
     navigations: r.navigations,
     degradationReasons: r.degradation_reasons,
+    retryCount: r.retry_count ?? 0,
     createdAt: r.created_at,
   };
 }
@@ -442,6 +451,7 @@ export interface CheckRunSummary {
   status: string;
   createdAt: Date;
   durationMs: number | null;
+  retryCount: number;
 }
 
 export async function getCheckRuns(
@@ -450,13 +460,13 @@ export async function getCheckRuns(
   until?: Date,
 ): Promise<CheckRunSummary[]> {
   const query = until
-    ? `SELECT hash_id, status, created_at, duration_ms
+    ? `SELECT hash_id, status, created_at, duration_ms, retry_count
        FROM check_runs
        WHERE check_hash_id = :checkHashId
          AND created_at >= :since
          AND created_at <= :until
        ORDER BY created_at ASC`
-    : `SELECT hash_id, status, created_at, duration_ms
+    : `SELECT hash_id, status, created_at, duration_ms, retry_count
        FROM check_runs
        WHERE check_hash_id = :checkHashId
          AND created_at >= :since
@@ -473,6 +483,7 @@ export async function getCheckRuns(
     status: string;
     created_at: Date;
     duration_ms: number | null;
+    retry_count: number;
   }>(query, { replacements, type: QueryTypes.SELECT });
 
   return rows.map((r) => ({
@@ -480,6 +491,7 @@ export async function getCheckRuns(
     status: normalizeStatus(r.status),
     createdAt: r.created_at,
     durationMs: r.duration_ms,
+    retryCount: r.retry_count ?? 0,
   }));
 }
 

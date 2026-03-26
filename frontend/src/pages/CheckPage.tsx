@@ -14,6 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import { getCheck, runCheck, type CheckRunPoint } from "../services/api";
 import CheckRunsChart, { type BucketData } from "../components/CheckRunsChart";
+import CheckMetricsSummary from "../components/CheckMetricsSummary";
 import CheckDurationChart from "../components/CheckDurationChart";
 import LoadingMetricsChart from "../components/LoadingMetricsChart";
 import ErrorCountsChart from "../components/ErrorCountsChart";
@@ -120,6 +121,10 @@ export default function CheckPage() {
                     Schedule check now
                   </Button>
                 </Box>
+              </Box>
+
+              <Box sx={{ mt: 3 }}>
+                <CheckMetricsSummary runs={allRuns} />
               </Box>
 
               <Box sx={{ mt: 3 }}>

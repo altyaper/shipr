@@ -9,6 +9,7 @@ import Alerts from "./pages/Alerts";
 import NewAlertChannel from "./pages/NewAlertChannel";
 import EmailChannelSetup from "./pages/EmailChannelSetup";
 import WebhookChannelSetup from "./pages/WebhookChannelSetup";
+import EnvironmentVariables from "./pages/EnvironmentVariables";
 
 export const router = createBrowserRouter([
   {
@@ -27,6 +28,7 @@ export const router = createBrowserRouter([
       { path: "alerts/channels/new/webhook", element: <WebhookChannelSetup /> },
       { path: "alerts/channels/:hashId/edit/email", element: <EmailChannelSetup /> },
       { path: "alerts/channels/:hashId/edit/webhook", element: <WebhookChannelSetup /> },
+      { path: "env-variables", element: <EnvironmentVariables /> },
     ],
   },
 ]);

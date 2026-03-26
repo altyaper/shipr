@@ -15,6 +15,7 @@ import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
 import ListAltIcon from "@mui/icons-material/ListAlt";
 import NotificationsIcon from "@mui/icons-material/Notifications";
+import SettingsIcon from "@mui/icons-material/Settings";
 import AddIcon from "@mui/icons-material/Add";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
@@ -24,27 +25,48 @@ const STORAGE_KEY = "shipr-sidebar-collapsed";
 const EXPANDED_WIDTH = 220;
 const COLLAPSED_WIDTH = 64;
 
-const NAV_ITEMS = [
+const NAV_SECTIONS = [
   {
-    label: "Checks",
-    icon: <FactCheckIcon />,
-    path: "/",
-    isActive: (pathname: string) =>
-      pathname === "/" ||
-      pathname.startsWith("/checks") ||
-      pathname === "/playground",
+    section: "Detect",
+    items: [
+      {
+        label: "Checks",
+        icon: <FactCheckIcon />,
+        path: "/",
+        isActive: (pathname: string) =>
+          pathname === "/" ||
+          pathname.startsWith("/checks") ||
+          pathname === "/playground",
+      },
+      {
+        label: "Events",
+        icon: <ListAltIcon />,
+        path: "/events",
+        isActive: (pathname: string) => pathname.startsWith("/events"),
+      },
+    ],
   },
   {
-    label: "Events",
-    icon: <ListAltIcon />,
-    path: "/events",
-    isActive: (pathname: string) => pathname.startsWith("/events"),
+    section: "Communicate",
+    items: [
+      {
+        label: "Alerts",
+        icon: <NotificationsIcon />,
+        path: "/alerts",
+        isActive: (pathname: string) => pathname.startsWith("/alerts"),
+      },
+    ],
   },
   {
-    label: "Alerts",
-    icon: <NotificationsIcon />,
-    path: "/alerts",
-    isActive: (pathname: string) => pathname.startsWith("/alerts"),
+    section: "Configuration",
+    items: [
+      {
+        label: "Environment Variables",
+        icon: <SettingsIcon />,
+        path: "/env-variables",
+        isActive: (pathname: string) => pathname.startsWith("/env-variables"),
+      },
+    ],
   },
 ];
 
@@ -112,55 +134,75 @@ export default function Layout() {
 
         {/* Nav items */}
         <List sx={{ flex: 1, py: 1 }}>
-          {NAV_ITEMS.map((item) => {
-            const active = item.isActive(location.pathname);
-            const button = (
-              <ListItemButton
-                key={item.label}
-                onClick={() => navigate(item.path)}
-                selected={active}
-                sx={{
-                  mx: 1,
-                  borderRadius: 1,
-                  mb: 0.5,
-                  px: collapsed ? 0 : 2,
-                  justifyContent: collapsed ? "center" : "flex-start",
-                  "&.Mui-selected": {
-                    bgcolor: "rgba(63,185,80,0.15)",
-                    "&:hover": { bgcolor: "rgba(63,185,80,0.22)" },
-                  },
-                }}
-              >
-                <ListItemIcon
+          {NAV_SECTIONS.map(({ section, items }) => (
+            <Box key={section} sx={{ mb: 1 }}>
+              {!collapsed && (
+                <Typography
+                  variant="overline"
                   sx={{
-                    minWidth: collapsed ? 0 : 36,
-                    color: active ? "success.main" : "text.secondary",
-                    justifyContent: "center",
+                    px: 2,
+                    py: 0.5,
+                    display: "block",
+                    color: "text.disabled",
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: 1,
                   }}
                 >
-                  {item.icon}
-                </ListItemIcon>
-                {!collapsed && (
-                  <ListItemText
-                    primary={item.label}
-                    primaryTypographyProps={{
-                      fontWeight: 600,
-                      fontSize: 14,
-                      color: active ? "success.main" : "text.secondary",
+                  {section}
+                </Typography>
+              )}
+              {items.map((item) => {
+                const active = item.isActive(location.pathname);
+                const button = (
+                  <ListItemButton
+                    key={item.label}
+                    onClick={() => navigate(item.path)}
+                    selected={active}
+                    sx={{
+                      mx: 1,
+                      borderRadius: 1,
+                      mb: 0.5,
+                      px: collapsed ? 0 : 2,
+                      justifyContent: collapsed ? "center" : "flex-start",
+                      "&.Mui-selected": {
+                        bgcolor: "rgba(63,185,80,0.15)",
+                        "&:hover": { bgcolor: "rgba(63,185,80,0.22)" },
+                      },
                     }}
-                  />
-                )}
-              </ListItemButton>
-            );
+                  >
+                    <ListItemIcon
+                      sx={{
+                        minWidth: collapsed ? 0 : 36,
+                        color: active ? "success.main" : "text.secondary",
+                        justifyContent: "center",
+                      }}
+                    >
+                      {item.icon}
+                    </ListItemIcon>
+                    {!collapsed && (
+                      <ListItemText
+                        primary={item.label}
+                        primaryTypographyProps={{
+                          fontWeight: 600,
+                          fontSize: 14,
+                          color: active ? "success.main" : "text.secondary",
+                        }}
+                      />
+                    )}
+                  </ListItemButton>
+                );
 
-            return collapsed ? (
-              <Tooltip key={item.label} title={item.label} placement="right">
-                {button}
-              </Tooltip>
-            ) : (
-              button
-            );
-          })}
+                return collapsed ? (
+                  <Tooltip key={item.label} title={item.label} placement="right">
+                    {button}
+                  </Tooltip>
+                ) : (
+                  button
+                );
+              })}
+            </Box>
+          ))}
         </List>
 
         {/* Collapse toggle */}

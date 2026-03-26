@@ -36,7 +36,7 @@ import InputLabel from "@mui/material/InputLabel";
 import { useQuery } from "@tanstack/react-query";
 import { useRunCheck } from "../hooks/useRunCheck";
 import { useSaveCheck } from "../hooks/useSaveCheck";
-import { getCheck, listAlertChannels, type AlertPolicy } from "../services/api";
+import { getCheck, listAlertChannels, listEnvVariables, type AlertPolicy } from "../services/api";
 
 interface SnackState {
   open: boolean;
@@ -85,6 +85,12 @@ export default function Playground() {
     queryKey: ["alertChannels"],
     queryFn: listAlertChannels,
   });
+
+  const { data: envVars = [] } = useQuery({
+    queryKey: ["env-variables"],
+    queryFn: listEnvVariables,
+  });
+  const envVarKeys = envVars.map((v) => v.key);
 
   // Auto-open test report when results arrive
   useEffect(() => {
@@ -535,7 +541,7 @@ export default function Playground() {
                 minWidth: 0,
               }}
             >
-              <ScriptEditor value={script} onChange={setScript} disabled={busy || loading} />
+              <ScriptEditor value={script} onChange={setScript} disabled={busy || loading} envVarKeys={envVarKeys} />
             </Paper>
           </Box>
         </Box>

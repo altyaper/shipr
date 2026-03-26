@@ -387,3 +387,43 @@ export async function testEmail(to: string): Promise<{ ok: boolean; message: str
   const { data } = await client.post<{ ok: boolean; message: string }>("/test-email", { to });
   return data;
 }
+
+// --- Environment Variables ---
+
+export interface EnvVariable {
+  hashId: string;
+  key: string;
+  value: string | null;
+  isSecret: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function listEnvVariables(): Promise<EnvVariable[]> {
+  const { data } = await client.get<EnvVariable[]>("/env-variables");
+  return data;
+}
+
+export async function createEnvVariable(payload: {
+  key: string;
+  value: string;
+  isSecret: boolean;
+}): Promise<EnvVariable> {
+  const { data } = await client.post<EnvVariable>("/env-variables", payload);
+  return data;
+}
+
+export async function updateEnvVariable(
+  hashId: string,
+  payload: { key: string; value?: string },
+): Promise<EnvVariable> {
+  const { data } = await client.put<EnvVariable>(
+    `/env-variables/${hashId}`,
+    payload,
+  );
+  return data;
+}
+
+export async function deleteEnvVariable(hashId: string): Promise<void> {
+  await client.delete(`/env-variables/${hashId}`);
+}

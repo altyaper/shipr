@@ -3,7 +3,11 @@ import fs from "fs";
 import path from "path";
 import os from "os";
 import { updateJob } from "./jobStore";
-import { updateRunStatus, recordCheckRun, getCheckByHashId } from "./checkRepository";
+import {
+  updateRunStatus,
+  recordCheckRun,
+  getCheckByHashId,
+} from "./checkRepository";
 import { evaluateAlert } from "./alertService";
 import { analyzeCheckRun } from "./degradationAnalyzer";
 import jobEvents from "./jobEvents";
@@ -17,6 +21,8 @@ import type {
   NavigationEntry,
 } from "../types/job";
 import { stripAnsi } from "../utils/stripAnsi";
+import { getAllEnvVariables } from "./envVariableRepository";
+import { decrypt } from "../utils/crypto";
 
 const DOCKER_IMAGE = "artprod.dev.bloomberg.com/ds/playwright:1.52";
 const CONTAINER_WORK_DIR = "/app/tests";
@@ -183,7 +189,7 @@ export function executePlaywrightJobAsync(
   environment: string,
   checkHashId?: string,
 ): Promise<void> {
-  return new Promise((resolve, reject) => {
+  return new Promise(async (resolve, reject) => {
     const initialLogs = `[Shipr] Starting check in "${environment}" environment...\n`;
     updateJob(jobId, { status: "running", logs: initialLogs });
     emitUpdate({ jobId, status: "running", logs: initialLogs });
@@ -198,6 +204,18 @@ export function executePlaywrightJobAsync(
     );
 
     const startTime = Date.now();
+
+    // Fetch user-defined environment variables and secrets
+    const envFlags: string[] = [];
+    try {
+      const envVars = await getAllEnvVariables();
+      for (const v of envVars) {
+        const val = v.isSecret ? decrypt(v.value) : v.value;
+        envFlags.push("-e", `${v.key}=${val}`);
+      }
+    } catch (err) {
+      console.error("[runner] Failed to fetch environment variables:", err);
+    }
 
     const child = spawn(
       "docker",
@@ -214,6 +232,7 @@ export function executePlaywrightJobAsync(
         "CI=true",
         `-e`,
         `PLAYWRIGHT_JSON_OUTPUT_NAME=${CONTAINER_WORK_DIR}/report.json`,
+        ...envFlags,
         DOCKER_IMAGE,
         "npx",
         "playwright",
@@ -313,7 +332,8 @@ export function executePlaywrightJobAsync(
       } else {
         // code === 0: analyze for degradation
         let status: "healthy" | "degraded" = "healthy";
-        let degradationReasons: import("../types/check").DegradationEvent[] = [];
+        let degradationReasons: import("../types/check").DegradationEvent[] =
+          [];
 
         if (checkHashId) {
           try {

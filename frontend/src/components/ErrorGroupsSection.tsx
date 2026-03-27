@@ -42,9 +42,10 @@ const CATEGORY_CONFIG: Record<ErrorCategory, { label: string; color: string; bgc
 
 interface ErrorGroupsSectionProps {
   checkHashId: string;
+  onSelectGroup?: (group: TestErrorGroupRecord) => void;
 }
 
-export default function ErrorGroupsSection({ checkHashId }: ErrorGroupsSectionProps) {
+export default function ErrorGroupsSection({ checkHashId, onSelectGroup }: ErrorGroupsSectionProps) {
   const queryClient = useQueryClient();
 
   const { data: groups, isLoading } = useQuery({
@@ -131,6 +132,7 @@ export default function ErrorGroupsSection({ checkHashId }: ErrorGroupsSectionPr
                   row={row}
                   onArchive={() => archiveMutation.mutate(row.hashId)}
                   onDelete={() => deleteMutation.mutate(row.hashId)}
+                  onClick={() => onSelectGroup?.(row)}
                 />
               ))}
             </TableBody>
@@ -145,15 +147,20 @@ function ErrorGroupRow({
   row,
   onArchive,
   onDelete,
+  onClick,
 }: {
   row: TestErrorGroupRecord;
   onArchive: () => void;
   onDelete: () => void;
+  onClick: () => void;
 }) {
   const cat = CATEGORY_CONFIG[row.errorCategory] ?? CATEGORY_CONFIG.other;
 
   return (
-    <TableRow sx={{ "&:last-child td": { borderBottom: 0 } }}>
+    <TableRow
+      onClick={onClick}
+      sx={{ "&:last-child td": { borderBottom: 0 }, cursor: "pointer", "&:hover": { bgcolor: "rgba(255,255,255,0.03)" } }}
+    >
       <TableCell
         sx={{
           maxWidth: 400,
@@ -208,12 +215,12 @@ function ErrorGroupRow({
       </TableCell>
       <TableCell align="right" sx={{ borderColor: "divider", whiteSpace: "nowrap" }}>
         <Tooltip title="Archive">
-          <IconButton size="small" onClick={onArchive} sx={{ color: "text.secondary" }}>
+          <IconButton size="small" onClick={(e) => { e.stopPropagation(); onArchive(); }} sx={{ color: "text.secondary" }}>
             <ArchiveOutlinedIcon sx={{ fontSize: 18 }} />
           </IconButton>
         </Tooltip>
         <Tooltip title="Delete">
-          <IconButton size="small" onClick={onDelete} sx={{ color: "text.secondary" }}>
+          <IconButton size="small" onClick={(e) => { e.stopPropagation(); onDelete(); }} sx={{ color: "text.secondary" }}>
             <DeleteOutlineIcon sx={{ fontSize: 18 }} />
           </IconButton>
         </Tooltip>

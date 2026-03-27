@@ -5,6 +5,11 @@ import { Check as CheckModel, CheckRun as CheckRunModel, Tag as TagModel, TestEr
 import type { Check, CheckRun, AlertPolicy, CheckAlertConfig, DegradationThresholds, DegradationEvent } from "../types/check";
 import type { PlaywrightTestReport, ConsoleEntry, NetworkEntry, NavigationEntry } from "../types/job";
 import { normalizeStatus } from "./degradationAnalyzer";
+import {
+  normalizeErrorMessage,
+  findBestMatch,
+  type ErrorGroupCandidate,
+} from "../utils/errorNormalizer";
 
 function generateHashId(): string {
   return uuidv4();
@@ -335,23 +340,64 @@ async function upsertTestErrors(
 
   const ts = createdAt.toISOString();
 
+  // Fetch existing groups for this check to use as fuzzy-match candidates
+  const existingRows = await sequelize.query<{
+    hash_id: string;
+    message: string;
+  }>(
+    `SELECT hash_id, message FROM test_error_groups
+     WHERE check_hash_id = :checkHashId`,
+    { replacements: { checkHashId }, type: QueryTypes.SELECT },
+  );
+
+  const candidates: ErrorGroupCandidate[] = existingRows.map((r) => ({
+    hashId: r.hash_id,
+    message: r.message,
+    normalizedMessage: normalizeErrorMessage(r.message),
+  }));
+
   for (const message of messages) {
-    const hashId = generateHashId();
     const errorCategory = classifyError(message);
-    await sequelize.query(
-      `INSERT INTO test_error_groups (hash_id, check_hash_id, message, first_seen, last_seen, event_count, error_category, status, created_at, updated_at)
-       VALUES (:hashId, :checkHashId, :message, :ts, :ts, 1, :errorCategory, 'active', NOW(), NOW())
-       ON CONFLICT (check_hash_id, md5(message))
-       DO UPDATE SET last_seen = :ts,
-                     event_count = test_error_groups.event_count + 1,
-                     error_category = :errorCategory,
-                     status = 'active',
-                     updated_at = NOW()`,
-      {
-        replacements: { hashId, checkHashId, message, ts, errorCategory },
-        type: QueryTypes.INSERT,
-      },
-    );
+    const normalizedMessage = normalizeErrorMessage(message);
+    const match = findBestMatch(normalizedMessage, candidates, 0.8);
+
+    if (match) {
+      // Update existing group (bump count, refresh last_seen, reactivate if archived)
+      await sequelize.query(
+        `UPDATE test_error_groups
+         SET last_seen = :ts,
+             event_count = event_count + 1,
+             error_category = :errorCategory,
+             status = 'active',
+             updated_at = NOW()
+         WHERE hash_id = :groupHashId`,
+        {
+          replacements: { ts, errorCategory, groupHashId: match.hashId },
+          type: QueryTypes.UPDATE,
+        },
+      );
+    } else {
+      // Insert new group
+      const hashId = generateHashId();
+      await sequelize.query(
+        `INSERT INTO test_error_groups (hash_id, check_hash_id, message, first_seen, last_seen, event_count, error_category, status, created_at, updated_at)
+         VALUES (:hashId, :checkHashId, :message, :ts, :ts, 1, :errorCategory, 'active', NOW(), NOW())
+         ON CONFLICT (check_hash_id, md5(message))
+         DO UPDATE SET last_seen = :ts,
+                       event_count = test_error_groups.event_count + 1,
+                       error_category = :errorCategory,
+                       status = 'active',
+                       updated_at = NOW()`,
+        {
+          replacements: { hashId, checkHashId, message, ts, errorCategory },
+          type: QueryTypes.INSERT,
+        },
+      );
+
+      // Add the new group to candidates so subsequent messages in this
+      // batch can match against it
+      candidates.push({ hashId, message, normalizedMessage });
+    }
   }
 }
 

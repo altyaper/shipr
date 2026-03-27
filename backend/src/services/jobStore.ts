@@ -17,3 +17,13 @@ export function updateJob(id: string, updates: Partial<Job>): Job | undefined {
   jobs.set(id, updated);
   return updated;
 }
+
+export function getActiveJobsByCheck(checkHashId: string): Job[] {
+  const result: Job[] = [];
+  for (const job of jobs.values()) {
+    if (job.checkHashId === checkHashId && (job.status === "queued" || job.status === "running")) {
+      result.push(job);
+    }
+  }
+  return result;
+}

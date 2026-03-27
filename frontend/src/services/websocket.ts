@@ -43,6 +43,7 @@ export interface JobUpdateMessage {
   logs: string;
   error?: string;
   report?: PlaywrightTestReport;
+  checkHashId?: string;
 }
 
 type MessageHandler = (msg: JobUpdateMessage) => void;
@@ -137,3 +138,101 @@ class WebSocketService {
 }
 
 export const websocketService = new WebSocketService();
+
+// Separate WebSocket connection for check-level subscriptions
+// (does not interfere with the per-job subscription used by useRunCheck)
+
+export interface CheckJobUpdate {
+  jobId: string;
+  status: JobStatus;
+}
+
+type CheckUpdateHandler = (update: CheckJobUpdate) => void;
+
+class CheckWebSocketService {
+  private ws: WebSocket | null = null;
+  private subscribedCheckId: string | null = null;
+  private handler: CheckUpdateHandler | null = null;
+  private reconnectAttempts = 0;
+  private maxReconnectAttempts = 5;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private getUrl(): string {
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    return `${protocol}//${window.location.host}/ws`;
+  }
+
+  subscribe(checkHashId: string, handler: CheckUpdateHandler): void {
+    // If already subscribed to the same check, skip
+    if (this.subscribedCheckId === checkHashId && this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.handler = handler;
+      return;
+    }
+    this.unsubscribe();
+    this.subscribedCheckId = checkHashId;
+    this.handler = handler;
+    this.reconnectAttempts = 0;
+    this.connect();
+  }
+
+  unsubscribe(): void {
+    this.subscribedCheckId = null;
+    this.handler = null;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.ws) {
+      this.ws.close();
+      this.ws = null;
+    }
+  }
+
+  private connect(): void {
+    if (!this.subscribedCheckId) return;
+
+    const ws = new WebSocket(this.getUrl());
+    this.ws = ws;
+
+    ws.onopen = () => {
+      this.reconnectAttempts = 0;
+      ws.send(JSON.stringify({ type: "subscribe-check", checkHashId: this.subscribedCheckId }));
+    };
+
+    ws.onmessage = (event) => {
+      let msg: { type: string; jobId?: string; status?: JobStatus; checkHashId?: string };
+      try {
+        msg = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+
+      if (msg.type === "job:update" && msg.checkHashId === this.subscribedCheckId && msg.jobId && msg.status && this.handler) {
+        this.handler({ jobId: msg.jobId, status: msg.status });
+      }
+    };
+
+    ws.onclose = () => {
+      if (!this.subscribedCheckId) return;
+      this.attemptReconnect();
+    };
+
+    ws.onerror = () => {
+      // onclose will fire after onerror, reconnect happens there
+    };
+  }
+
+  private attemptReconnect(): void {
+    if (!this.subscribedCheckId) return;
+    if (this.reconnectAttempts >= this.maxReconnectAttempts) return;
+
+    const delay = Math.min(1000 * 2 ** this.reconnectAttempts, 16000);
+    this.reconnectAttempts++;
+
+    this.reconnectTimer = setTimeout(() => {
+      this.connect();
+    }, delay);
+  }
+}
+
+export const checkWebSocketService = new CheckWebSocketService();

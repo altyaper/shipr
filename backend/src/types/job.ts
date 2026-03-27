@@ -71,6 +71,7 @@ export interface Job {
   logs: string;
   error?: string;
   report?: PlaywrightTestReport;
+  checkHashId?: string;
   createdAt: Date;
   updatedAt: Date;
 }

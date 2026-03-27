@@ -29,8 +29,10 @@ import {
   deleteTestErrorGroup,
   type CheckRunPoint,
   type TestErrorGroupRecord,
+  type JobStatus,
 } from "../services/api";
 import { useRunCheck } from "../hooks/useRunCheck";
+import { checkWebSocketService } from "../services/websocket";
 import CheckRunsChart, { type BucketData, type Mode, PERIOD_MS } from "../components/CheckRunsChart";
 import CheckMetricsSummary from "../components/CheckMetricsSummary";
 import CheckDurationChart from "../components/CheckDurationChart";
@@ -253,8 +255,45 @@ export default function CheckPage() {
   const [selectedBucketIndex, setSelectedBucketIndex] = useState<number | null>(null);
 
   const { submit, jobStatus, isSubmitting } = useRunCheck();
-  const [runStartedAt, setRunStartedAt] = useState<string | null>(null);
+
+  // Track all live (in-flight) jobs for this check via WebSocket
+  interface LiveJob {
+    jobId: string;
+    status: JobStatus;
+    startedAt: string;
+  }
+  const [liveJobs, setLiveJobs] = useState<LiveJob[]>([]);
+
+  // Subscribe to check-level WebSocket updates
+  useEffect(() => {
+    if (!hashId) return;
+    checkWebSocketService.subscribe(hashId, (update) => {
+      const isTerminal = update.status === "healthy" || update.status === "degraded" || update.status === "failed";
+      if (isTerminal) {
+        // Remove from live jobs and refetch the runs list
+        setLiveJobs((prev) => prev.filter((j) => j.jobId !== update.jobId));
+        queryClient.invalidateQueries({ queryKey: ["checkRuns", hashId] });
+        queryClient.invalidateQueries({ queryKey: ["checkDurationTimeSeries", hashId] });
+        queryClient.invalidateQueries({ queryKey: ["testErrorGroups", hashId] });
+      } else {
+        // Add or update the live job
+        setLiveJobs((prev) => {
+          const exists = prev.find((j) => j.jobId === update.jobId);
+          if (exists) {
+            return prev.map((j) => j.jobId === update.jobId ? { ...j, status: update.status } : j);
+          }
+          return [{ jobId: update.jobId, status: update.status, startedAt: new Date().toISOString() }, ...prev];
+        });
+      }
+    });
+    return () => checkWebSocketService.unsubscribe();
+  }, [hashId, queryClient]);
+
+  // When this user triggers a run, add it to live jobs immediately
   const prevJobStatus = useRef(jobStatus);
+  useEffect(() => {
+    prevJobStatus.current = jobStatus;
+  }, [jobStatus]);
 
   const [selectedErrorGroup, setSelectedErrorGroup] = useState<TestErrorGroupRecord | null>(null);
 
@@ -273,18 +312,6 @@ export default function CheckPage() {
       setSelectedErrorGroup(null);
     },
   });
-
-  // When the job reaches a terminal state, refetch runs data
-  useEffect(() => {
-    const wasActive = prevJobStatus.current === "queued" || prevJobStatus.current === "running";
-    const isTerminal = jobStatus === "healthy" || jobStatus === "degraded" || jobStatus === "failed";
-    if (wasActive && isTerminal) {
-      queryClient.invalidateQueries({ queryKey: ["checkRuns", hashId] });
-      // Clear the in-flight run after a short delay so the real entry appears first
-      setTimeout(() => setRunStartedAt(null), 1000);
-    }
-    prevJobStatus.current = jobStatus;
-  }, [jobStatus, hashId, queryClient]);
 
   const handleRunsLoaded = useCallback((runs: CheckRunPoint[]) => {
     setAllRuns(runs);
@@ -314,7 +341,6 @@ export default function CheckPage() {
 
   const handleRunNow = () => {
     if (!check || isSubmitting || jobStatus === "queued" || jobStatus === "running") return;
-    setRunStartedAt(new Date().toISOString());
     submit(check.script, check.environment, check.hashId);
   };
 
@@ -326,7 +352,7 @@ export default function CheckPage() {
         {/* Main content */}
         <Box sx={{ flex: 1, overflow: "auto", p: 3 }}>
           {check && (
-            <Box sx={{ maxWidth: 900, mx: "auto", width: "100%" }}>
+            <Box sx={{ width: "100%" }}>
               <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <Typography variant="h5" sx={{ fontWeight: 700 }}>
                   {check.name}
@@ -614,9 +640,10 @@ export default function CheckPage() {
               </Box>
 
               <Box sx={{ flex: 1, overflow: "auto", px: 1, py: 1 }}>
-                {/* In-flight run entry */}
-                {runStartedAt && (jobStatus === "queued" || jobStatus === "running") && (
+                {/* Live running jobs */}
+                {liveJobs.map((lj) => (
                   <Paper
+                    key={lj.jobId}
                     elevation={0}
                     sx={{
                       bgcolor: "#161b22",
@@ -636,7 +663,7 @@ export default function CheckPage() {
                     </Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Chip
-                        label={jobStatus}
+                        label={lj.status}
                         size="small"
                         sx={{
                           height: 18,
@@ -648,15 +675,15 @@ export default function CheckPage() {
                         }}
                       />
                       <Typography variant="caption" sx={{ display: "block", color: "text.disabled", mt: 0.25, fontSize: 11 }}>
-                        {timeAgo(runStartedAt)}
+                        {timeAgo(lj.startedAt)}
                       </Typography>
                     </Box>
                     <Typography variant="caption" sx={{ color: "text.secondary", fontSize: 11, whiteSpace: "nowrap" }}>
                       —
                     </Typography>
                   </Paper>
-                )}
-                {filteredRuns.length === 0 && !runStartedAt && (
+                ))}
+                {filteredRuns.length === 0 && liveJobs.length === 0 && (
                   <Typography variant="body2" sx={{ color: "text.disabled", textAlign: "center", py: 4 }}>
                     No runs in this period.
                   </Typography>

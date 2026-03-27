@@ -7,6 +7,7 @@ export interface JobUpdateEvent {
   logs: string;
   error?: string;
   report?: PlaywrightTestReport;
+  checkHashId?: string;
 }
 
 const jobEvents = new EventEmitter();

@@ -36,6 +36,7 @@ router.post("/run-check", async (req: Request, res: Response) => {
     environment: env,
     status: "queued",
     logs: "",
+    checkHashId: hashId,
     createdAt: now,
     updatedAt: now,
   };

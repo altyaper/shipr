@@ -209,7 +209,7 @@ export function executePlaywrightJobAsync(
   return new Promise(async (resolve, reject) => {
     const initialLogs = `[Shipr] Starting check in "${environment}" environment...\n`;
     updateJob(jobId, { status: "running", logs: initialLogs });
-    emitUpdate({ jobId, status: "running", logs: initialLogs });
+    emitUpdate({ jobId, status: "running", logs: initialLogs, checkHashId });
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "shipr-"));
     const scriptFile = "check.spec.ts";
@@ -267,13 +267,13 @@ export function executePlaywrightJobAsync(
     child.stdout.on("data", (data: Buffer) => {
       output += data.toString();
       updateJob(jobId, { logs: output });
-      emitUpdate({ jobId, status: "running", logs: output });
+      emitUpdate({ jobId, status: "running", logs: output, checkHashId });
     });
 
     child.stderr.on("data", (data: Buffer) => {
       output += data.toString();
       updateJob(jobId, { logs: output });
-      emitUpdate({ jobId, status: "running", logs: output });
+      emitUpdate({ jobId, status: "running", logs: output, checkHashId });
     });
 
     child.on("close", async (code) => {
@@ -327,6 +327,7 @@ export function executePlaywrightJobAsync(
           logs: output,
           error: errorMsg,
           report,
+          checkHashId,
         });
 
         if (checkHashId) {
@@ -381,7 +382,7 @@ export function executePlaywrightJobAsync(
           output += "\n[Shipr] Check passed.\n";
         }
         updateJob(jobId, { status, logs: output, report });
-        emitUpdate({ jobId, status, logs: output, report });
+        emitUpdate({ jobId, status, logs: output, report, checkHashId });
 
         if (checkHashId) {
           updateRunStatus(checkHashId, status).catch((err) =>
@@ -422,6 +423,7 @@ export function executePlaywrightJobAsync(
         status: "failed",
         logs: errorLogs,
         error: err.message,
+        checkHashId,
       });
 
       if (checkHashId) {

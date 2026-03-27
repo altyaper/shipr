@@ -216,6 +216,48 @@ export async function getErrorCounts(hashId: string, start: string, end: string)
   return data;
 }
 
+// --- Test Error Groups ---
+
+export interface TestErrorGroup {
+  message: string;
+  count: number;
+  firstSeen: string;
+  lastSeen: string;
+  testNames: string[];
+}
+
+export async function getTestErrorGroups(hashId: string, start: string, end: string): Promise<TestErrorGroup[]> {
+  const { data } = await client.get<TestErrorGroup[]>(`/checks/${hashId}/test-errors`, {
+    params: { start, end },
+  });
+  return data;
+}
+
+// --- Materialized Test Error Groups ---
+
+export interface TestErrorGroupRecord {
+  hashId: string;
+  checkHashId: string;
+  message: string;
+  firstSeen: string;
+  lastSeen: string;
+  eventCount: number;
+  status: string;
+}
+
+export async function getTestErrorGroupsList(checkHashId: string): Promise<TestErrorGroupRecord[]> {
+  const { data } = await client.get<TestErrorGroupRecord[]>(`/checks/${checkHashId}/test-error-groups`);
+  return data;
+}
+
+export async function archiveTestErrorGroup(checkHashId: string, groupHashId: string): Promise<void> {
+  await client.patch(`/checks/${checkHashId}/test-error-groups/${groupHashId}/archive`);
+}
+
+export async function deleteTestErrorGroup(checkHashId: string, groupHashId: string): Promise<void> {
+  await client.delete(`/checks/${checkHashId}/test-error-groups/${groupHashId}`);
+}
+
 // --- Events ---
 
 export interface ConsoleEntry {

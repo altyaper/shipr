@@ -169,9 +169,13 @@ export default function TestReport({ report }: TestReportProps) {
           {suite.specs.map((spec, spi) => (
             <Box key={spi}>
               {spec.tests.map((test, ti) => {
+                const lastResult = test.results?.[test.results.length - 1];
+                const steps = lastResult?.steps ?? [];
+                const duration = lastResult?.duration ?? 0;
+                const error = lastResult?.error;
                 const hasFailed = test.status === "failed" || test.status === "timedOut";
-                const { before, test: testSteps, after } = categorizeSteps(test.steps);
-                const hasDetails = test.error || before.length > 0 || testSteps.length > 0 || after.length > 0;
+                const { before, test: testSteps, after } = categorizeSteps(steps);
+                const hasDetails = error || before.length > 0 || testSteps.length > 0 || after.length > 0;
 
                 if (!hasDetails) {
                   return (
@@ -195,7 +199,7 @@ export default function TestReport({ report }: TestReportProps) {
                         {spec.title}
                       </Typography>
                       <Typography variant="caption" sx={{ color: "text.disabled", whiteSpace: "nowrap" }}>
-                        {formatDuration(test.duration)}
+                        {formatDuration(duration)}
                       </Typography>
                     </Box>
                   );
@@ -234,11 +238,11 @@ export default function TestReport({ report }: TestReportProps) {
                         {spec.title}
                       </Typography>
                       <Typography variant="caption" sx={{ color: "text.disabled", whiteSpace: "nowrap" }}>
-                        {formatDuration(test.duration)}
+                        {formatDuration(duration)}
                       </Typography>
                     </AccordionSummary>
                     <AccordionDetails sx={{ px: 2, pt: 0, pb: 1.5 }}>
-                      {test.error && (
+                      {error && (
                         <Box
                           sx={{
                             mb: 1.5,
@@ -256,7 +260,7 @@ export default function TestReport({ report }: TestReportProps) {
                             overflow: "auto",
                           }}
                         >
-                          {stripAnsi(test.error.message)}
+                          {stripAnsi(error.message)}
                         </Box>
                       )}
                       <StepSection label="Before Hooks" steps={before} />

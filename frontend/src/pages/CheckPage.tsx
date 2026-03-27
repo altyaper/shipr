@@ -17,6 +17,7 @@ import CheckRunsChart, { type BucketData } from "../components/CheckRunsChart";
 import CheckMetricsSummary from "../components/CheckMetricsSummary";
 import CheckDurationChart from "../components/CheckDurationChart";
 import LoadingMetricsChart from "../components/LoadingMetricsChart";
+import ErrorGroupsSection from "../components/ErrorGroupsSection";
 import ErrorCountsChart from "../components/ErrorCountsChart";
 import { formatDuration, timeAgo } from "../utils/dateUtils";
 
@@ -142,6 +143,10 @@ export default function CheckPage() {
 
               <Box sx={{ mt: 3 }}>
                 <LoadingMetricsChart checkHashId={check.hashId} />
+              </Box>
+
+              <Box sx={{ mt: 3 }}>
+                <ErrorGroupsSection checkHashId={check.hashId} />
               </Box>
 
               <Box sx={{ mt: 3 }}>

@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { createJob, getJob } from "../services/jobStore";
 import { addPlaywrightJob } from "../queue/jobQueue";
-import { createCheck, updateCheck, updateCheckAlertChannels, bulkUpdateAlertChannel, deleteCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId, getCheckRuns, getCheckLoadingMetrics, getCheckErrorCounts } from "../services/checkRepository";
+import { createCheck, updateCheck, updateCheckAlertChannels, bulkUpdateAlertChannel, deleteCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId, getCheckRuns, getCheckLoadingMetrics, getCheckErrorCounts, getCheckTestErrorGroups, getTestErrorGroupsByCheck, archiveTestErrorGroup, deleteTestErrorGroup } from "../services/checkRepository";
 import { sendTestEmail } from "../services/emailService";
 import { validateScript } from "../services/scriptValidator";
 import type { Job } from "../types/job";
@@ -398,6 +398,94 @@ router.get("/checks/:hashId/errors", async (req: Request, res: Response) => {
   } catch (err) {
     console.error("[checks] Failed to get error counts:", err);
     res.status(500).json({ error: "Failed to get error counts" });
+  }
+});
+
+// GET /api/checks/:hashId/test-errors — test error groups from Playwright reports
+router.get("/checks/:hashId/test-errors", async (req: Request, res: Response) => {
+  const hashId = req.params.hashId as string;
+
+  try {
+    let since: Date;
+    let until: Date | undefined;
+
+    if (req.query.start && req.query.end) {
+      since = new Date(req.query.start as string);
+      until = new Date(req.query.end as string);
+      if (isNaN(since.getTime()) || isNaN(until.getTime())) {
+        res.status(400).json({ error: "Invalid start or end date" });
+        return;
+      }
+    } else {
+      since = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+    }
+
+    const rows = await getCheckTestErrorGroups(hashId, since, until);
+    res.json(
+      rows.map((r) => ({
+        message: r.message,
+        count: r.count,
+        firstSeen: r.firstSeen.toISOString(),
+        lastSeen: r.lastSeen.toISOString(),
+        testNames: r.testNames,
+      })),
+    );
+  } catch (err) {
+    console.error("[checks] Failed to get test error groups:", err);
+    res.status(500).json({ error: "Failed to get test error groups" });
+  }
+});
+
+// GET /api/checks/:hashId/test-error-groups — active materialized error groups
+router.get("/checks/:hashId/test-error-groups", async (req: Request, res: Response) => {
+  const hashId = req.params.hashId as string;
+
+  try {
+    const rows = await getTestErrorGroupsByCheck(hashId);
+    res.json(
+      rows.map((r) => ({
+        hashId: r.hashId,
+        checkHashId: r.checkHashId,
+        message: r.message,
+        firstSeen: r.firstSeen.toISOString(),
+        lastSeen: r.lastSeen.toISOString(),
+        eventCount: r.eventCount,
+        status: r.status,
+      })),
+    );
+  } catch (err) {
+    console.error("[checks] Failed to get test error groups:", err);
+    res.status(500).json({ error: "Failed to get test error groups" });
+  }
+});
+
+// PATCH /api/checks/:hashId/test-error-groups/:groupHashId/archive — archive an error group
+router.patch("/checks/:hashId/test-error-groups/:groupHashId/archive", async (req: Request, res: Response) => {
+  const groupHashId = req.params.groupHashId as string;
+
+  try {
+    const ok = await archiveTestErrorGroup(groupHashId);
+    if (!ok) {
+      res.status(404).json({ error: "Error group not found" });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("[checks] Failed to archive test error group:", err);
+    res.status(500).json({ error: "Failed to archive test error group" });
+  }
+});
+
+// DELETE /api/checks/:hashId/test-error-groups/:groupHashId — delete an error group
+router.delete("/checks/:hashId/test-error-groups/:groupHashId", async (req: Request, res: Response) => {
+  const groupHashId = req.params.groupHashId as string;
+
+  try {
+    await deleteTestErrorGroup(groupHashId);
+    res.status(204).end();
+  } catch (err) {
+    console.error("[checks] Failed to delete test error group:", err);
+    res.status(500).json({ error: "Failed to delete test error group" });
   }
 });
 

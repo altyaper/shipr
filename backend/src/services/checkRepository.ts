@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
 import { Op, QueryTypes } from "sequelize";
 import sequelize from "../config/database";
-import { Check as CheckModel, CheckRun as CheckRunModel, Tag as TagModel } from "../models";
+import { Check as CheckModel, CheckRun as CheckRunModel, Tag as TagModel, TestErrorGroup as TestErrorGroupModel } from "../models";
 import type { Check, CheckRun, AlertPolicy, CheckAlertConfig, DegradationThresholds, DegradationEvent } from "../types/check";
 import type { PlaywrightTestReport, ConsoleEntry, NetworkEntry, NavigationEntry } from "../types/job";
 import { normalizeStatus } from "./degradationAnalyzer";
@@ -239,6 +239,51 @@ export async function recordCheckRun(
     degradationReasons: sanitizeJsonb(degradationReasons) ?? null,
     retryCount: retryCount ?? 0,
   });
+
+  if (report) {
+    await upsertTestErrors(checkHashId, report, new Date());
+  }
+}
+
+async function upsertTestErrors(
+  checkHashId: string,
+  report: PlaywrightTestReport,
+  createdAt: Date,
+): Promise<void> {
+  const messages = new Set<string>();
+
+  for (const suite of report.suites ?? []) {
+    for (const spec of suite.specs ?? []) {
+      for (const test of spec.tests ?? []) {
+        for (const result of test.results ?? []) {
+          if (result.error?.message) {
+            messages.add(result.error.message);
+          }
+        }
+      }
+    }
+  }
+
+  if (messages.size === 0) return;
+
+  const ts = createdAt.toISOString();
+
+  for (const message of messages) {
+    const hashId = generateHashId();
+    await sequelize.query(
+      `INSERT INTO test_error_groups (hash_id, check_hash_id, message, first_seen, last_seen, event_count, status, created_at, updated_at)
+       VALUES (:hashId, :checkHashId, :message, :ts, :ts, 1, 'active', NOW(), NOW())
+       ON CONFLICT (check_hash_id, md5(message))
+       DO UPDATE SET last_seen = :ts,
+                     event_count = test_error_groups.event_count + 1,
+                     status = 'active',
+                     updated_at = NOW()`,
+      {
+        replacements: { hashId, checkHashId, message, ts },
+        type: QueryTypes.INSERT,
+      },
+    );
+  }
 }
 
 export async function getCheckRunById(runId: number): Promise<CheckRun | null> {
@@ -631,4 +676,123 @@ export async function getCheckErrorCounts(
     scriptErrors: r.script_errors,
     documentErrors: r.document_errors,
   }));
+}
+
+export interface TestErrorGroupRow {
+  message: string;
+  count: number;
+  firstSeen: Date;
+  lastSeen: Date;
+  testNames: string[];
+}
+
+export async function getCheckTestErrorGroups(
+  checkHashId: string,
+  since: Date,
+  until?: Date,
+): Promise<TestErrorGroupRow[]> {
+  const query = `
+    SELECT
+      extracted.error_msg AS message,
+      COUNT(*)::int AS count,
+      MIN(cr.created_at) AS first_seen,
+      MAX(cr.created_at) AS last_seen,
+      array_agg(DISTINCT extracted.test_title) AS test_names
+    FROM check_runs cr,
+      jsonb_array_elements(cr.report->'suites') AS suite,
+      jsonb_array_elements(suite->'specs') AS spec,
+      jsonb_array_elements(spec->'tests') AS t,
+      jsonb_array_elements(t->'results') AS r
+    CROSS JOIN LATERAL (
+      SELECT
+        (r->'error'->>'message') AS error_msg,
+        (spec->>'title') AS test_title
+    ) extracted
+    WHERE cr.check_hash_id = :checkHashId
+      AND cr.created_at >= :since
+      ${until ? "AND cr.created_at <= :until" : ""}
+      AND cr.report IS NOT NULL
+      AND extracted.error_msg IS NOT NULL
+    GROUP BY extracted.error_msg
+    ORDER BY count DESC
+    LIMIT 50`;
+
+  const replacements: Record<string, string> = {
+    checkHashId,
+    since: since.toISOString(),
+  };
+  if (until) replacements.until = until.toISOString();
+
+  const rows = await sequelize.query<{
+    message: string;
+    count: number;
+    first_seen: Date;
+    last_seen: Date;
+    test_names: string[];
+  }>(query, { replacements, type: QueryTypes.SELECT });
+
+  return rows.map((r) => ({
+    message: r.message,
+    count: r.count,
+    firstSeen: r.first_seen,
+    lastSeen: r.last_seen,
+    testNames: r.test_names,
+  }));
+}
+
+export interface TestErrorGroupRecord {
+  hashId: string;
+  checkHashId: string;
+  message: string;
+  firstSeen: Date;
+  lastSeen: Date;
+  eventCount: number;
+  status: string;
+}
+
+export async function getTestErrorGroupsByCheck(
+  checkHashId: string,
+): Promise<TestErrorGroupRecord[]> {
+  const rows = await sequelize.query<{
+    hash_id: string;
+    check_hash_id: string;
+    message: string;
+    first_seen: Date;
+    last_seen: Date;
+    event_count: number;
+    status: string;
+  }>(
+    `SELECT hash_id, check_hash_id, message, first_seen, last_seen, event_count, status
+     FROM test_error_groups
+     WHERE check_hash_id = :checkHashId
+       AND status = 'active'
+     ORDER BY event_count DESC`,
+    { replacements: { checkHashId }, type: QueryTypes.SELECT },
+  );
+
+  return rows.map((r) => ({
+    hashId: r.hash_id,
+    checkHashId: r.check_hash_id,
+    message: r.message,
+    firstSeen: r.first_seen,
+    lastSeen: r.last_seen,
+    eventCount: r.event_count,
+    status: r.status,
+  }));
+}
+
+export async function archiveTestErrorGroup(hashId: string): Promise<boolean> {
+  const [, affected] = await sequelize.query(
+    `UPDATE test_error_groups SET status = 'archived', updated_at = NOW() WHERE hash_id = :hashId`,
+    { replacements: { hashId }, type: QueryTypes.UPDATE },
+  );
+  return (affected ?? 0) > 0;
+}
+
+export async function deleteTestErrorGroup(hashId: string): Promise<boolean> {
+  const affected = await sequelize.query(
+    `DELETE FROM test_error_groups WHERE hash_id = :hashId`,
+    { replacements: { hashId }, type: QueryTypes.DELETE },
+  );
+  return true;
 }

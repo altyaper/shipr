@@ -23,8 +23,22 @@ export interface HeartbeatRecord {
 
 export interface HeartbeatPingRecord {
   id: number;
+  hashId: string;
   heartbeatHashId: string;
   pingedAt: Date;
+  method: string;
+  userAgent: string | null;
+  sourceIp: string | null;
+  headers: Record<string, string>;
+  fromStatus: string | null;
+  toStatus: string | null;
+}
+
+export interface PingRequestMeta {
+  method: string;
+  userAgent: string | null;
+  sourceIp: string | null;
+  headers: Record<string, string>;
 }
 
 export interface HeartbeatStateChangeRecord {

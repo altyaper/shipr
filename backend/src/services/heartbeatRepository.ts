@@ -7,6 +7,7 @@ import type {
   HeartbeatPingRecord,
   HeartbeatStateChangeRecord,
   HeartbeatStatus,
+  PingRequestMeta,
 } from "../types/heartbeat";
 
 function modelToRecord(m: HeartbeatModel): HeartbeatRecord {
@@ -94,12 +95,13 @@ export async function deleteHeartbeat(hashId: string): Promise<boolean> {
   return true;
 }
 
-export async function recordPing(hashId: string): Promise<HeartbeatRecord | null> {
+export async function recordPing(hashId: string, meta?: PingRequestMeta): Promise<HeartbeatRecord | null> {
   const instance = await HeartbeatModel.findOne({ where: { hashId } });
   if (!instance) return null;
 
   const now = new Date();
   const previousStatus = instance.status;
+  let newStatus = previousStatus;
 
   instance.lastPingAt = now;
 
@@ -107,6 +109,7 @@ export async function recordPing(hashId: string): Promise<HeartbeatRecord | null
   if (previousStatus === "new" || previousStatus === "late" || previousStatus === "down") {
     instance.status = "up";
     instance.consecutiveFailures = 0;
+    newStatus = "up";
 
     // Record state change
     await sequelize.query(
@@ -126,10 +129,17 @@ export async function recordPing(hashId: string): Promise<HeartbeatRecord | null
 
   await instance.save();
 
-  // Insert ping record
+  // Insert ping record with request metadata
   await HeartbeatPingModel.create({
+    hashId: uuidv4(),
     heartbeatHashId: hashId,
     pingedAt: now,
+    method: meta?.method ?? "GET",
+    userAgent: meta?.userAgent ?? null,
+    sourceIp: meta?.sourceIp ?? null,
+    headers: meta?.headers ?? {},
+    fromStatus: previousStatus,
+    toStatus: newStatus,
   });
 
   return modelToRecord(instance);
@@ -141,18 +151,39 @@ export async function getHeartbeatPings(
   end: Date,
 ): Promise<HeartbeatPingRecord[]> {
   const rows = await sequelize.query(
-    `SELECT id, heartbeat_hash_id AS "heartbeatHashId", pinged_at AS "pingedAt"
+    `SELECT id, hash_id AS "hashId", heartbeat_hash_id AS "heartbeatHashId", pinged_at AS "pingedAt",
+            method, user_agent AS "userAgent", source_ip AS "sourceIp",
+            headers, from_status AS "fromStatus", to_status AS "toStatus"
      FROM heartbeat_pings
      WHERE heartbeat_hash_id = :hashId
        AND pinged_at >= :start
        AND pinged_at <= :end
-     ORDER BY pinged_at ASC`,
+     ORDER BY pinged_at DESC`,
     {
       replacements: { hashId, start: start.toISOString(), end: end.toISOString() },
       type: QueryTypes.SELECT,
     },
   );
   return rows as HeartbeatPingRecord[];
+}
+
+export async function getHeartbeatPingByHashId(
+  heartbeatHashId: string,
+  pingHashId: string,
+): Promise<HeartbeatPingRecord | null> {
+  const rows = await sequelize.query(
+    `SELECT id, hash_id AS "hashId", heartbeat_hash_id AS "heartbeatHashId", pinged_at AS "pingedAt",
+            method, user_agent AS "userAgent", source_ip AS "sourceIp",
+            headers, from_status AS "fromStatus", to_status AS "toStatus"
+     FROM heartbeat_pings
+     WHERE heartbeat_hash_id = :heartbeatHashId AND hash_id = :pingHashId`,
+    {
+      replacements: { heartbeatHashId, pingHashId },
+      type: QueryTypes.SELECT,
+    },
+  );
+  if (rows.length === 0) return null;
+  return rows[0] as HeartbeatPingRecord;
 }
 
 export async function getStateChanges(

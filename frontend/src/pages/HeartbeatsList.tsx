@@ -106,16 +106,6 @@ export default function HeartbeatsList() {
           <Typography variant="h5" sx={{ fontWeight: 700 }}>
             Heartbeats
           </Typography>
-          <Button
-            variant="contained"
-            color="success"
-            size="small"
-            startIcon={<AddIcon />}
-            onClick={() => navigate("/heartbeats/new")}
-            sx={{ textTransform: "none", fontWeight: 600 }}
-          >
-            New Heartbeat
-          </Button>
         </Box>
 
         {heartbeats && heartbeats.length > 0 && (

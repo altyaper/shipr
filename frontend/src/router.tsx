@@ -13,6 +13,7 @@ import EnvironmentVariables from "./pages/EnvironmentVariables";
 import HeartbeatsList from "./pages/HeartbeatsList";
 import HeartbeatForm from "./pages/HeartbeatForm";
 import HeartbeatPage from "./pages/HeartbeatPage";
+import HeartbeatEventDetail from "./pages/HeartbeatEventDetail";
 
 export const router = createBrowserRouter([
   {
@@ -27,6 +28,7 @@ export const router = createBrowserRouter([
       { path: "heartbeats/new", element: <HeartbeatForm /> },
       { path: "heartbeats/:hashId", element: <HeartbeatPage /> },
       { path: "heartbeats/:hashId/edit", element: <HeartbeatForm /> },
+      { path: "heartbeats/:hashId/pings/:pingHashId", element: <HeartbeatEventDetail /> },
       { path: "events", element: <EventsList /> },
       { path: "events/:hashId", element: <EventDetail /> },
       { path: "alerts", element: <Alerts /> },

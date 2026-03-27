@@ -7,6 +7,7 @@ import {
   deleteHeartbeat,
   recordPing,
   getHeartbeatPings,
+  getHeartbeatPingByHashId,
   getStateChanges,
 } from "../services/heartbeatRepository";
 import type { CreateHeartbeatRequest } from "../types/heartbeat";
@@ -186,12 +187,45 @@ heartbeatsRouter.get("/heartbeats/:hashId/pings", async (req: Request, res: Resp
     res.json(
       pings.map((p) => ({
         id: p.id,
+        hashId: p.hashId,
         pingedAt: new Date(p.pingedAt).toISOString(),
+        method: p.method,
+        sourceIp: p.sourceIp,
+        fromStatus: p.fromStatus,
+        toStatus: p.toStatus,
       })),
     );
   } catch (err) {
     console.error("[heartbeats] Failed to get pings:", err);
     res.status(500).json({ error: "Failed to get pings" });
+  }
+});
+
+// GET /api/heartbeats/:hashId/pings/:pingHashId
+heartbeatsRouter.get("/heartbeats/:hashId/pings/:pingHashId", async (req: Request, res: Response) => {
+  const hashId = req.params.hashId as string;
+  const pingHashId = req.params.pingHashId as string;
+
+  try {
+    const ping = await getHeartbeatPingByHashId(hashId, pingHashId);
+    if (!ping) {
+      res.status(404).json({ error: "Ping not found" });
+      return;
+    }
+    res.json({
+      id: ping.id,
+      hashId: ping.hashId,
+      pingedAt: new Date(ping.pingedAt).toISOString(),
+      method: ping.method,
+      userAgent: ping.userAgent,
+      sourceIp: ping.sourceIp,
+      headers: ping.headers,
+      fromStatus: ping.fromStatus,
+      toStatus: ping.toStatus,
+    });
+  } catch (err) {
+    console.error("[heartbeats] Failed to get ping:", err);
+    res.status(500).json({ error: "Failed to get ping" });
   }
 });
 
@@ -229,8 +263,21 @@ export const pingRouter = Router();
 async function handlePing(req: Request, res: Response): Promise<void> {
   const hashId = req.params.hashId as string;
 
+  const rawHeaders: Record<string, string> = {};
+  for (const [key, val] of Object.entries(req.headers)) {
+    if (typeof val === "string") rawHeaders[key] = val;
+    else if (Array.isArray(val)) rawHeaders[key] = val.join(", ");
+  }
+
+  const meta = {
+    method: req.method,
+    userAgent: (req.headers["user-agent"] as string) || null,
+    sourceIp: (req.ip || req.socket.remoteAddress || null) as string | null,
+    headers: rawHeaders,
+  };
+
   try {
-    const heartbeat = await recordPing(hashId);
+    const heartbeat = await recordPing(hashId, meta);
     if (!heartbeat) {
       res.status(404).json({ error: "Heartbeat not found" });
       return;

@@ -8,9 +8,10 @@ import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import Typography from "@mui/material/Typography";
-import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
@@ -79,6 +80,7 @@ const NAV_SECTIONS = [
 
 export default function Layout() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(STORAGE_KEY) === "true");
+  const [addMenuAnchor, setAddMenuAnchor] = useState<null | HTMLElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -90,9 +92,6 @@ export default function Layout() {
     });
   };
   const sidebarWidth = collapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH;
-  const isPlayground =
-    location.pathname === "/playground" ||
-    location.pathname.match(/^\/checks\/[^/]+\/edit$/);
 
   return (
     <Box sx={{ display: "flex", height: "100vh", bgcolor: "background.default" }}>
@@ -144,20 +143,54 @@ export default function Layout() {
           {NAV_SECTIONS.map(({ section, items }) => (
             <Box key={section} sx={{ mb: 1 }}>
               {!collapsed && (
-                <Typography
-                  variant="overline"
-                  sx={{
-                    px: 2,
-                    py: 0.5,
-                    display: "block",
-                    color: "text.disabled",
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: 1,
-                  }}
-                >
-                  {section}
-                </Typography>
+                <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 2, py: 0.5 }}>
+                  <Typography
+                    variant="overline"
+                    sx={{
+                      display: "block",
+                      color: "text.disabled",
+                      fontSize: 11,
+                      fontWeight: 700,
+                      letterSpacing: 1,
+                    }}
+                  >
+                    {section}
+                  </Typography>
+                  {section === "Detect" && (
+                    <>
+                      <IconButton
+                        size="small"
+                        onClick={(e) => setAddMenuAnchor(e.currentTarget)}
+                        sx={{ color: "text.disabled", p: 0.25, border: 1, borderColor: "divider", borderRadius: 0.75, width: 22, height: 22, "&:hover": { color: "text.primary", borderColor: "text.secondary" } }}
+                      >
+                        <AddIcon sx={{ fontSize: 16 }} />
+                      </IconButton>
+                      <Menu
+                        anchorEl={addMenuAnchor}
+                        open={Boolean(addMenuAnchor)}
+                        onClose={() => setAddMenuAnchor(null)}
+                        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+                        transformOrigin={{ vertical: "top", horizontal: "right" }}
+                        slotProps={{ paper: { sx: { bgcolor: "#161b22", border: 1, borderColor: "divider", minWidth: 160 } } }}
+                      >
+                        <MenuItem
+                          onClick={() => { setAddMenuAnchor(null); navigate("/playground"); }}
+                          sx={{ fontSize: 13, gap: 1.5 }}
+                        >
+                          <FactCheckIcon sx={{ fontSize: 18, color: "text.secondary" }} />
+                          New Check
+                        </MenuItem>
+                        <MenuItem
+                          onClick={() => { setAddMenuAnchor(null); navigate("/heartbeats/new"); }}
+                          sx={{ fontSize: 13, gap: 1.5 }}
+                        >
+                          <FavoriteBorderIcon sx={{ fontSize: 18, color: "text.secondary" }} />
+                          New Heartbeat
+                        </MenuItem>
+                      </Menu>
+                    </>
+                  )}
+                </Box>
               )}
               {items.map((item) => {
                 const active = item.isActive(location.pathname);
@@ -234,18 +267,6 @@ export default function Layout() {
         >
           <Toolbar variant="dense">
             <Box sx={{ flex: 1 }} />
-            {!isPlayground && (
-              <Button
-                variant="contained"
-                color="success"
-                size="small"
-                startIcon={<AddIcon />}
-                href="/playground"
-                sx={{ textTransform: "none", fontWeight: 600 }}
-              >
-                New Check
-              </Button>
-            )}
           </Toolbar>
         </AppBar>
 

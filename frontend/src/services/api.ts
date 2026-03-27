@@ -502,7 +502,24 @@ export interface Heartbeat {
 
 export interface HeartbeatPing {
   id: number;
+  hashId: string;
   pingedAt: string;
+  method: string;
+  sourceIp: string | null;
+  fromStatus: string | null;
+  toStatus: string | null;
+}
+
+export interface HeartbeatPingDetail {
+  id: number;
+  hashId: string;
+  pingedAt: string;
+  method: string;
+  userAgent: string | null;
+  sourceIp: string | null;
+  headers: Record<string, string>;
+  fromStatus: string | null;
+  toStatus: string | null;
 }
 
 export interface HeartbeatStateChange {
@@ -550,6 +567,11 @@ export async function getHeartbeatPings(hashId: string, start: string, end: stri
   const { data } = await client.get<HeartbeatPing[]>(`/heartbeats/${hashId}/pings`, {
     params: { start, end },
   });
+  return data;
+}
+
+export async function getHeartbeatPingDetail(hashId: string, pingHashId: string): Promise<HeartbeatPingDetail> {
+  const { data } = await client.get<HeartbeatPingDetail>(`/heartbeats/${hashId}/pings/${pingHashId}`);
   return data;
 }
 

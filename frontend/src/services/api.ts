@@ -480,3 +480,82 @@ export async function updateEnvVariable(
 export async function deleteEnvVariable(hashId: string): Promise<void> {
   await client.delete(`/env-variables/${hashId}`);
 }
+
+// --- Heartbeats ---
+
+export type HeartbeatStatus = "new" | "up" | "late" | "down";
+
+export interface Heartbeat {
+  hashId: string;
+  name: string;
+  status: HeartbeatStatus;
+  periodSeconds: number;
+  graceSeconds: number;
+  lastPingAt: string | null;
+  alertPolicy: "global" | "custom";
+  alertConfig: { consecutiveFailures?: number; failingForMinutes?: number };
+  alertChannelIds: string[];
+  consecutiveFailures: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface HeartbeatPing {
+  id: number;
+  pingedAt: string;
+}
+
+export interface HeartbeatStateChange {
+  id: number;
+  fromStatus: string;
+  toStatus: string;
+  changedAt: string;
+}
+
+export interface CreateHeartbeatRequest {
+  hashId?: string;
+  name: string;
+  periodSeconds: number;
+  graceSeconds: number;
+  alertPolicy?: string;
+  alertConfig?: { consecutiveFailures?: number; failingForMinutes?: number };
+  alertChannelIds?: string[];
+}
+
+export async function listHeartbeats(): Promise<Heartbeat[]> {
+  const { data } = await client.get<Heartbeat[]>("/heartbeats");
+  return data;
+}
+
+export async function createHeartbeat(payload: CreateHeartbeatRequest): Promise<Heartbeat> {
+  const { data } = await client.post<Heartbeat>("/heartbeats", payload);
+  return data;
+}
+
+export async function getHeartbeat(hashId: string): Promise<Heartbeat> {
+  const { data } = await client.get<Heartbeat>(`/heartbeats/${hashId}`);
+  return data;
+}
+
+export async function updateHeartbeat(hashId: string, payload: CreateHeartbeatRequest): Promise<Heartbeat> {
+  const { data } = await client.put<Heartbeat>(`/heartbeats/${hashId}`, payload);
+  return data;
+}
+
+export async function deleteHeartbeat(hashId: string): Promise<void> {
+  await client.delete(`/heartbeats/${hashId}`);
+}
+
+export async function getHeartbeatPings(hashId: string, start: string, end: string): Promise<HeartbeatPing[]> {
+  const { data } = await client.get<HeartbeatPing[]>(`/heartbeats/${hashId}/pings`, {
+    params: { start, end },
+  });
+  return data;
+}
+
+export async function getHeartbeatStateChanges(hashId: string, start: string, end: string): Promise<HeartbeatStateChange[]> {
+  const { data } = await client.get<HeartbeatStateChange[]>(`/heartbeats/${hashId}/state-changes`, {
+    params: { start, end },
+  });
+  return data;
+}

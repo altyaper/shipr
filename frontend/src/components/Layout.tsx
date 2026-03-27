@@ -12,6 +12,7 @@ import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
+import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
 import ListAltIcon from "@mui/icons-material/ListAlt";
 import NotificationsIcon from "@mui/icons-material/Notifications";
@@ -37,6 +38,12 @@ const NAV_SECTIONS = [
           pathname === "/" ||
           pathname.startsWith("/checks") ||
           pathname === "/playground",
+      },
+      {
+        label: "Heartbeats",
+        icon: <FavoriteBorderIcon />,
+        path: "/heartbeats",
+        isActive: (pathname: string) => pathname.startsWith("/heartbeats"),
       },
       {
         label: "Events",

@@ -10,6 +10,9 @@ import NewAlertChannel from "./pages/NewAlertChannel";
 import EmailChannelSetup from "./pages/EmailChannelSetup";
 import WebhookChannelSetup from "./pages/WebhookChannelSetup";
 import EnvironmentVariables from "./pages/EnvironmentVariables";
+import HeartbeatsList from "./pages/HeartbeatsList";
+import HeartbeatForm from "./pages/HeartbeatForm";
+import HeartbeatPage from "./pages/HeartbeatPage";
 
 export const router = createBrowserRouter([
   {
@@ -20,6 +23,10 @@ export const router = createBrowserRouter([
       { path: "playground", element: <Playground /> },
       { path: "checks/:hashId", element: <CheckPage /> },
       { path: "checks/:hashId/edit", element: <Playground /> },
+      { path: "heartbeats", element: <HeartbeatsList /> },
+      { path: "heartbeats/new", element: <HeartbeatForm /> },
+      { path: "heartbeats/:hashId", element: <HeartbeatPage /> },
+      { path: "heartbeats/:hashId/edit", element: <HeartbeatForm /> },
       { path: "events", element: <EventsList /> },
       { path: "events/:hashId", element: <EventDetail /> },
       { path: "alerts", element: <Alerts /> },

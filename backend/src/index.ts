@@ -7,6 +7,7 @@ import cors from "cors";
 import checksRouter from "./routes/checks";
 import alertChannelsRouter from "./routes/alertChannels";
 import envVariablesRouter from "./routes/envVariables";
+import { heartbeatsRouter, pingRouter } from "./routes/heartbeats";
 import { testConnection } from "./config/database";
 import { testRedisConnection } from "./config/redis";
 import { setupWebSocketServer } from "./websocket/server";
@@ -16,6 +17,7 @@ import { ExpressAdapter } from "@bull-board/express";
 // Side-effect import: starts the BullMQ worker
 import { playwrightQueue } from "./queue/jobQueue";
 import { startSchedulers, stopSchedulers } from "./services/scheduler";
+import { startHeartbeatMonitor, stopHeartbeatMonitor } from "./services/heartbeatMonitor";
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -27,6 +29,8 @@ app.use(express.json({ limit: "1mb" }));
 app.use("/api", checksRouter);
 app.use("/api", alertChannelsRouter);
 app.use("/api", envVariablesRouter);
+app.use("/api", heartbeatsRouter);
+app.use(pingRouter);
 
 const serverAdapter = new ExpressAdapter();
 serverAdapter.setBasePath("/admin/queues");
@@ -71,6 +75,10 @@ async function start() {
     console.warn("[Shipr] Schedulers not started (requires both DB and Redis)");
   }
 
+  if (dbConnected) {
+    startHeartbeatMonitor();
+  }
+
   httpServer.listen(PORT, () => {
     console.log(`[Shipr] Backend running on http://localhost:${PORT}`);
   });
@@ -79,6 +87,7 @@ async function start() {
 function shutdown() {
   console.log("[Shipr] Shutting down...");
   stopSchedulers();
+  stopHeartbeatMonitor();
   httpServer.close(() => {
     console.log("[Shipr] Server closed");
     process.exit(0);

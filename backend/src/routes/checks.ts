@@ -450,6 +450,7 @@ router.get("/checks/:hashId/test-error-groups", async (req: Request, res: Respon
         firstSeen: r.firstSeen.toISOString(),
         lastSeen: r.lastSeen.toISOString(),
         eventCount: r.eventCount,
+        errorCategory: r.errorCategory,
         status: r.status,
       })),
     );

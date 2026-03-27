@@ -245,6 +245,73 @@ export async function recordCheckRun(
   }
 }
 
+export type ErrorCategory = "locator" | "assertion" | "syntax" | "timeout" | "other";
+
+const LOCATOR_PATTERNS = [
+  /locator\.\w+:/i,
+  /page\.\w+:/i,
+  /frame\.\w+:/i,
+  /waitForSelector/i,
+  /strict mode violation/i,
+  /resolved to \d+ elements/i,
+  /waiting for locator/i,
+  /waiting for selector/i,
+];
+
+const ASSERTION_PATTERNS = [
+  /expect\(/i,
+  /toBeVisible/i,
+  /toBeHidden/i,
+  /toHaveText/i,
+  /toHaveValue/i,
+  /toHaveAttribute/i,
+  /toHaveClass/i,
+  /toHaveCSS/i,
+  /toHaveCount/i,
+  /toContainText/i,
+  /toBeChecked/i,
+  /toBeDisabled/i,
+  /toBeEnabled/i,
+  /toBeEditable/i,
+  /toBeEmpty/i,
+  /toBeFocused/i,
+  /toBeAttached/i,
+  /toBe\(/i,
+  /toEqual\(/i,
+  /toContain\(/i,
+  /toMatch\(/i,
+  /AssertionError/i,
+];
+
+const SYNTAX_PATTERNS = [
+  /SyntaxError/i,
+  /ReferenceError/i,
+  /TypeError/i,
+  /RangeError/i,
+  /URIError/i,
+  /EvalError/i,
+  /is not defined/i,
+  /is not a function/i,
+  /Cannot read propert/i,
+  /Unexpected token/i,
+  /Unexpected identifier/i,
+];
+
+const TIMEOUT_PATTERNS = [
+  /Timeout \d+ms exceeded/i,
+  /Test timeout of \d+ms exceeded/i,
+  /Navigation timeout/i,
+  /exceeded the timeout/i,
+];
+
+export function classifyError(message: string): ErrorCategory {
+  if (ASSERTION_PATTERNS.some((p) => p.test(message))) return "assertion";
+  if (LOCATOR_PATTERNS.some((p) => p.test(message))) return "locator";
+  if (SYNTAX_PATTERNS.some((p) => p.test(message))) return "syntax";
+  if (TIMEOUT_PATTERNS.some((p) => p.test(message))) return "timeout";
+  return "other";
+}
+
 async function upsertTestErrors(
   checkHashId: string,
   report: PlaywrightTestReport,
@@ -270,16 +337,18 @@ async function upsertTestErrors(
 
   for (const message of messages) {
     const hashId = generateHashId();
+    const errorCategory = classifyError(message);
     await sequelize.query(
-      `INSERT INTO test_error_groups (hash_id, check_hash_id, message, first_seen, last_seen, event_count, status, created_at, updated_at)
-       VALUES (:hashId, :checkHashId, :message, :ts, :ts, 1, 'active', NOW(), NOW())
+      `INSERT INTO test_error_groups (hash_id, check_hash_id, message, first_seen, last_seen, event_count, error_category, status, created_at, updated_at)
+       VALUES (:hashId, :checkHashId, :message, :ts, :ts, 1, :errorCategory, 'active', NOW(), NOW())
        ON CONFLICT (check_hash_id, md5(message))
        DO UPDATE SET last_seen = :ts,
                      event_count = test_error_groups.event_count + 1,
+                     error_category = :errorCategory,
                      status = 'active',
                      updated_at = NOW()`,
       {
-        replacements: { hashId, checkHashId, message, ts },
+        replacements: { hashId, checkHashId, message, ts, errorCategory },
         type: QueryTypes.INSERT,
       },
     );
@@ -747,6 +816,7 @@ export interface TestErrorGroupRecord {
   firstSeen: Date;
   lastSeen: Date;
   eventCount: number;
+  errorCategory: ErrorCategory;
   status: string;
 }
 
@@ -760,9 +830,10 @@ export async function getTestErrorGroupsByCheck(
     first_seen: Date;
     last_seen: Date;
     event_count: number;
+    error_category: ErrorCategory;
     status: string;
   }>(
-    `SELECT hash_id, check_hash_id, message, first_seen, last_seen, event_count, status
+    `SELECT hash_id, check_hash_id, message, first_seen, last_seen, event_count, error_category, status
      FROM test_error_groups
      WHERE check_hash_id = :checkHashId
        AND status = 'active'
@@ -777,6 +848,7 @@ export async function getTestErrorGroupsByCheck(
     firstSeen: r.first_seen,
     lastSeen: r.last_seen,
     eventCount: r.event_count,
+    errorCategory: r.error_category,
     status: r.status,
   }));
 }

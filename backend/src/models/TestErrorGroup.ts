@@ -8,6 +8,7 @@ export class TestErrorGroup extends Model {
   declare firstSeen: Date;
   declare lastSeen: Date;
   declare eventCount: number;
+  declare errorCategory: string;
   declare status: string;
   declare createdAt: Date;
   declare updatedAt: Date;
@@ -56,6 +57,12 @@ export function initTestErrorGroup(sequelize: Sequelize): typeof TestErrorGroup 
         allowNull: false,
         defaultValue: 1,
         field: "event_count",
+      },
+      errorCategory: {
+        type: DataTypes.STRING(30),
+        allowNull: false,
+        defaultValue: "other",
+        field: "error_category",
       },
       status: {
         type: DataTypes.STRING(20),

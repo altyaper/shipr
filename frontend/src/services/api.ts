@@ -235,6 +235,8 @@ export async function getTestErrorGroups(hashId: string, start: string, end: str
 
 // --- Materialized Test Error Groups ---
 
+export type ErrorCategory = "locator" | "assertion" | "syntax" | "timeout" | "other";
+
 export interface TestErrorGroupRecord {
   hashId: string;
   checkHashId: string;
@@ -242,6 +244,7 @@ export interface TestErrorGroupRecord {
   firstSeen: string;
   lastSeen: string;
   eventCount: number;
+  errorCategory: ErrorCategory;
   status: string;
 }
 

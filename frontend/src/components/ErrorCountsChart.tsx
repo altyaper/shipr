@@ -18,8 +18,6 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { useQuery } from "@tanstack/react-query";
 import { getErrorCounts, type ErrorCountsPoint } from "../services/api";
 
-const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
-
 const ERROR_CATEGORIES = [
   { key: "consoleErrors", label: "Console", color: "#f85149" },
   { key: "networkErrors", label: "Network", color: "#d29922" },
@@ -39,14 +37,12 @@ interface ErrorBucket {
   sampleCount: number;
 }
 
-function determineBucketSize(runCount: number): { bucketMs: number; bucketCount: number } {
-  if (runCount >= 144) {
-    return { bucketMs: 60 * 60 * 1000, bucketCount: 72 };
-  }
-  if (runCount >= 12) {
-    return { bucketMs: 6 * 60 * 60 * 1000, bucketCount: 12 };
-  }
-  return { bucketMs: 12 * 60 * 60 * 1000, bucketCount: 6 };
+function determineBucketCount(durationMs: number): number {
+  if (durationMs <= 3 * 3_600_000) return 12;
+  if (durationMs <= 6 * 3_600_000) return 12;
+  if (durationMs <= 24 * 3_600_000) return 24;
+  if (durationMs <= 7 * 86_400_000) return 28;
+  return 30;
 }
 
 function formatBucketLabel(date: Date, bucketMs: number): string {
@@ -67,10 +63,10 @@ function formatBucketRange(startMs: number, endMs: number): string {
   return `${s.toLocaleDateString(undefined, dateOpts)}, ${s.toLocaleTimeString(undefined, timeOpts)} – ${e.toLocaleTimeString(undefined, timeOpts)}`;
 }
 
-function computeErrorBuckets(points: ErrorCountsPoint[]): ErrorBucket[] {
-  const now = Date.now();
-  const windowStart = now - THREE_DAYS_MS;
-  const { bucketMs, bucketCount } = determineBucketSize(points.length);
+function computeErrorBuckets(points: ErrorCountsPoint[], windowStart: number, windowEnd: number): ErrorBucket[] {
+  const durationMs = windowEnd - windowStart;
+  const bucketCount = determineBucketCount(durationMs);
+  const bucketMs = durationMs / bucketCount;
 
   const buckets: ErrorBucket[] = [];
 
@@ -145,22 +141,21 @@ function ErrorTooltip({ active, payload }: TooltipProps<number, string>) {
 
 interface ErrorCountsChartProps {
   checkHashId: string;
+  startIso: string;
+  endIso: string;
 }
 
-export default function ErrorCountsChart({ checkHashId }: ErrorCountsChartProps) {
-  const start = useMemo(() => new Date(Date.now() - THREE_DAYS_MS).toISOString(), []);
-  const end = useMemo(() => new Date().toISOString(), []);
-
+export default function ErrorCountsChart({ checkHashId, startIso, endIso }: ErrorCountsChartProps) {
   const { data: points, isLoading } = useQuery({
-    queryKey: ["errorCounts", checkHashId, start, end],
-    queryFn: () => getErrorCounts(checkHashId, start, end),
-    enabled: !!checkHashId,
+    queryKey: ["errorCounts", checkHashId, startIso, endIso],
+    queryFn: () => getErrorCounts(checkHashId, startIso, endIso),
+    enabled: !!checkHashId && !!startIso && !!endIso,
   });
 
   const buckets = useMemo(() => {
     if (!points || points.length === 0) return [];
-    return computeErrorBuckets(points);
-  }, [points]);
+    return computeErrorBuckets(points, new Date(startIso).getTime(), new Date(endIso).getTime());
+  }, [points, startIso, endIso]);
 
   const maxCount = useMemo(() => {
     let max = 0;

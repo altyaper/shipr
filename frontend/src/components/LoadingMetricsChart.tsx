@@ -18,8 +18,6 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { useQuery } from "@tanstack/react-query";
 import { getLoadingMetrics, type LoadingMetricsPoint } from "../services/api";
 
-const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
-
 const METRICS = [
   { key: "ttfbMs", label: "TTFB", color: "#3fb950", dash: undefined },
   { key: "fcpMs", label: "FCP", color: "#58a6ff", dash: "6 3" },
@@ -51,14 +49,12 @@ function computeMedian(sorted: number[]): number {
   return sorted[mid];
 }
 
-function determineBucketSize(runCount: number): { bucketMs: number; bucketCount: number } {
-  if (runCount >= 144) {
-    return { bucketMs: 60 * 60 * 1000, bucketCount: 72 };
-  }
-  if (runCount >= 12) {
-    return { bucketMs: 6 * 60 * 60 * 1000, bucketCount: 12 };
-  }
-  return { bucketMs: 12 * 60 * 60 * 1000, bucketCount: 6 };
+function determineBucketCount(durationMs: number): number {
+  if (durationMs <= 3 * 3_600_000) return 12;
+  if (durationMs <= 6 * 3_600_000) return 12;
+  if (durationMs <= 24 * 3_600_000) return 24;
+  if (durationMs <= 7 * 86_400_000) return 28;
+  return 30;
 }
 
 function formatBucketLabel(date: Date, bucketMs: number): string {
@@ -91,10 +87,10 @@ function medianForMetric(
   return computeMedian(values);
 }
 
-function computeLoadingBuckets(points: LoadingMetricsPoint[]): LoadingBucket[] {
-  const now = Date.now();
-  const windowStart = now - THREE_DAYS_MS;
-  const { bucketMs, bucketCount } = determineBucketSize(points.length);
+function computeLoadingBuckets(points: LoadingMetricsPoint[], windowStart: number, windowEnd: number): LoadingBucket[] {
+  const durationMs = windowEnd - windowStart;
+  const bucketCount = determineBucketCount(durationMs);
+  const bucketMs = durationMs / bucketCount;
 
   const buckets: LoadingBucket[] = [];
 
@@ -201,22 +197,21 @@ function LoadingTooltip({ active, payload }: TooltipProps<number, string>) {
 
 interface LoadingMetricsChartProps {
   checkHashId: string;
+  startIso: string;
+  endIso: string;
 }
 
-export default function LoadingMetricsChart({ checkHashId }: LoadingMetricsChartProps) {
-  const start = useMemo(() => new Date(Date.now() - THREE_DAYS_MS).toISOString(), []);
-  const end = useMemo(() => new Date().toISOString(), []);
-
+export default function LoadingMetricsChart({ checkHashId, startIso, endIso }: LoadingMetricsChartProps) {
   const { data: points, isLoading } = useQuery({
-    queryKey: ["loadingMetrics", checkHashId, start, end],
-    queryFn: () => getLoadingMetrics(checkHashId, start, end),
-    enabled: !!checkHashId,
+    queryKey: ["loadingMetrics", checkHashId, startIso, endIso],
+    queryFn: () => getLoadingMetrics(checkHashId, startIso, endIso),
+    enabled: !!checkHashId && !!startIso && !!endIso,
   });
 
   const buckets = useMemo(() => {
     if (!points || points.length === 0) return [];
-    return computeLoadingBuckets(points);
-  }, [points]);
+    return computeLoadingBuckets(points, new Date(startIso).getTime(), new Date(endIso).getTime());
+  }, [points, startIso, endIso]);
 
   const maxMs = useMemo(() => {
     let max = 0;

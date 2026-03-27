@@ -20,7 +20,6 @@ import {
   archiveTestErrorGroup,
   deleteTestErrorGroup,
   type TestErrorGroupRecord,
-  type ErrorCategory,
 } from "../services/api";
 import { timeAgo } from "../utils/dateUtils";
 import { stripAnsi } from "../utils/stripAnsi";
@@ -31,14 +30,6 @@ function truncate(text: string, maxLen: number): string {
   if (firstLine.length <= maxLen) return firstLine;
   return firstLine.slice(0, maxLen) + "\u2026";
 }
-
-const CATEGORY_CONFIG: Record<ErrorCategory, { label: string; color: string; bgcolor: string; tooltip: string }> = {
-  locator:   { label: "Locator",   color: "#d29922", bgcolor: "rgba(210, 153, 34, 0.15)", tooltip: "Wrong or stale element selector" },
-  assertion: { label: "Assertion", color: "#f85149", bgcolor: "rgba(248, 81, 73, 0.15)",  tooltip: "Failed test assertion (expect)" },
-  syntax:    { label: "Syntax",    color: "#bc8cff", bgcolor: "rgba(188, 140, 255, 0.15)", tooltip: "JavaScript runtime error (TypeError, ReferenceError, etc.)" },
-  timeout:   { label: "Timeout",   color: "#79c0ff", bgcolor: "rgba(121, 192, 255, 0.15)", tooltip: "Operation exceeded time limit" },
-  other:     { label: "Other",     color: "#848d97", bgcolor: "rgba(132, 141, 151, 0.12)", tooltip: "Uncategorised error" },
-};
 
 interface ErrorGroupsSectionProps {
   checkHashId: string;
@@ -108,9 +99,6 @@ export default function ErrorGroupsSection({ checkHashId, onSelectGroup }: Error
                 <TableCell sx={{ color: "text.secondary", fontSize: 12, fontWeight: 600, borderColor: "divider" }}>
                   Message
                 </TableCell>
-                <TableCell sx={{ color: "text.secondary", fontSize: 12, fontWeight: 600, borderColor: "divider" }}>
-                  Category
-                </TableCell>
                 <TableCell sx={{ color: "text.secondary", fontSize: 12, fontWeight: 600, borderColor: "divider", whiteSpace: "nowrap" }}>
                   First seen
                 </TableCell>
@@ -154,8 +142,6 @@ function ErrorGroupRow({
   onDelete: () => void;
   onClick: () => void;
 }) {
-  const cat = CATEGORY_CONFIG[row.errorCategory] ?? CATEGORY_CONFIG.other;
-
   return (
     <TableRow
       onClick={onClick}
@@ -166,7 +152,7 @@ function ErrorGroupRow({
           maxWidth: 400,
           fontFamily: '"Fira Code", "Cascadia Code", "Consolas", monospace',
           fontSize: 12,
-          color: "error.light",
+          color: "text.secondary",
           whiteSpace: "nowrap",
           overflow: "hidden",
           textOverflow: "ellipsis",
@@ -175,22 +161,6 @@ function ErrorGroupRow({
       >
         <Tooltip title={stripAnsi(row.message)} placement="bottom-start">
           <span>{truncate(row.message, 80)}</span>
-        </Tooltip>
-      </TableCell>
-      <TableCell sx={{ borderColor: "divider" }}>
-        <Tooltip title={cat.tooltip}>
-          <Chip
-            label={cat.label}
-            size="small"
-            sx={{
-              height: 20,
-              fontSize: 11,
-              fontWeight: 600,
-              bgcolor: cat.bgcolor,
-              color: cat.color,
-              borderRadius: 0.5,
-            }}
-          />
         </Tooltip>
       </TableCell>
       <TableCell sx={{ fontSize: 12, color: "text.secondary", borderColor: "divider", whiteSpace: "nowrap" }}>
@@ -207,8 +177,8 @@ function ErrorGroupRow({
             height: 20,
             fontSize: 11,
             fontWeight: 600,
-            bgcolor: "rgba(248, 81, 73, 0.15)",
-            color: "error.main",
+            bgcolor: "rgba(132, 141, 151, 0.12)",
+            color: "text.secondary",
             borderRadius: 0.5,
           }}
         />

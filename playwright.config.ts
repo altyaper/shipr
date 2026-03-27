@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests",
-  retries: 3,
+  retries: 2,
   use: {
     ignoreHTTPSErrors: true,
   },

@@ -19,9 +19,11 @@ import ListAltIcon from "@mui/icons-material/ListAlt";
 import NotificationsIcon from "@mui/icons-material/Notifications";
 import SettingsIcon from "@mui/icons-material/Settings";
 import AddIcon from "@mui/icons-material/Add";
+import LogoutIcon from "@mui/icons-material/Logout";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth";
 
 const STORAGE_KEY = "shipr-sidebar-collapsed";
 const EXPANDED_WIDTH = 220;
@@ -34,23 +36,23 @@ const NAV_SECTIONS = [
       {
         label: "Checks",
         icon: <FactCheckIcon />,
-        path: "/",
+        path: "/app",
         isActive: (pathname: string) =>
-          pathname === "/" ||
-          pathname.startsWith("/checks") ||
-          pathname === "/playground",
+          pathname === "/app" ||
+          pathname.startsWith("/app/checks") ||
+          pathname === "/app/playground",
       },
       {
         label: "Heartbeats",
         icon: <FavoriteBorderIcon />,
-        path: "/heartbeats",
-        isActive: (pathname: string) => pathname.startsWith("/heartbeats"),
+        path: "/app/heartbeats",
+        isActive: (pathname: string) => pathname.startsWith("/app/heartbeats"),
       },
       {
         label: "Events",
         icon: <ListAltIcon />,
-        path: "/events",
-        isActive: (pathname: string) => pathname.startsWith("/events"),
+        path: "/app/events",
+        isActive: (pathname: string) => pathname.startsWith("/app/events"),
       },
     ],
   },
@@ -60,8 +62,8 @@ const NAV_SECTIONS = [
       {
         label: "Alerts",
         icon: <NotificationsIcon />,
-        path: "/alerts",
-        isActive: (pathname: string) => pathname.startsWith("/alerts"),
+        path: "/app/alerts",
+        isActive: (pathname: string) => pathname.startsWith("/app/alerts"),
       },
     ],
   },
@@ -71,8 +73,8 @@ const NAV_SECTIONS = [
       {
         label: "Environment Variables",
         icon: <SettingsIcon />,
-        path: "/env-variables",
-        isActive: (pathname: string) => pathname.startsWith("/env-variables"),
+        path: "/app/env-variables",
+        isActive: (pathname: string) => pathname.startsWith("/app/env-variables"),
       },
     ],
   },
@@ -83,6 +85,12 @@ export default function Layout() {
   const [addMenuAnchor, setAddMenuAnchor] = useState<null | HTMLElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate("/auth/login");
+  };
 
   const toggleCollapsed = () => {
     setCollapsed((v) => {
@@ -174,14 +182,14 @@ export default function Layout() {
                         slotProps={{ paper: { sx: { bgcolor: "#161b22", border: 1, borderColor: "divider", minWidth: 160 } } }}
                       >
                         <MenuItem
-                          onClick={() => { setAddMenuAnchor(null); navigate("/playground"); }}
+                          onClick={() => { setAddMenuAnchor(null); navigate("/app/playground"); }}
                           sx={{ fontSize: 13, gap: 1.5 }}
                         >
                           <FactCheckIcon sx={{ fontSize: 18, color: "text.secondary" }} />
                           New Check
                         </MenuItem>
                         <MenuItem
-                          onClick={() => { setAddMenuAnchor(null); navigate("/heartbeats/new"); }}
+                          onClick={() => { setAddMenuAnchor(null); navigate("/app/heartbeats/new"); }}
                           sx={{ fontSize: 13, gap: 1.5 }}
                         >
                           <FavoriteBorderIcon sx={{ fontSize: 18, color: "text.secondary" }} />
@@ -267,6 +275,16 @@ export default function Layout() {
         >
           <Toolbar variant="dense">
             <Box sx={{ flex: 1 }} />
+            {user && (
+              <Typography variant="body2" color="text.secondary" sx={{ mr: 1 }}>
+                {user.email}
+              </Typography>
+            )}
+            <Tooltip title="Log out">
+              <IconButton size="small" onClick={handleLogout} sx={{ color: "text.secondary" }}>
+                <LogoutIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
           </Toolbar>
         </AppBar>
 

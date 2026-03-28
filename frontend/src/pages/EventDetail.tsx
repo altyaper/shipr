@@ -352,7 +352,7 @@ export default function EventDetail() {
                 <Typography
                   variant="h5"
                   component="a"
-                  href={`/checks/${event.checkHashId}`}
+                  href={`/app/checks/${event.checkHashId}`}
                   sx={{ fontWeight: 700, color: "text.primary", textDecoration: "none", "&:hover": { color: "success.main" } }}
                 >
                   {event.checkName}

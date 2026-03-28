@@ -45,7 +45,7 @@ interface SnackState {
 }
 
 function getHashIdFromUrl(): string | null {
-  const match = window.location.pathname.match(/^\/checks\/([A-Za-z0-9_-]+)/);
+  const match = window.location.pathname.match(/^\/app\/checks\/([A-Za-z0-9_-]+)/);
   return match ? match[1] : null;
 }
 
@@ -138,7 +138,7 @@ export default function Playground() {
       // Push hashId into URL on first save
       if (!hashId) {
         setHashId(data.hashId);
-        window.history.pushState(null, "", `/checks/${data.hashId}/edit`);
+        window.history.pushState(null, "", `/app/checks/${data.hashId}/edit`);
       }
     },
     () => setSnack({ open: true, message: "Failed to save check", severity: "error" }),

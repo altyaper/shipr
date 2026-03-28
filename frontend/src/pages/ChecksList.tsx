@@ -314,7 +314,7 @@ export default function ChecksList() {
                   <TableRow
                     key={check.hashId}
                     hover
-                    onClick={() => { window.location.href = `/checks/${check.hashId}`; }}
+                    onClick={() => { window.location.href = `/app/checks/${check.hashId}`; }}
                     sx={{ cursor: "pointer", "&:last-child td": { borderBottom: 0 } }}
                   >
                     <TableCell>
@@ -460,7 +460,7 @@ export default function ChecksList() {
             const id = menuCheckId;
             setMenuAnchor(null);
             setMenuCheckId(null);
-            if (id) window.location.href = `/checks/${id}/edit`;
+            if (id) window.location.href = `/app/checks/${id}/edit`;
           }}>
             <ListItemIcon><EditIcon fontSize="small" sx={{ color: "text.secondary" }} /></ListItemIcon>
             <ListItemText>Edit check</ListItemText>

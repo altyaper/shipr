@@ -24,8 +24,11 @@ function modelToRecord(m: EnvironmentVariable): EnvVariableRecord {
   };
 }
 
-export async function getAllEnvVariables(): Promise<EnvVariableRecord[]> {
+export async function getAllEnvVariables(userId?: number): Promise<EnvVariableRecord[]> {
+  const where: Record<string, any> = {};
+  if (userId !== undefined) where.userId = userId;
   const instances = await EnvironmentVariable.findAll({
+    where,
     order: [["created_at", "DESC"]],
   });
   return instances.map(modelToRecord);
@@ -35,6 +38,7 @@ export async function createEnvVariable(
   key: string,
   value: string,
   isSecret: boolean,
+  userId?: number,
 ): Promise<EnvVariableRecord> {
   const hashId = uuidv4();
   const storedValue = isSecret ? encrypt(value) : value;
@@ -43,6 +47,7 @@ export async function createEnvVariable(
     key,
     value: storedValue,
     isSecret,
+    userId: userId ?? null,
   });
   return modelToRecord(instance);
 }
@@ -51,8 +56,11 @@ export async function updateEnvVariable(
   hashId: string,
   key: string,
   value?: string,
+  userId?: number,
 ): Promise<EnvVariableRecord | null> {
-  const instance = await EnvironmentVariable.findOne({ where: { hashId } });
+  const where: Record<string, any> = { hashId };
+  if (userId !== undefined) where.userId = userId;
+  const instance = await EnvironmentVariable.findOne({ where });
   if (!instance) return null;
 
   instance.key = key;
@@ -64,8 +72,10 @@ export async function updateEnvVariable(
   return modelToRecord(instance);
 }
 
-export async function deleteEnvVariable(hashId: string): Promise<boolean> {
-  const instance = await EnvironmentVariable.findOne({ where: { hashId } });
+export async function deleteEnvVariable(hashId: string, userId?: number): Promise<boolean> {
+  const where: Record<string, any> = { hashId };
+  if (userId !== undefined) where.userId = userId;
+  const instance = await EnvironmentVariable.findOne({ where });
   if (!instance) return false;
   await instance.destroy();
   return true;

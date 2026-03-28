@@ -22,7 +22,7 @@ export default function NewAlertChannel() {
       </Typography>
       <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap" }}>
         <Paper
-          onClick={() => navigate("/alerts/channels/new/email")}
+          onClick={() => navigate("/app/alerts/channels/new/email")}
           sx={{
             bgcolor: "#0d1117",
             p: 3,
@@ -50,7 +50,7 @@ export default function NewAlertChannel() {
         </Paper>
 
         <Paper
-          onClick={() => navigate("/alerts/channels/new/webhook")}
+          onClick={() => navigate("/app/alerts/channels/new/webhook")}
           sx={{
             bgcolor: "#0d1117",
             p: 3,

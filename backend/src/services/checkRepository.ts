@@ -68,16 +68,16 @@ export async function createCheck(
   tags?: string[],
   alertChannelIds?: string[],
   degradationThresholds?: DegradationThresholds | null,
+  userId?: number,
 ): Promise<Check> {
   const hashId = generateHashId();
-  const userId = "anonymous";
 
   const instance = await CheckModel.create({
     hashId,
     name,
     scriptContent,
     environment,
-    userId,
+    userId: userId ?? null,
     scheduleInterval: scheduleInterval === undefined ? 5 : scheduleInterval,
     alertPolicy: alertPolicy ?? "global",
     alertConfig: alertPolicy === "custom" ? (alertConfig ?? null) : null,
@@ -93,14 +93,19 @@ export async function createCheck(
   return modelToCheck(reloaded!);
 }
 
-export async function getCheckByHashId(hashId: string): Promise<Check | null> {
-  const instance = await CheckModel.findOne({ where: { hashId }, include: [TAG_INCLUDE] });
+export async function getCheckByHashId(hashId: string, userId?: number): Promise<Check | null> {
+  const where: Record<string, any> = { hashId };
+  if (userId !== undefined) where.userId = userId;
+  const instance = await CheckModel.findOne({ where, include: [TAG_INCLUDE] });
   if (!instance) return null;
   return modelToCheck(instance);
 }
 
-export async function getAllChecks(): Promise<Check[]> {
+export async function getAllChecks(userId?: number): Promise<Check[]> {
+  const where: Record<string, any> = {};
+  if (userId !== undefined) where.userId = userId;
   const instances = await CheckModel.findAll({
+    where,
     order: [["created_at", "DESC"]],
     include: [TAG_INCLUDE],
   });
@@ -118,8 +123,11 @@ export async function updateCheck(
   tags?: string[],
   alertChannelIds?: string[],
   degradationThresholds?: DegradationThresholds | null,
+  userId?: number,
 ): Promise<Check | null> {
-  const instance = await CheckModel.findOne({ where: { hashId } });
+  const where: Record<string, any> = { hashId };
+  if (userId !== undefined) where.userId = userId;
+  const instance = await CheckModel.findOne({ where });
   if (!instance) return null;
 
   instance.name = name;
@@ -141,8 +149,11 @@ export async function updateCheck(
 export async function updateCheckAlertChannels(
   hashId: string,
   alertChannelIds: string[],
+  userId?: number,
 ): Promise<Check | null> {
-  const instance = await CheckModel.findOne({ where: { hashId }, include: [TAG_INCLUDE] });
+  const where: Record<string, any> = { hashId };
+  if (userId !== undefined) where.userId = userId;
+  const instance = await CheckModel.findOne({ where, include: [TAG_INCLUDE] });
   if (!instance) return null;
 
   instance.alertChannelIds = alertChannelIds.length > 0 ? alertChannelIds : null;
@@ -155,12 +166,13 @@ export async function bulkUpdateAlertChannel(
   checkHashIds: string[],
   channelId: string,
   action: "add" | "remove",
+  userId?: number,
 ): Promise<void> {
   if (checkHashIds.length === 0) return;
 
-  const instances = await CheckModel.findAll({
-    where: { hashId: { [Op.in]: checkHashIds } },
-  });
+  const where: Record<string, any> = { hashId: { [Op.in]: checkHashIds } };
+  if (userId !== undefined) where.userId = userId;
+  const instances = await CheckModel.findAll({ where });
 
   await Promise.all(
     instances.map((instance) => {
@@ -180,8 +192,10 @@ export async function bulkUpdateAlertChannel(
   );
 }
 
-export async function deleteCheck(hashId: string): Promise<boolean> {
-  const instance = await CheckModel.findOne({ where: { hashId } });
+export async function deleteCheck(hashId: string, userId?: number): Promise<boolean> {
+  const where: Record<string, any> = { hashId };
+  if (userId !== undefined) where.userId = userId;
+  const instance = await CheckModel.findOne({ where });
   if (!instance) return false;
   await CheckRunModel.destroy({ where: { checkHashId: hashId } });
   await instance.destroy();
@@ -495,7 +509,8 @@ export interface CheckEvent {
   createdAt: Date;
 }
 
-export async function getEvents(limit = 100, offset = 0): Promise<CheckEvent[]> {
+export async function getEvents(limit = 100, offset = 0, userId?: number): Promise<CheckEvent[]> {
+  const userFilter = userId !== undefined ? "AND c.user_id = :userId" : "";
   const rows = await sequelize.query<{
     id: number;
     hash_id: string;
@@ -520,9 +535,10 @@ export async function getEvents(limit = 100, offset = 0): Promise<CheckEvent[]> 
             cr.created_at
      FROM check_runs cr
      JOIN checks c ON c.hash_id = cr.check_hash_id
+     WHERE 1=1 ${userFilter}
      ORDER BY cr.created_at DESC
      LIMIT :limit OFFSET :offset`,
-    { replacements: { limit, offset }, type: QueryTypes.SELECT },
+    { replacements: { limit, offset, userId }, type: QueryTypes.SELECT },
   );
 
   return rows.map((r) => ({
@@ -544,7 +560,8 @@ export async function getEvents(limit = 100, offset = 0): Promise<CheckEvent[]> 
   }));
 }
 
-export async function getEventByHashId(hashId: string): Promise<CheckEvent | null> {
+export async function getEventByHashId(hashId: string, userId?: number): Promise<CheckEvent | null> {
+  const userFilter = userId !== undefined ? "AND c.user_id = :userId" : "";
   const rows = await sequelize.query<{
     id: number;
     hash_id: string;
@@ -579,9 +596,9 @@ export async function getEventByHashId(hashId: string): Promise<CheckEvent | nul
             cr.created_at
      FROM check_runs cr
      JOIN checks c ON c.hash_id = cr.check_hash_id
-     WHERE cr.hash_id = :hashId
+     WHERE cr.hash_id = :hashId ${userFilter}
      LIMIT 1`,
-    { replacements: { hashId }, type: QueryTypes.SELECT },
+    { replacements: { hashId, userId }, type: QueryTypes.SELECT },
   );
 
   if (rows.length === 0) return null;

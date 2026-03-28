@@ -36,6 +36,7 @@ export async function createHeartbeat(data: {
   alertPolicy?: string;
   alertConfig?: Record<string, any>;
   alertChannelIds?: string[];
+  userId?: number;
 }): Promise<HeartbeatRecord> {
   const hashId = data.hashId || uuidv4();
   const instance = await HeartbeatModel.create({
@@ -46,19 +47,25 @@ export async function createHeartbeat(data: {
     alertPolicy: data.alertPolicy ?? "global",
     alertConfig: data.alertConfig ?? {},
     alertChannelIds: data.alertChannelIds ?? [],
+    userId: data.userId ?? null,
   });
   return modelToRecord(instance);
 }
 
-export async function getAllHeartbeats(): Promise<HeartbeatRecord[]> {
+export async function getAllHeartbeats(userId?: number): Promise<HeartbeatRecord[]> {
+  const where: Record<string, any> = {};
+  if (userId !== undefined) where.userId = userId;
   const instances = await HeartbeatModel.findAll({
+    where,
     order: [["created_at", "DESC"]],
   });
   return instances.map(modelToRecord);
 }
 
-export async function getHeartbeatByHashId(hashId: string): Promise<HeartbeatRecord | null> {
-  const instance = await HeartbeatModel.findOne({ where: { hashId } });
+export async function getHeartbeatByHashId(hashId: string, userId?: number): Promise<HeartbeatRecord | null> {
+  const where: Record<string, any> = { hashId };
+  if (userId !== undefined) where.userId = userId;
+  const instance = await HeartbeatModel.findOne({ where });
   if (!instance) return null;
   return modelToRecord(instance);
 }
@@ -73,8 +80,11 @@ export async function updateHeartbeat(
     alertConfig?: Record<string, any>;
     alertChannelIds?: string[];
   },
+  userId?: number,
 ): Promise<HeartbeatRecord | null> {
-  const instance = await HeartbeatModel.findOne({ where: { hashId } });
+  const where: Record<string, any> = { hashId };
+  if (userId !== undefined) where.userId = userId;
+  const instance = await HeartbeatModel.findOne({ where });
   if (!instance) return null;
 
   if (data.name !== undefined) instance.name = data.name;
@@ -88,8 +98,10 @@ export async function updateHeartbeat(
   return modelToRecord(instance);
 }
 
-export async function deleteHeartbeat(hashId: string): Promise<boolean> {
-  const instance = await HeartbeatModel.findOne({ where: { hashId } });
+export async function deleteHeartbeat(hashId: string, userId?: number): Promise<boolean> {
+  const where: Record<string, any> = { hashId };
+  if (userId !== undefined) where.userId = userId;
+  const instance = await HeartbeatModel.findOne({ where });
   if (!instance) return false;
   await instance.destroy();
   return true;

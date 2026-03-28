@@ -4,10 +4,14 @@ dotenv.config();
 import http from "http";
 import express from "express";
 import cors from "cors";
+import { sessionMiddleware } from "./config/session";
+import passport from "./config/passport";
 import checksRouter from "./routes/checks";
 import alertChannelsRouter from "./routes/alertChannels";
 import envVariablesRouter from "./routes/envVariables";
 import { heartbeatsRouter, pingRouter } from "./routes/heartbeats";
+import authRouter from "./routes/auth";
+import { requireAuth } from "./middleware/auth";
 import { testConnection } from "./config/database";
 import { testRedisConnection } from "./config/redis";
 import { setupWebSocketServer } from "./websocket/server";
@@ -23,14 +27,24 @@ const app = express();
 const httpServer = http.createServer(app);
 const PORT = process.env.PORT || 3000;
 
-app.use(cors());
+app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: "1mb" }));
+app.use(sessionMiddleware);
+app.use(passport.initialize());
+app.use(passport.session());
 
-app.use("/api", checksRouter);
-app.use("/api", alertChannelsRouter);
-app.use("/api", envVariablesRouter);
-app.use("/api", heartbeatsRouter);
+// Public routes
+app.use("/api/auth", authRouter);
 app.use(pingRouter);
+app.get("/api/health", (_req, res) => {
+  res.json({ status: "ok" });
+});
+
+// Protected routes
+app.use("/api", requireAuth, checksRouter);
+app.use("/api", requireAuth, alertChannelsRouter);
+app.use("/api", requireAuth, envVariablesRouter);
+app.use("/api", requireAuth, heartbeatsRouter);
 
 const serverAdapter = new ExpressAdapter();
 serverAdapter.setBasePath("/admin/queues");
@@ -39,10 +53,6 @@ createBullBoard({
   serverAdapter,
 });
 app.use("/admin/queues", serverAdapter.getRouter());
-
-app.get("/api/health", (_req, res) => {
-  res.json({ status: "ok" });
-});
 
 setupWebSocketServer(httpServer);
 

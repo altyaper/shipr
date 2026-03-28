@@ -2,7 +2,7 @@
 
 ## Overview
 
-Add user authentication to Bloombergly so every user must sign up, confirm their email, and log in before accessing the app. All existing entities (Checks, Heartbeats, AlertChannels, EnvironmentVariables, Tags) become user-scoped.
+Add user authentication to Shipr so every user must sign up, confirm their email, and log in before accessing the app. All existing entities (Checks, Heartbeats, AlertChannels, EnvironmentVariables, Tags) become user-scoped.
 
 ## Decisions
 
@@ -15,15 +15,15 @@ Add user authentication to Bloombergly so every user must sign up, confirm their
 
 ## Route Structure
 
-| Route | Purpose | Auth Required |
-|---|---|---|
-| `/` | Landing page (public) | No |
-| `/auth/login` | Two-step login (email → password) | No |
-| `/auth/signup` | Two-step signup (email → password → check email) | No |
-| `/auth/confirm-email?token=xxx` | Email confirmation handler | No |
-| `/auth/forgot-password` | Request password reset | No |
-| `/auth/reset-password?token=xxx` | Set new password | No |
-| `/app/*` | All authenticated app routes | Yes |
+| Route                            | Purpose                                          | Auth Required |
+| -------------------------------- | ------------------------------------------------ | ------------- |
+| `/`                              | Landing page (public)                            | No            |
+| `/auth/login`                    | Two-step login (email → password)                | No            |
+| `/auth/signup`                   | Two-step signup (email → password → check email) | No            |
+| `/auth/confirm-email?token=xxx`  | Email confirmation handler                       | No            |
+| `/auth/forgot-password`          | Request password reset                           | No            |
+| `/auth/reset-password?token=xxx` | Set new password                                 | No            |
+| `/app/*`                         | All authenticated app routes                     | Yes           |
 
 Existing routes (`/`, `/playground`, `/checks/:id`, etc.) move under `/app/` prefix.
 
@@ -50,6 +50,7 @@ CREATE TABLE users (
 ### Modified tables
 
 Add `user_id INTEGER REFERENCES users(id)` to:
+
 - `checks` (replace existing text `user_id` column)
 - `heartbeats`
 - `alert_channels`
@@ -61,19 +62,23 @@ Add `user_id INTEGER REFERENCES users(id)` to:
 ### Signup (Two-Step)
 
 **Screen 1 — Email input:**
+
 - Email field + "Continue" button
 - Client-side email format validation
 
 **Screen 2 — Password input:**
+
 - Shows entered email with "back" option
 - Password field + "Create Account" button
 - `POST /api/auth/signup` → creates user, sends confirmation email
 
 **Screen 3 — Check Your Email:**
+
 - "We sent a confirmation link to {email}"
 - "Resend email" link → `POST /api/auth/resend-confirmation`
 
 **Confirmation link** (`/auth/confirm-email?token=xxx`):
+
 - `GET /api/auth/confirm-email?token=xxx`
 - Verifies token + expiry, sets `is_email_confirmed = true`
 - Creates session (auto-login)
@@ -82,10 +87,12 @@ Add `user_id INTEGER REFERENCES users(id)` to:
 ### Login (Two-Step)
 
 **Screen 1 — Email input:**
+
 - Email field + "Continue" button
 - Links to signup
 
 **Screen 2 — Password input:**
+
 - Shows entered email with "back" option
 - Password field + "Log In" button
 - "Forgot password?" link
@@ -95,10 +102,12 @@ Add `user_id INTEGER REFERENCES users(id)` to:
 ### Forgot Password
 
 **Screen 1 — Email input:**
+
 - `POST /api/auth/forgot-password` → generates reset token, sends email
 - Shows "Check your email" message regardless (no user enumeration)
 
 **Screen 2 — Reset Password** (`/auth/reset-password?token=xxx`):
+
 - New password field + "Reset Password" button
 - `POST /api/auth/reset-password` → verifies token, updates password hash
 - Redirects to `/auth/login`
@@ -122,6 +131,7 @@ Add `user_id INTEGER REFERENCES users(id)` to:
 ### Middleware Stack Changes
 
 Add to `index.ts` (before route handlers):
+
 1. `express-session` with Redis store
 2. `passport.initialize()`
 3. `passport.session()`
@@ -134,16 +144,16 @@ Add to `index.ts` (before route handlers):
 
 ### API Endpoints
 
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/auth/signup` | Create account |
-| POST | `/api/auth/login` | Log in |
-| POST | `/api/auth/logout` | Log out |
-| GET | `/api/auth/me` | Get current user |
-| GET | `/api/auth/confirm-email` | Confirm email |
-| POST | `/api/auth/resend-confirmation` | Resend confirmation email |
-| POST | `/api/auth/forgot-password` | Request password reset |
-| POST | `/api/auth/reset-password` | Reset password with token |
+| Method | Endpoint                        | Description               |
+| ------ | ------------------------------- | ------------------------- |
+| POST   | `/api/auth/signup`              | Create account            |
+| POST   | `/api/auth/login`               | Log in                    |
+| POST   | `/api/auth/logout`              | Log out                   |
+| GET    | `/api/auth/me`                  | Get current user          |
+| GET    | `/api/auth/confirm-email`       | Confirm email             |
+| POST   | `/api/auth/resend-confirmation` | Resend confirmation email |
+| POST   | `/api/auth/forgot-password`     | Request password reset    |
+| POST   | `/api/auth/reset-password`      | Reset password with token |
 
 ## Frontend Architecture
 
@@ -180,6 +190,7 @@ Add to `index.ts` (before route handlers):
 ### Auth Hook
 
 `useAuth()` hook backed by TanStack Query:
+
 - Calls `GET /api/auth/me` on mount
 - Returns `{ user, isLoading, isAuthenticated }`
 - `AuthGuard` uses this to redirect unauthenticated users to `/auth/login`
@@ -192,13 +203,15 @@ Add to `index.ts` (before route handlers):
 ## Email Templates
 
 ### Confirmation Email
-- Subject: "Confirm your email — Bloombergly"
+
+- Subject: "Confirm your email — Shipr"
 - Body: Welcome message + confirmation link
 - Link: `{APP_URL}/auth/confirm-email?token={token}`
 - Token expires in 24 hours
 
 ### Password Reset Email
-- Subject: "Reset your password — Bloombergly"
+
+- Subject: "Reset your password — Shipr"
 - Body: Reset instructions + link
 - Link: `{APP_URL}/auth/reset-password?token={token}`
 - Token expires in 1 hour

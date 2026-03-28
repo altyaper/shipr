@@ -19,21 +19,27 @@ export async function createAlertChannel(
   type: AlertChannelType,
   name: string,
   config: Record<string, any>,
+  userId?: number,
 ): Promise<AlertChannelRecord> {
   const hashId = uuidv4();
-  const instance = await AlertChannelModel.create({ hashId, type, name, config });
+  const instance = await AlertChannelModel.create({ hashId, type, name, config, userId: userId ?? null });
   return modelToRecord(instance);
 }
 
-export async function getAllAlertChannels(): Promise<AlertChannelRecord[]> {
+export async function getAllAlertChannels(userId?: number): Promise<AlertChannelRecord[]> {
+  const where: Record<string, any> = {};
+  if (userId !== undefined) where.userId = userId;
   const instances = await AlertChannelModel.findAll({
+    where,
     order: [["created_at", "DESC"]],
   });
   return instances.map(modelToRecord);
 }
 
-export async function getAlertChannelByHashId(hashId: string): Promise<AlertChannelRecord | null> {
-  const instance = await AlertChannelModel.findOne({ where: { hashId } });
+export async function getAlertChannelByHashId(hashId: string, userId?: number): Promise<AlertChannelRecord | null> {
+  const where: Record<string, any> = { hashId };
+  if (userId !== undefined) where.userId = userId;
+  const instance = await AlertChannelModel.findOne({ where });
   if (!instance) return null;
   return modelToRecord(instance);
 }
@@ -51,8 +57,11 @@ export async function updateAlertChannel(
   name: string,
   config: Record<string, any>,
   enabled: boolean,
+  userId?: number,
 ): Promise<AlertChannelRecord | null> {
-  const instance = await AlertChannelModel.findOne({ where: { hashId } });
+  const where: Record<string, any> = { hashId };
+  if (userId !== undefined) where.userId = userId;
+  const instance = await AlertChannelModel.findOne({ where });
   if (!instance) return null;
 
   instance.name = name;
@@ -63,8 +72,10 @@ export async function updateAlertChannel(
   return modelToRecord(instance);
 }
 
-export async function deleteAlertChannel(hashId: string): Promise<boolean> {
-  const instance = await AlertChannelModel.findOne({ where: { hashId } });
+export async function deleteAlertChannel(hashId: string, userId?: number): Promise<boolean> {
+  const where: Record<string, any> = { hashId };
+  if (userId !== undefined) where.userId = userId;
+  const instance = await AlertChannelModel.findOne({ where });
   if (!instance) return false;
   await instance.destroy();
   return true;

@@ -17,9 +17,9 @@ import type { CreateHeartbeatRequest } from "../types/heartbeat";
 export const heartbeatsRouter = Router();
 
 // GET /api/heartbeats
-heartbeatsRouter.get("/heartbeats", async (_req: Request, res: Response) => {
+heartbeatsRouter.get("/heartbeats", async (req: Request, res: Response) => {
   try {
-    const heartbeats = await getAllHeartbeats();
+    const heartbeats = await getAllHeartbeats(req.user!.id);
     res.json(
       heartbeats.map((hb) => ({
         hashId: hb.hashId,
@@ -69,6 +69,7 @@ heartbeatsRouter.post("/heartbeats", async (req: Request, res: Response) => {
       alertPolicy,
       alertConfig,
       alertChannelIds,
+      userId: req.user!.id,
     });
     res.status(201).json({
       hashId: heartbeat.hashId,
@@ -93,7 +94,7 @@ heartbeatsRouter.post("/heartbeats", async (req: Request, res: Response) => {
 // GET /api/heartbeats/:hashId
 heartbeatsRouter.get("/heartbeats/:hashId", async (req: Request, res: Response) => {
   try {
-    const heartbeat = await getHeartbeatByHashId(req.params.hashId as string);
+    const heartbeat = await getHeartbeatByHashId(req.params.hashId as string, req.user!.id);
     if (!heartbeat) {
       res.status(404).json({ error: "Heartbeat not found" });
       return;
@@ -131,7 +132,7 @@ heartbeatsRouter.put("/heartbeats/:hashId", async (req: Request, res: Response) 
       alertPolicy,
       alertConfig,
       alertChannelIds,
-    });
+    }, req.user!.id);
     if (!heartbeat) {
       res.status(404).json({ error: "Heartbeat not found" });
       return;
@@ -159,7 +160,7 @@ heartbeatsRouter.put("/heartbeats/:hashId", async (req: Request, res: Response) 
 // DELETE /api/heartbeats/:hashId
 heartbeatsRouter.delete("/heartbeats/:hashId", async (req: Request, res: Response) => {
   try {
-    const deleted = await deleteHeartbeat(req.params.hashId as string);
+    const deleted = await deleteHeartbeat(req.params.hashId as string, req.user!.id);
     if (!deleted) {
       res.status(404).json({ error: "Heartbeat not found" });
       return;

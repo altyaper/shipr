@@ -135,7 +135,7 @@ function EventCard({ event, eventType }: { event: CheckEvent; eventType: EventTy
         "&:hover": { borderColor: "text.secondary" },
       }}
       onClick={() => {
-        window.location.href = `/events/${event.hashId}`;
+        window.location.href = `/app/events/${event.hashId}`;
       }}
     >
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: showLogs ? 1.5 : 0 }}>
@@ -164,7 +164,7 @@ function EventCard({ event, eventType }: { event: CheckEvent; eventType: EventTy
               "&:hover": { textDecoration: "underline" },
             }}
             component="a"
-            href={`/checks/${event.checkHashId}`}
+            href={`/app/checks/${event.checkHashId}`}
             onClick={(e: React.MouseEvent) => e.stopPropagation()}
           >
             {event.checkName}
@@ -235,7 +235,7 @@ function EventCard({ event, eventType }: { event: CheckEvent; eventType: EventTy
           >
             <Button
               size="small"
-              href={`/events/${event.hashId}`}
+              href={`/app/events/${event.hashId}`}
               onClick={(e: React.MouseEvent) => e.stopPropagation()}
               sx={{
                 textTransform: "none",

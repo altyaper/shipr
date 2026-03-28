@@ -134,7 +134,7 @@ export default function HeartbeatPage() {
     mutationFn: () => deleteHeartbeat(hashId!),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["heartbeats"] });
-      navigate("/heartbeats");
+      navigate("/app/heartbeats");
     },
   });
 
@@ -170,7 +170,7 @@ export default function HeartbeatPage() {
                     variant="outlined"
                     size="small"
                     startIcon={<EditIcon />}
-                    onClick={() => navigate(`/heartbeats/${hashId}/edit`)}
+                    onClick={() => navigate(`/app/heartbeats/${hashId}/edit`)}
                     sx={{ textTransform: "none", fontWeight: 600 }}
                   >
                     Edit
@@ -424,7 +424,7 @@ export default function HeartbeatPage() {
                 <Paper
                   key={ping.hashId}
                   elevation={0}
-                  onClick={() => navigate(`/heartbeats/${hashId}/pings/${ping.hashId}`)}
+                  onClick={() => navigate(`/app/heartbeats/${hashId}/pings/${ping.hashId}`)}
                   sx={{
                     bgcolor: "#161b22",
                     border: 1,

@@ -45,7 +45,7 @@ export interface Check {
   name: string;
   scriptContent: string;
   environment: string;
-  userId: string;
+  userId: number | null;
   previousRunStatus: string | null;
   scheduleInterval: number | null;
   alertPolicy: AlertPolicy;

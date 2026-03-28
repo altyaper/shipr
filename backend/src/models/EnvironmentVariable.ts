@@ -6,6 +6,7 @@ export class EnvironmentVariable extends Model {
   declare key: string;
   declare value: string;
   declare isSecret: boolean;
+  declare userId: number | null;
   declare createdAt: Date;
   declare updatedAt: Date;
 }
@@ -38,6 +39,11 @@ export function initEnvironmentVariable(sequelize: Sequelize): typeof Environmen
         allowNull: false,
         defaultValue: false,
         field: "is_secret",
+      },
+      userId: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+        field: "user_id",
       },
     },
     {

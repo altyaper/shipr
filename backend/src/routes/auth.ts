@@ -1,0 +1,363 @@
+import { Router, Request, Response, NextFunction } from "express";
+import bcrypt from "bcrypt";
+import crypto from "crypto";
+import passport from "../config/passport";
+import { User } from "../models";
+import { sendEmail } from "../services/emailService";
+import { v4 as uuidv4 } from "uuid";
+
+const router = Router();
+
+const APP_URL = process.env.APP_URL || "http://localhost:5173";
+const SALT_ROUNDS = 12;
+
+function generateToken(): string {
+  return crypto.randomBytes(32).toString("hex");
+}
+
+function generateHashId(): string {
+  return uuidv4().replace(/-/g, "").slice(0, 32);
+}
+
+// POST /api/auth/signup
+router.post("/signup", async (req: Request, res: Response) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      res.status(400).json({ error: "Email and password are required" });
+      return;
+    }
+
+    if (password.length < 8) {
+      res.status(400).json({ error: "Password must be at least 8 characters" });
+      return;
+    }
+
+    const existingUser = await User.findOne({
+      where: { email: email.toLowerCase() },
+    });
+    if (existingUser) {
+      res
+        .status(409)
+        .json({ error: "An account with this email already exists" });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+    const emailConfirmationToken = generateToken();
+    const emailConfirmationExpiresAt = new Date(
+      Date.now() + 24 * 60 * 60 * 1000,
+    ); // 24 hours
+
+    const user = await User.create({
+      hashId: generateHashId(),
+      email: email.toLowerCase(),
+      passwordHash,
+      isEmailConfirmed: false,
+      emailConfirmationToken,
+      emailConfirmationExpiresAt,
+    });
+
+    const confirmUrl = `${APP_URL}/auth/confirm-email?token=${emailConfirmationToken}`;
+    console.log(`[auth] Confirmation URL for ${user.email}: ${confirmUrl}`);
+
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: "Confirm your email — Shipr",
+        html: `
+          <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
+            <h2 style="margin: 0 0 12px;">Welcome to Shipr</h2>
+            <p style="color: #555; margin: 0 0 16px;">
+              Click the button below to confirm your email address and get started.
+            </p>
+            <a href="${confirmUrl}" style="display: inline-block; background: #1976d2; color: #fff; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 500;">
+              Confirm Email
+            </a>
+            <p style="color: #888; font-size: 13px; margin: 16px 0 0;">
+              This link expires in 24 hours. If you didn't create this account, you can ignore this email.
+            </p>
+          </div>
+        `,
+      });
+    } catch (emailErr) {
+      console.warn("[auth] Failed to send confirmation email:", emailErr);
+    }
+
+    res.status(201).json({
+      message: "Account created. Please check your email to confirm.",
+    });
+  } catch (err) {
+    console.error("[auth] signup error:", err);
+    res.status(500).json({ error: "Failed to create account" });
+  }
+});
+
+// POST /api/auth/login
+router.post("/login", (req: Request, res: Response, next: NextFunction) => {
+  passport.authenticate("local", (err: any, user: any, info: any) => {
+    if (err) {
+      return res.status(500).json({ error: "Login failed" });
+    }
+    if (!user) {
+      return res
+        .status(401)
+        .json({ error: info?.message || "Invalid credentials" });
+    }
+    if (!user.isEmailConfirmed) {
+      return res.status(403).json({
+        code: "EMAIL_NOT_CONFIRMED",
+        error: "Please confirm your email before logging in",
+        email: user.email,
+      });
+    }
+    req.logIn(user, (loginErr) => {
+      if (loginErr) {
+        return res.status(500).json({ error: "Login failed" });
+      }
+      return res.json({
+        user: {
+          hashId: user.hashId,
+          email: user.email,
+        },
+      });
+    });
+  })(req, res, next);
+});
+
+// POST /api/auth/logout
+router.post("/logout", (req: Request, res: Response) => {
+  req.logout((err) => {
+    if (err) {
+      res.status(500).json({ error: "Logout failed" });
+      return;
+    }
+    req.session.destroy(() => {
+      res.clearCookie("connect.sid");
+      res.json({ message: "Logged out" });
+    });
+  });
+});
+
+// GET /api/auth/me
+router.get("/me", (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Not authenticated" });
+    return;
+  }
+  const user = req.user as InstanceType<typeof User>;
+  res.json({
+    user: {
+      hashId: user.hashId,
+      email: user.email,
+      isEmailConfirmed: user.isEmailConfirmed,
+    },
+  });
+});
+
+// GET /api/auth/confirm-email?token=xxx
+router.get("/confirm-email", async (req: Request, res: Response) => {
+  try {
+    const { token } = req.query;
+
+    if (!token || typeof token !== "string") {
+      res.status(400).json({ error: "Invalid token" });
+      return;
+    }
+
+    const user = await User.findOne({
+      where: { emailConfirmationToken: token },
+    });
+
+    if (!user) {
+      res.status(400).json({ error: "Invalid or expired token" });
+      return;
+    }
+
+    if (
+      user.emailConfirmationExpiresAt &&
+      user.emailConfirmationExpiresAt < new Date()
+    ) {
+      res.status(400).json({
+        error: "Token has expired. Please request a new confirmation email.",
+      });
+      return;
+    }
+
+    await user.update({
+      isEmailConfirmed: true,
+      emailConfirmationToken: null,
+      emailConfirmationExpiresAt: null,
+    });
+
+    // Auto-login after confirmation
+    req.logIn(user, (err) => {
+      if (err) {
+        res.status(500).json({ error: "Email confirmed but login failed" });
+        return;
+      }
+      res.json({ message: "Email confirmed", redirect: "/app" });
+    });
+  } catch (err) {
+    console.error("[auth] confirm-email error:", err);
+    res.status(500).json({ error: "Failed to confirm email" });
+  }
+});
+
+// POST /api/auth/resend-confirmation
+router.post("/resend-confirmation", async (req: Request, res: Response) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      res.status(400).json({ error: "Email is required" });
+      return;
+    }
+
+    const user = await User.findOne({ where: { email: email.toLowerCase() } });
+
+    if (!user || user.isEmailConfirmed) {
+      // Don't reveal whether the account exists
+      res.json({
+        message:
+          "If an unconfirmed account exists, a new confirmation email has been sent.",
+      });
+      return;
+    }
+
+    const emailConfirmationToken = generateToken();
+    const emailConfirmationExpiresAt = new Date(
+      Date.now() + 24 * 60 * 60 * 1000,
+    );
+
+    await user.update({ emailConfirmationToken, emailConfirmationExpiresAt });
+
+    const confirmUrl = `${APP_URL}/auth/confirm-email?token=${emailConfirmationToken}`;
+    await sendEmail({
+      to: user.email,
+      subject: "Confirm your email — Shipr",
+      html: `
+        <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
+          <h2 style="margin: 0 0 12px;">Confirm your email</h2>
+          <p style="color: #555; margin: 0 0 16px;">
+            Click the button below to confirm your email address.
+          </p>
+          <a href="${confirmUrl}" style="display: inline-block; background: #1976d2; color: #fff; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 500;">
+            Confirm Email
+          </a>
+          <p style="color: #888; font-size: 13px; margin: 16px 0 0;">
+            This link expires in 24 hours.
+          </p>
+        </div>
+      `,
+    });
+
+    res.json({
+      message:
+        "If an unconfirmed account exists, a new confirmation email has been sent.",
+    });
+  } catch (err) {
+    console.error("[auth] resend-confirmation error:", err);
+    res.status(500).json({ error: "Failed to resend confirmation" });
+  }
+});
+
+// POST /api/auth/forgot-password
+router.post("/forgot-password", async (req: Request, res: Response) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      res.status(400).json({ error: "Email is required" });
+      return;
+    }
+
+    // Always return success to prevent user enumeration
+    const user = await User.findOne({ where: { email: email.toLowerCase() } });
+
+    if (user) {
+      const passwordResetToken = generateToken();
+      const passwordResetExpiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+      await user.update({ passwordResetToken, passwordResetExpiresAt });
+
+      const resetUrl = `${APP_URL}/auth/reset-password?token=${passwordResetToken}`;
+      await sendEmail({
+        to: user.email,
+        subject: "Reset your password — Shipr",
+        html: `
+          <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
+            <h2 style="margin: 0 0 12px;">Reset your password</h2>
+            <p style="color: #555; margin: 0 0 16px;">
+              Click the button below to reset your password. This link expires in 1 hour.
+            </p>
+            <a href="${resetUrl}" style="display: inline-block; background: #1976d2; color: #fff; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 500;">
+              Reset Password
+            </a>
+            <p style="color: #888; font-size: 13px; margin: 16px 0 0;">
+              If you didn't request this, you can ignore this email.
+            </p>
+          </div>
+        `,
+      });
+    }
+
+    res.json({
+      message:
+        "If an account exists with that email, a password reset link has been sent.",
+    });
+  } catch (err) {
+    console.error("[auth] forgot-password error:", err);
+    res.status(500).json({ error: "Failed to process request" });
+  }
+});
+
+// POST /api/auth/reset-password
+router.post("/reset-password", async (req: Request, res: Response) => {
+  try {
+    const { token, password } = req.body;
+
+    if (!token || !password) {
+      res.status(400).json({ error: "Token and password are required" });
+      return;
+    }
+
+    if (password.length < 8) {
+      res.status(400).json({ error: "Password must be at least 8 characters" });
+      return;
+    }
+
+    const user = await User.findOne({ where: { passwordResetToken: token } });
+
+    if (!user) {
+      res.status(400).json({ error: "Invalid or expired token" });
+      return;
+    }
+
+    if (
+      user.passwordResetExpiresAt &&
+      user.passwordResetExpiresAt < new Date()
+    ) {
+      res.status(400).json({
+        error: "Token has expired. Please request a new password reset.",
+      });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+
+    await user.update({
+      passwordHash,
+      passwordResetToken: null,
+      passwordResetExpiresAt: null,
+    });
+
+    res.json({ message: "Password has been reset. You can now log in." });
+  } catch (err) {
+    console.error("[auth] reset-password error:", err);
+    res.status(500).json({ error: "Failed to reset password" });
+  }
+});
+
+export default router;

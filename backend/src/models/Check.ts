@@ -7,7 +7,7 @@ export class Check extends Model {
   declare name: string;
   declare scriptContent: string;
   declare environment: string;
-  declare userId: string;
+  declare userId: number;
   declare previousRunStatus: string | null;
   declare scheduleInterval: number | null;
   declare alertPolicy: string;
@@ -48,9 +48,8 @@ export function initCheck(sequelize: Sequelize): typeof Check {
         defaultValue: "production",
       },
       userId: {
-        type: DataTypes.STRING(255),
-        allowNull: false,
-        defaultValue: "anonymous",
+        type: DataTypes.INTEGER,
+        allowNull: true,
         field: "user_id",
       },
       previousRunStatus: {

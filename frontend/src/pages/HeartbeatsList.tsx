@@ -173,7 +173,7 @@ export default function HeartbeatsList() {
               variant="contained"
               color="success"
               startIcon={<AddIcon />}
-              onClick={() => navigate("/heartbeats/new")}
+              onClick={() => navigate("/app/heartbeats/new")}
               sx={{ textTransform: "none", fontWeight: 600 }}
             >
               New Heartbeat
@@ -199,7 +199,7 @@ export default function HeartbeatsList() {
                   <TableRow
                     key={hb.hashId}
                     hover
-                    onClick={() => navigate(`/heartbeats/${hb.hashId}`)}
+                    onClick={() => navigate(`/app/heartbeats/${hb.hashId}`)}
                     sx={{ cursor: "pointer", "&:last-child td": { borderBottom: 0 } }}
                   >
                     <TableCell>
@@ -266,7 +266,7 @@ export default function HeartbeatsList() {
             const id = menuHeartbeatId;
             setMenuAnchor(null);
             setMenuHeartbeatId(null);
-            if (id) navigate(`/heartbeats/${id}/edit`);
+            if (id) navigate(`/app/heartbeats/${id}/edit`);
           }}>
             <ListItemIcon><EditIcon fontSize="small" sx={{ color: "text.secondary" }} /></ListItemIcon>
             <ListItemText>Edit</ListItemText>

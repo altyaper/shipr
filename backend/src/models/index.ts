@@ -1,4 +1,5 @@
 import sequelize from "../config/database";
+import { User, initUser } from "./User";
 import { Check, initCheck } from "./Check";
 import { CheckRun, initCheckRun } from "./CheckRun";
 import { Tag, initTag } from "./Tag";
@@ -9,6 +10,7 @@ import { TestErrorGroup, initTestErrorGroup } from "./TestErrorGroup";
 import { Heartbeat, initHeartbeat } from "./Heartbeat";
 import { HeartbeatPing, initHeartbeatPing } from "./HeartbeatPing";
 
+initUser(sequelize);
 initCheck(sequelize);
 initCheckRun(sequelize);
 initTag(sequelize);
@@ -18,6 +20,22 @@ initEnvironmentVariable(sequelize);
 initTestErrorGroup(sequelize);
 initHeartbeat(sequelize);
 initHeartbeatPing(sequelize);
+
+// User associations
+User.hasMany(Check, { foreignKey: "user_id" });
+Check.belongsTo(User, { foreignKey: "user_id" });
+
+User.hasMany(Heartbeat, { foreignKey: "user_id" });
+Heartbeat.belongsTo(User, { foreignKey: "user_id" });
+
+User.hasMany(AlertChannel, { foreignKey: "user_id" });
+AlertChannel.belongsTo(User, { foreignKey: "user_id" });
+
+User.hasMany(EnvironmentVariable, { foreignKey: "user_id" });
+EnvironmentVariable.belongsTo(User, { foreignKey: "user_id" });
+
+User.hasMany(Tag, { foreignKey: "user_id" });
+Tag.belongsTo(User, { foreignKey: "user_id" });
 
 Check.hasMany(CheckRun, { foreignKey: "check_hash_id", sourceKey: "hashId" });
 CheckRun.belongsTo(Check, { foreignKey: "check_hash_id", targetKey: "hashId" });
@@ -31,4 +49,4 @@ Tag.belongsToMany(Check, { through: CheckTag, foreignKey: "tagId", otherKey: "ch
 Heartbeat.hasMany(HeartbeatPing, { foreignKey: "heartbeat_hash_id", sourceKey: "hashId" });
 HeartbeatPing.belongsTo(Heartbeat, { foreignKey: "heartbeat_hash_id", targetKey: "hashId" });
 
-export { Check, CheckRun, Tag, CheckTag, AlertChannel, EnvironmentVariable, TestErrorGroup, Heartbeat, HeartbeatPing };
+export { User, Check, CheckRun, Tag, CheckTag, AlertChannel, EnvironmentVariable, TestErrorGroup, Heartbeat, HeartbeatPing };

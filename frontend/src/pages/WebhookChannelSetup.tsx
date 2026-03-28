@@ -85,7 +85,7 @@ export default function WebhookChannelSetup() {
       if (selectedCheckIds.length > 0) {
         await bulkUpdateAlertChannel(selectedCheckIds, data.hashId, "add");
       }
-      navigate("/alerts");
+      navigate("/app/alerts");
     },
     onError: () => {
       setSnack({
@@ -104,7 +104,7 @@ export default function WebhookChannelSetup() {
         enabled: channel?.enabled ?? true,
       }),
     onSuccess: () => {
-      navigate("/alerts");
+      navigate("/app/alerts");
     },
     onError: () => {
       setSnack({
@@ -174,7 +174,7 @@ export default function WebhookChannelSetup() {
           </Typography>
         </Box>
         <Box sx={{ display: "flex", gap: 2 }}>
-          <Button variant="outlined" onClick={() => navigate("/alerts")}>
+          <Button variant="outlined" onClick={() => navigate("/app/alerts")}>
             Cancel
           </Button>
           <Button

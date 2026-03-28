@@ -3,7 +3,57 @@ import axios from "axios";
 const client = axios.create({
   baseURL: "/api",
   headers: { "Content-Type": "application/json" },
+  withCredentials: true,
 });
+
+// --- Auth ---
+
+export interface AuthUser {
+  hashId: string;
+  email: string;
+  isEmailConfirmed?: boolean;
+}
+
+export async function authSignup(email: string, password: string): Promise<{ message: string }> {
+  const { data } = await client.post<{ message: string }>("/auth/signup", { email, password });
+  return data;
+}
+
+export async function authLogin(email: string, password: string): Promise<{ user: AuthUser }> {
+  const { data } = await client.post<{ user: AuthUser }>("/auth/login", { email, password });
+  return data;
+}
+
+export async function authLogout(): Promise<void> {
+  await client.post("/auth/logout");
+}
+
+export async function authMe(): Promise<AuthUser> {
+  const { data } = await client.get<{ user: AuthUser }>("/auth/me");
+  return data.user;
+}
+
+export async function authConfirmEmail(token: string): Promise<{ message: string; redirect: string }> {
+  const { data } = await client.get<{ message: string; redirect: string }>("/auth/confirm-email", {
+    params: { token },
+  });
+  return data;
+}
+
+export async function authResendConfirmation(email: string): Promise<{ message: string }> {
+  const { data } = await client.post<{ message: string }>("/auth/resend-confirmation", { email });
+  return data;
+}
+
+export async function authForgotPassword(email: string): Promise<{ message: string }> {
+  const { data } = await client.post<{ message: string }>("/auth/forgot-password", { email });
+  return data;
+}
+
+export async function authResetPassword(token: string, password: string): Promise<{ message: string }> {
+  const { data } = await client.post<{ message: string }>("/auth/reset-password", { token, password });
+  return data;
+}
 
 export interface RunCheckRequest {
   script: string;

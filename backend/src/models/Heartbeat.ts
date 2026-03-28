@@ -12,6 +12,7 @@ export class Heartbeat extends Model {
   declare alertConfig: Record<string, any>;
   declare alertChannelIds: string[];
   declare consecutiveFailures: number;
+  declare userId: number | null;
   declare createdAt: Date;
   declare updatedAt: Date;
 }
@@ -77,6 +78,11 @@ export function initHeartbeat(sequelize: Sequelize): typeof Heartbeat {
         allowNull: false,
         defaultValue: 0,
         field: "consecutive_failures",
+      },
+      userId: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+        field: "user_id",
       },
     },
     {

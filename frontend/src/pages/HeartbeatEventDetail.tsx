@@ -83,7 +83,7 @@ export default function HeartbeatEventDetail() {
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 3 }}>
               <IconButton
                 size="small"
-                onClick={() => navigate(`/heartbeats/${hashId}`)}
+                onClick={() => navigate(`/app/heartbeats/${hashId}`)}
                 sx={{ color: "text.secondary", "&:hover": { color: "text.primary" } }}
               >
                 <ArrowBackIcon fontSize="small" />

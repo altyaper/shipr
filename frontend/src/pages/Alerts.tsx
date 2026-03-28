@@ -283,7 +283,7 @@ export default function Alerts() {
           <Button
             size="small"
             startIcon={<AddIcon />}
-            onClick={() => navigate("/alerts/channels/new")}
+            onClick={() => navigate("/app/alerts/channels/new")}
           >
             Add Channel
           </Button>
@@ -314,7 +314,7 @@ export default function Alerts() {
                   hover
                   sx={{ cursor: "pointer" }}
                   onClick={() =>
-                    navigate(`/alerts/channels/${ch.hashId}/edit/${ch.type}`)
+                    navigate(`/app/alerts/channels/${ch.hashId}/edit/${ch.type}`)
                   }
                 >
                   <TableCell>

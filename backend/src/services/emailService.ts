@@ -33,6 +33,8 @@ export async function sendEmail(payload: EmailPayload): Promise<void> {
   });
 
   if (error) {
+    console.log(error);
+
     throw new Error(error.message);
   }
 
@@ -47,12 +49,12 @@ export async function sendTestEmail(to: string): Promise<void> {
   const { error } = await getClient().emails.send({
     from: getFromAddress(),
     to,
-    subject: "Bloombergly - Test Email",
+    subject: "Shipr - Test Email",
     html: `
       <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
         <h2 style="margin: 0 0 12px;">Email Configuration Working</h2>
         <p style="color: #555; margin: 0 0 16px;">
-          This is a test email from <strong>Bloombergly</strong>. If you received this,
+          This is a test email from <strong>Shipr</strong>. If you received this,
           your email alerts are configured correctly.
         </p>
         <p style="color: #888; font-size: 13px; margin: 0;">

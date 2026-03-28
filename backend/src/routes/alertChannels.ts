@@ -10,9 +10,9 @@ import {
 const router = Router();
 
 // GET /api/alert-channels
-router.get("/alert-channels", async (_req: Request, res: Response) => {
+router.get("/alert-channels", async (req: Request, res: Response) => {
   try {
-    const channels = await getAllAlertChannels();
+    const channels = await getAllAlertChannels(req.user!.id);
     res.json(
       channels.map((ch) => ({
         hashId: ch.hashId,
@@ -44,7 +44,7 @@ router.post("/alert-channels", async (req: Request, res: Response) => {
   }
 
   try {
-    const channel = await createAlertChannel(type, name, config ?? {});
+    const channel = await createAlertChannel(type, name, config ?? {}, req.user!.id);
     res.status(201).json({
       hashId: channel.hashId,
       type: channel.type,
@@ -64,7 +64,7 @@ router.post("/alert-channels", async (req: Request, res: Response) => {
 router.get("/alert-channels/:hashId", async (req: Request, res: Response) => {
   const hashId = req.params.hashId as string;
   try {
-    const channel = await getAlertChannelByHashId(hashId);
+    const channel = await getAlertChannelByHashId(hashId, req.user!.id);
     if (!channel) {
       res.status(404).json({ error: "Alert channel not found" });
       return;
@@ -100,6 +100,7 @@ router.put("/alert-channels/:hashId", async (req: Request, res: Response) => {
       name,
       config ?? {},
       enabled ?? true,
+      req.user!.id,
     );
     if (!channel) {
       res.status(404).json({ error: "Alert channel not found" });
@@ -190,7 +191,7 @@ router.post("/alert-channels/test-webhook", async (req: Request, res: Response) 
 router.delete("/alert-channels/:hashId", async (req: Request, res: Response) => {
   const hashId = req.params.hashId as string;
   try {
-    const deleted = await deleteAlertChannel(hashId);
+    const deleted = await deleteAlertChannel(hashId, req.user!.id);
     if (!deleted) {
       res.status(404).json({ error: "Alert channel not found" });
       return;

@@ -362,7 +362,7 @@ export default function CheckPage() {
                     variant="outlined"
                     size="small"
                     startIcon={<EditIcon />}
-                    href={`/checks/${check.hashId}/edit`}
+                    href={`/app/checks/${check.hashId}/edit`}
                     sx={{ textTransform: "none", fontWeight: 600 }}
                   >
                     Edit check
@@ -694,7 +694,7 @@ export default function CheckPage() {
                     <Paper
                       key={run.hashId}
                       elevation={0}
-                      onClick={() => navigate(`/events/${run.hashId}`)}
+                      onClick={() => navigate(`/app/events/${run.hashId}`)}
                       sx={{
                         bgcolor: "#161b22",
                         border: 1,

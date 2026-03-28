@@ -7,6 +7,7 @@ export class AlertChannel extends Model {
   declare name: string;
   declare config: Record<string, any>;
   declare enabled: boolean;
+  declare userId: number | null;
   declare createdAt: Date;
   declare updatedAt: Date;
 }
@@ -42,6 +43,11 @@ export function initAlertChannel(sequelize: Sequelize): typeof AlertChannel {
         type: DataTypes.BOOLEAN,
         allowNull: false,
         defaultValue: true,
+      },
+      userId: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+        field: "user_id",
       },
     },
     {

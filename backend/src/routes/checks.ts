@@ -71,7 +71,7 @@ router.get("/events", async (req: Request, res: Response) => {
   try {
     const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 50, 1), 200);
     const offset = Math.max(parseInt(req.query.offset as string) || 0, 0);
-    const events = await getEvents(limit, offset);
+    const events = await getEvents(limit, offset, req.user!.id);
     res.json(
       events.map((e) => ({
         id: e.id,
@@ -98,7 +98,7 @@ router.get("/events/:hashId", async (req: Request, res: Response) => {
   const hashId = req.params.hashId as string;
 
   try {
-    const event = await getEventByHashId(hashId);
+    const event = await getEventByHashId(hashId, req.user!.id);
     if (!event) {
       res.status(404).json({ error: "Event not found" });
       return;
@@ -143,7 +143,7 @@ router.post("/checks", async (req: Request, res: Response) => {
   const env = typeof environment === "string" ? environment : "production";
 
   try {
-    const check = await createCheck(name, script, env, scheduleInterval, alertPolicy, alertConfig, tags, alertChannelIds, degradationThresholds);
+    const check = await createCheck(name, script, env, scheduleInterval, alertPolicy, alertConfig, tags, alertChannelIds, degradationThresholds, req.user!.id);
     res.status(201).json({ hashId: check.hashId, id: check.id });
   } catch (err) {
     console.error("[checks] Failed to save check:", err);
@@ -168,7 +168,7 @@ router.put("/checks/:hashId", async (req: Request, res: Response) => {
   const env = typeof environment === "string" ? environment : "production";
 
   try {
-    const check = await updateCheck(hashId, name, script, env, scheduleInterval, alertPolicy, alertConfig, tags, alertChannelIds, degradationThresholds);
+    const check = await updateCheck(hashId, name, script, env, scheduleInterval, alertPolicy, alertConfig, tags, alertChannelIds, degradationThresholds, req.user!.id);
     if (!check) {
       res.status(404).json({ error: "Check not found" });
       return;
@@ -191,7 +191,7 @@ router.patch("/checks/:hashId/alert-channels", async (req: Request, res: Respons
   }
 
   try {
-    const check = await updateCheckAlertChannels(hashId, alertChannelIds);
+    const check = await updateCheckAlertChannels(hashId, alertChannelIds, req.user!.id);
     if (!check) {
       res.status(404).json({ error: "Check not found" });
       return;
@@ -221,7 +221,7 @@ router.post("/checks/bulk-alert-channel", async (req: Request, res: Response) =>
   }
 
   try {
-    await bulkUpdateAlertChannel(checkHashIds, channelId, action);
+    await bulkUpdateAlertChannel(checkHashIds, channelId, action, req.user!.id);
     res.json({ ok: true });
   } catch (err) {
     console.error("[checks] Failed to bulk update alert channel:", err);
@@ -234,7 +234,7 @@ router.delete("/checks/:hashId", async (req: Request, res: Response) => {
   const hashId = req.params.hashId as string;
 
   try {
-    const deleted = await deleteCheck(hashId);
+    const deleted = await deleteCheck(hashId, req.user!.id);
     if (!deleted) {
       res.status(404).json({ error: "Check not found" });
       return;
@@ -247,9 +247,9 @@ router.delete("/checks/:hashId", async (req: Request, res: Response) => {
 });
 
 // GET /api/checks — list all saved checks
-router.get("/checks", async (_req: Request, res: Response) => {
+router.get("/checks", async (req: Request, res: Response) => {
   try {
-    const checks = await getAllChecks();
+    const checks = await getAllChecks(req.user!.id);
     const hashIds = checks.map((c) => c.hashId);
     const recentRunsMap = await getRecentRunsByCheckIds(hashIds);
 
@@ -502,7 +502,7 @@ router.get("/checks/:hashId/runs/:runId", async (req: Request, res: Response) =>
   }
 
   try {
-    const check = await getCheckByHashId(hashId);
+    const check = await getCheckByHashId(hashId, req.user!.id);
     if (!check) {
       res.status(404).json({ error: "Check not found" });
       return;
@@ -534,7 +534,7 @@ router.get("/checks/:hashId", async (req: Request, res: Response) => {
   const hashId = req.params.hashId as string;
 
   try {
-    const check = await getCheckByHashId(hashId);
+    const check = await getCheckByHashId(hashId, req.user!.id);
     if (!check) {
       res.status(404).json({ error: "Check not found" });
       return;

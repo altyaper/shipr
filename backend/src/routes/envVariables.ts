@@ -11,9 +11,9 @@ const router = Router();
 const KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 // GET /api/env-variables
-router.get("/env-variables", async (_req: Request, res: Response) => {
+router.get("/env-variables", async (req: Request, res: Response) => {
   try {
-    const variables = await getAllEnvVariables();
+    const variables = await getAllEnvVariables(req.user!.id);
     res.json(
       variables.map((v) => ({
         hashId: v.hashId,
@@ -55,7 +55,7 @@ router.post("/env-variables", async (req: Request, res: Response) => {
   }
 
   try {
-    const variable = await createEnvVariable(key, value, isSecret);
+    const variable = await createEnvVariable(key, value, isSecret, req.user!.id);
     res.status(201).json({
       hashId: variable.hashId,
       key: variable.key,
@@ -96,7 +96,7 @@ router.put("/env-variables/:hashId", async (req: Request, res: Response) => {
   }
 
   try {
-    const variable = await updateEnvVariable(hashId, key, value);
+    const variable = await updateEnvVariable(hashId, key, value, req.user!.id);
     if (!variable) {
       res.status(404).json({ error: "Environment variable not found" });
       return;
@@ -123,7 +123,7 @@ router.put("/env-variables/:hashId", async (req: Request, res: Response) => {
 router.delete("/env-variables/:hashId", async (req: Request, res: Response) => {
   const hashId = req.params.hashId as string;
   try {
-    const deleted = await deleteEnvVariable(hashId);
+    const deleted = await deleteEnvVariable(hashId, req.user!.id);
     if (!deleted) {
       res.status(404).json({ error: "Environment variable not found" });
       return;

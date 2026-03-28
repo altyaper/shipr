@@ -111,7 +111,7 @@ export default function HeartbeatForm() {
         alertConfig: alertPolicy === "custom" ? { consecutiveFailures, failingForMinutes } : undefined,
         alertChannelIds: selectedChannelIds,
       }),
-    onSuccess: () => navigate("/heartbeats"),
+    onSuccess: () => navigate("/app/heartbeats"),
     onError: () => setSnack({ open: true, message: "Failed to create heartbeat", severity: "error" }),
   });
 
@@ -125,7 +125,7 @@ export default function HeartbeatForm() {
         alertConfig: alertPolicy === "custom" ? { consecutiveFailures, failingForMinutes } : undefined,
         alertChannelIds: selectedChannelIds,
       }),
-    onSuccess: () => navigate(`/heartbeats/${hashId}`),
+    onSuccess: () => navigate(`/app/heartbeats/${hashId}`),
     onError: () => setSnack({ open: true, message: "Failed to update heartbeat", severity: "error" }),
   });
 
@@ -168,7 +168,7 @@ export default function HeartbeatForm() {
           </Typography>
         </Box>
         <Box sx={{ display: "flex", gap: 2 }}>
-          <Button variant="outlined" onClick={() => navigate(isEdit ? `/heartbeats/${hashId}` : "/heartbeats")} sx={{ textTransform: "none" }}>
+          <Button variant="outlined" onClick={() => navigate(isEdit ? `/app/heartbeats/${hashId}` : "/app/heartbeats")} sx={{ textTransform: "none" }}>
             Cancel
           </Button>
           <Button

@@ -9,10 +9,11 @@ import Link from "@mui/material/Link";
 import Alert from "@mui/material/Alert";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import IconButton from "@mui/material/IconButton";
-import { authLogin } from "../../services/api";
+import MailOutlineIcon from "@mui/icons-material/MailOutline";
+import { authLogin, authResendConfirmation } from "../../services/api";
 import { useAuth } from "../../hooks/useAuth";
 
-type Step = "email" | "password";
+type Step = "email" | "password" | "unconfirmed";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -22,6 +23,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resendMessage, setResendMessage] = useState("");
 
   function handleEmailSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -41,9 +43,25 @@ export default function LoginPage() {
       invalidate();
       navigate("/app");
     } catch (err: any) {
-      setError(err.response?.data?.error || "Login failed");
+      const data = err.response?.data;
+      if (data?.code === "EMAIL_NOT_CONFIRMED") {
+        setEmail(data.email || email);
+        setStep("unconfirmed");
+      } else {
+        setError(data?.error || "Login failed");
+      }
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleResend() {
+    setResendMessage("");
+    try {
+      await authResendConfirmation(email);
+      setResendMessage("Confirmation email sent! Check your inbox.");
+    } catch {
+      setResendMessage("Failed to resend. Please try again.");
     }
   }
 
@@ -51,7 +69,7 @@ export default function LoginPage() {
     <Box display="flex" justifyContent="center" alignItems="center" minHeight="100vh" px={2}>
       <Paper sx={{ p: 4, maxWidth: 400, width: "100%" }}>
         <Typography variant="h5" fontWeight={600} mb={3}>
-          Log in to Shipr
+          {step === "unconfirmed" ? "Email not confirmed" : "Log in to Shipr"}
         </Typography>
 
         {error && (
@@ -111,6 +129,33 @@ export default function LoginPage() {
               {loading ? "Logging in..." : "Log In"}
             </Button>
           </form>
+        )}
+
+        {step === "unconfirmed" && (
+          <Box textAlign="center">
+            <MailOutlineIcon sx={{ fontSize: 48, color: "warning.main", mb: 2 }} />
+            <Typography variant="body1" mb={1}>
+              You need to confirm your email before logging in.
+            </Typography>
+            <Typography variant="body2" color="text.secondary" mb={3}>
+              We can send a new confirmation link to <strong>{email}</strong>.
+            </Typography>
+            {resendMessage && (
+              <Alert severity="info" sx={{ mb: 2 }}>
+                {resendMessage}
+              </Alert>
+            )}
+            <Button variant="contained" fullWidth onClick={handleResend} sx={{ mb: 1 }}>
+              Resend confirmation email
+            </Button>
+            <Button
+              variant="text"
+              fullWidth
+              onClick={() => { setStep("email"); setError(""); setResendMessage(""); }}
+            >
+              Back to login
+            </Button>
+          </Box>
         )}
       </Paper>
     </Box>

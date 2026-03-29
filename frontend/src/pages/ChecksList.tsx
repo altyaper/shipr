@@ -35,6 +35,8 @@ import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
+import AddIcon from "@mui/icons-material/Add";
+import PlaylistAddCheckIcon from "@mui/icons-material/PlaylistAddCheck";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { listChecks, deleteCheck, getCheck, runCheck, getJobStatus, saveCheck, type CheckSummary, type CheckRun } from "../services/api";
 import RunHistoryChart from "../components/RunHistoryChart";
@@ -289,9 +291,24 @@ export default function ChecksList() {
         )}
 
         {checks && checks.length === 0 && (
-          <Typography variant="body2" sx={{ color: "text.disabled" }}>
-            No checks saved yet. Create one from the playground.
-          </Typography>
+          <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", py: 10 }}>
+            <PlaylistAddCheckIcon sx={{ fontSize: 48, color: "text.disabled", mb: 2 }} />
+            <Typography variant="h6" sx={{ fontWeight: 600, color: "text.secondary", mb: 1 }}>
+              No checks yet
+            </Typography>
+            <Typography variant="body2" sx={{ color: "text.disabled", mb: 3, textAlign: "center", maxWidth: 400 }}>
+              Checks run Playwright scripts on a schedule to monitor your web applications. Create one to start tracking uptime and performance.
+            </Typography>
+            <Button
+              variant="contained"
+              color="success"
+              startIcon={<AddIcon />}
+              onClick={() => { window.location.href = "/app/playground"; }}
+              sx={{ textTransform: "none", fontWeight: 600 }}
+            >
+              New Check
+            </Button>
+          </Box>
         )}
 
         {filteredChecks.length > 0 && (

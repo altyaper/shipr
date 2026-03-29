@@ -1,9 +1,16 @@
 import session from "express-session";
 import { RedisStore } from "connect-redis";
-import redisConnection from "./redis";
+import { createClient } from "redis";
+
+const redisClient = createClient({
+  url: `redis://${process.env.REDIS_HOST || "localhost"}:${process.env.REDIS_PORT || "6379"}`,
+  password: process.env.REDIS_PASSWORD || undefined,
+});
+
+redisClient.connect().catch(console.error);
 
 export const sessionMiddleware = session({
-  store: new RedisStore({ client: redisConnection as any }),
+  store: new RedisStore({ client: redisClient }),
   secret: process.env.SESSION_SECRET || "dev-secret-change-in-production",
   resave: false,
   saveUninitialized: false,

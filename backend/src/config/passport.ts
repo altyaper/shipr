@@ -65,6 +65,7 @@ export function initGoogleStrategy() {
           // 1. Find by googleId
           let user = await User.findOne({ where: { googleId } });
           if (user) {
+            if (!user.avatarUrl && avatarUrl) await user.update({ avatarUrl });
             return done(null, user);
           }
 
@@ -131,6 +132,7 @@ export function initGitHubStrategy() {
           // 1. Find by githubId
           let user = await User.findOne({ where: { githubId } });
           if (user) {
+            if (!user.avatarUrl && avatarUrl) await user.update({ avatarUrl });
             return done(null, user);
           }
 

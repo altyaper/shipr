@@ -296,6 +296,7 @@ export default function Layout() {
                 >
                   <Avatar
                     src={user.avatarUrl || undefined}
+                    imgProps={{ referrerPolicy: "no-referrer" }}
                     sx={{ width: 28, height: 28, fontSize: 12, bgcolor: "success.main" }}
                   >
                     {!user.avatarUrl && getInitials(user.email)}

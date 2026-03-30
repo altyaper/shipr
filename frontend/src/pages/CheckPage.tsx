@@ -351,35 +351,57 @@ export default function CheckPage() {
       <Box sx={{ flex: 1, overflow: "hidden", display: "flex" }}>
         {/* Main content */}
         <Box sx={{ flex: 1, overflow: "auto", p: 3 }}>
-          {check && (
+          {check && (() => {
+            const isReporterCheck = !check.script;
+            return (
             <Box sx={{ width: "100%" }}>
               <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                  {check.name}
-                </Typography>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                  <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                    {check.name}
+                  </Typography>
+                  {isReporterCheck && (
+                    <Chip
+                      label="Reporter"
+                      size="small"
+                      sx={{
+                        height: 22,
+                        fontSize: 11,
+                        fontWeight: 600,
+                        bgcolor: "rgba(136, 132, 216, 0.15)",
+                        color: "#a78bfa",
+                        borderRadius: 1,
+                      }}
+                    />
+                  )}
+                </Box>
                 <Box sx={{ display: "flex", gap: 1.5 }}>
-                  <Button
-                    variant="outlined"
-                    size="small"
-                    startIcon={<EditIcon />}
-                    href={`/app/checks/${check.hashId}/edit`}
-                    sx={{ textTransform: "none", fontWeight: 600 }}
-                  >
-                    Edit check
-                  </Button>
-                  <Button
-                    variant="contained"
-                    color="success"
-                    size="small"
-                    startIcon={isSubmitting || jobStatus === "queued" || jobStatus === "running"
-                      ? <CircularProgress size={16} color="inherit" />
-                      : <PlayArrowIcon />}
-                    onClick={handleRunNow}
-                    disabled={isSubmitting || jobStatus === "queued" || jobStatus === "running"}
-                    sx={{ textTransform: "none", fontWeight: 600 }}
-                  >
-                    {jobStatus === "running" ? "Running..." : jobStatus === "queued" ? "Queued..." : "Schedule check now"}
-                  </Button>
+                  {!isReporterCheck && (
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      startIcon={<EditIcon />}
+                      href={`/app/checks/${check.hashId}/edit`}
+                      sx={{ textTransform: "none", fontWeight: 600 }}
+                    >
+                      Edit check
+                    </Button>
+                  )}
+                  {!isReporterCheck && (
+                    <Button
+                      variant="contained"
+                      color="success"
+                      size="small"
+                      startIcon={isSubmitting || jobStatus === "queued" || jobStatus === "running"
+                        ? <CircularProgress size={16} color="inherit" />
+                        : <PlayArrowIcon />}
+                      onClick={handleRunNow}
+                      disabled={isSubmitting || jobStatus === "queued" || jobStatus === "running"}
+                      sx={{ textTransform: "none", fontWeight: 600 }}
+                    >
+                      {jobStatus === "running" ? "Running..." : jobStatus === "queued" ? "Queued..." : "Schedule check now"}
+                    </Button>
+                  )}
                 </Box>
               </Box>
 
@@ -483,7 +505,7 @@ export default function CheckPage() {
                 <ErrorCountsChart checkHashId={check.hashId} startIso={startIso} endIso={endIso} />
               </Box>
             </Box>
-          )}
+          ); })()}
         </Box>
 
         {/* Right sidebar */}

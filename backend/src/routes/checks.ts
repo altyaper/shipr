@@ -323,6 +323,7 @@ router.get("/checks", async (req: Request, res: Response) => {
         executionMode: c.executionMode,
         isActive: c.isActive,
         groupHashId: c.groupId != null ? (groupIdMap.get(c.groupId) ?? null) : null,
+        hasScript: !!c.scriptContent,
         tags: c.tags,
         createdAt: c.createdAt.toISOString(),
         updatedAt: c.updatedAt.toISOString(),

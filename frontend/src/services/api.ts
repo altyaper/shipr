@@ -188,6 +188,7 @@ export interface CheckSummary {
   scheduleInterval: number | null;
   alertChannelIds: string[];
   degradationThresholds: DegradationThresholds | null;
+  hasScript: boolean;
   isActive: boolean;
   groupHashId: string | null;
   tags: string[];

@@ -1202,7 +1202,7 @@ export default function EventDetail() {
               </Paper>
             )}
 
-            {check && (
+            {check && check.script && (
               <Paper
                 elevation={0}
                 sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider", mt: 3 }}

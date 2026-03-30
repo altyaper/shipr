@@ -412,7 +412,23 @@ export default function ChecksList() {
                     <Box sx={{ width: 18, height: 18, flexShrink: 0 }} />
                   )}
                   <Box>
-                    <Typography variant="body2" sx={{ fontWeight: 500 }}>{check.name}</Typography>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 500 }}>{check.name}</Typography>
+                      {!check.hasScript && (
+                        <Chip
+                          label="CI"
+                          size="small"
+                          sx={{
+                            height: 18,
+                            fontSize: 10,
+                            fontWeight: 700,
+                            bgcolor: "rgba(136, 132, 216, 0.15)",
+                            color: "#a78bfa",
+                            borderRadius: 0.5,
+                          }}
+                        />
+                      )}
+                    </Box>
                     {(() => {
                       const lastRun = check.recentRuns.length > 0 ? check.recentRuns[check.recentRuns.length - 1].createdAt : null;
                       return lastRun ? (

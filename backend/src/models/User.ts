@@ -6,6 +6,8 @@ export class User extends Model {
   declare email: string;
   declare passwordHash: string | null;
   declare googleId: string | null;
+  declare githubId: string | null;
+  declare avatarUrl: string | null;
   declare isEmailConfirmed: boolean;
   declare emailConfirmationToken: string | null;
   declare emailConfirmationExpiresAt: Date | null;
@@ -44,6 +46,17 @@ export function initUser(sequelize: Sequelize): typeof User {
         allowNull: true,
         unique: true,
         field: "google_id",
+      },
+      githubId: {
+        type: DataTypes.STRING(255),
+        allowNull: true,
+        unique: true,
+        field: "github_id",
+      },
+      avatarUrl: {
+        type: DataTypes.STRING(512),
+        allowNull: true,
+        field: "avatar_url",
       },
       isEmailConfirmed: {
         type: DataTypes.BOOLEAN,

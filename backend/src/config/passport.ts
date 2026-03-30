@@ -1,6 +1,7 @@
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import { Strategy as GoogleStrategy } from "passport-google-oauth20";
+import { Strategy as GitHubStrategy } from "passport-github2";
 import bcrypt from "bcrypt";
 import { v4 as uuidv4 } from "uuid";
 import { User } from "../models";
@@ -16,7 +17,7 @@ passport.use(
         }
 
         if (!user.passwordHash) {
-          return done(null, false, { message: "This account uses Google login" });
+          return done(null, false, { message: "This account uses social login" });
         }
 
         const isValid = await bcrypt.compare(password, user.passwordHash);
@@ -59,6 +60,8 @@ export function initGoogleStrategy() {
             return done(null, false, { message: "No email returned from Google" });
           }
 
+          const avatarUrl = profile.photos?.[0]?.value || null;
+
           // 1. Find by googleId
           let user = await User.findOne({ where: { googleId } });
           if (user) {
@@ -68,7 +71,9 @@ export function initGoogleStrategy() {
           // 2. Find by email (link existing account)
           user = await User.findOne({ where: { email } });
           if (user) {
-            await user.update({ googleId, isEmailConfirmed: true });
+            const updates: any = { googleId, isEmailConfirmed: true };
+            if (!user.avatarUrl && avatarUrl) updates.avatarUrl = avatarUrl;
+            await user.update(updates);
             return done(null, user);
           }
 
@@ -78,6 +83,7 @@ export function initGoogleStrategy() {
             hashId,
             email,
             googleId,
+            avatarUrl,
             passwordHash: null,
             isEmailConfirmed: true,
           });
@@ -91,6 +97,72 @@ export function initGoogleStrategy() {
   );
 
   console.log("[passport] Google OAuth strategy registered");
+}
+
+export function initGitHubStrategy() {
+  const githubClientId = process.env.GITHUB_CLIENT_ID;
+  const githubClientSecret = process.env.GITHUB_CLIENT_SECRET;
+
+  if (!githubClientId || !githubClientSecret) {
+    console.warn("[passport] GITHUB_CLIENT_ID or GITHUB_CLIENT_SECRET not set — GitHub OAuth disabled");
+    return;
+  }
+
+  const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:3000";
+
+  passport.use(
+    new GitHubStrategy(
+      {
+        clientID: githubClientId,
+        clientSecret: githubClientSecret,
+        callbackURL: `${BACKEND_URL}/api/auth/github/callback`,
+        scope: ["user:email"],
+      },
+      async (_accessToken: string, _refreshToken: string, profile: any, done: any) => {
+        try {
+          const githubId = profile.id;
+          const email = profile.emails?.[0]?.value?.toLowerCase();
+          const avatarUrl = profile.photos?.[0]?.value || null;
+
+          if (!email) {
+            return done(null, false, { message: "No email returned from GitHub" });
+          }
+
+          // 1. Find by githubId
+          let user = await User.findOne({ where: { githubId } });
+          if (user) {
+            return done(null, user);
+          }
+
+          // 2. Find by email (link existing account)
+          user = await User.findOne({ where: { email } });
+          if (user) {
+            const updates: any = { githubId, isEmailConfirmed: true };
+            if (!user.avatarUrl && avatarUrl) updates.avatarUrl = avatarUrl;
+            await user.update(updates);
+            return done(null, user);
+          }
+
+          // 3. Create new user
+          const hashId = uuidv4().replace(/-/g, "").slice(0, 32);
+          user = await User.create({
+            hashId,
+            email,
+            githubId,
+            avatarUrl,
+            passwordHash: null,
+            isEmailConfirmed: true,
+          });
+
+          return done(null, user);
+        } catch (err) {
+          return done(err);
+        }
+      },
+    ),
+  );
+
+  console.log("[passport] GitHub OAuth strategy registered");
 }
 
 passport.serializeUser((user: any, done) => {

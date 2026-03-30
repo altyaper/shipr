@@ -151,6 +151,7 @@ router.get("/me", (req: Request, res: Response) => {
     user: {
       hashId: user.hashId,
       email: user.email,
+      avatarUrl: user.avatarUrl,
       isEmailConfirmed: user.isEmailConfirmed,
     },
   });
@@ -360,6 +361,33 @@ router.post("/reset-password", async (req: Request, res: Response) => {
   }
 });
 
+// DELETE /api/auth/account — permanently delete the authenticated user
+router.delete("/account", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Not authenticated" });
+    return;
+  }
+
+  try {
+    const user = req.user as InstanceType<typeof User>;
+    await user.destroy();
+
+    req.logout((err) => {
+      if (err) {
+        res.status(500).json({ error: "Account deleted but session cleanup failed" });
+        return;
+      }
+      req.session.destroy(() => {
+        res.clearCookie("connect.sid");
+        res.json({ message: "Account deleted" });
+      });
+    });
+  } catch (err) {
+    console.error("[auth] delete-account error:", err);
+    res.status(500).json({ error: "Failed to delete account" });
+  }
+});
+
 // GET /api/auth/google — initiate Google OAuth flow
 router.get(
   "/google",
@@ -370,6 +398,21 @@ router.get(
 router.get(
   "/google/callback",
   passport.authenticate("google", { failureRedirect: `${APP_URL}/auth/login` }),
+  (_req: Request, res: Response) => {
+    res.redirect(`${APP_URL}/app`);
+  },
+);
+
+// GET /api/auth/github — initiate GitHub OAuth flow
+router.get(
+  "/github",
+  passport.authenticate("github", { scope: ["user:email"] }),
+);
+
+// GET /api/auth/github/callback — handle GitHub OAuth callback
+router.get(
+  "/github/callback",
+  passport.authenticate("github", { failureRedirect: `${APP_URL}/auth/login` }),
   (_req: Request, res: Response) => {
     res.redirect(`${APP_URL}/app`);
   },

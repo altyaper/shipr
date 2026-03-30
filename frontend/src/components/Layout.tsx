@@ -12,6 +12,8 @@ import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
+import Avatar from "@mui/material/Avatar";
+import Divider from "@mui/material/Divider";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
@@ -24,6 +26,15 @@ import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
+
+function getInitials(email: string): string {
+  const name = email.split("@")[0];
+  const parts = name.split(/[._-]/);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase();
+}
 
 const STORAGE_KEY = "shipr-sidebar-collapsed";
 const EXPANDED_WIDTH = 220;
@@ -83,6 +94,7 @@ const NAV_SECTIONS = [
 export default function Layout() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(STORAGE_KEY) === "true");
   const [addMenuAnchor, setAddMenuAnchor] = useState<null | HTMLElement>(null);
+  const [profileMenuAnchor, setProfileMenuAnchor] = useState<null | HTMLElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
@@ -276,15 +288,49 @@ export default function Layout() {
           <Toolbar variant="dense">
             <Box sx={{ flex: 1 }} />
             {user && (
-              <Typography variant="body2" color="text.secondary" sx={{ mr: 1 }}>
-                {user.email}
-              </Typography>
+              <>
+                <IconButton
+                  size="small"
+                  onClick={(e) => setProfileMenuAnchor(e.currentTarget)}
+                  sx={{ p: 0 }}
+                >
+                  <Avatar
+                    src={user.avatarUrl || undefined}
+                    sx={{ width: 28, height: 28, fontSize: 12, bgcolor: "success.main" }}
+                  >
+                    {!user.avatarUrl && getInitials(user.email)}
+                  </Avatar>
+                </IconButton>
+                <Menu
+                  anchorEl={profileMenuAnchor}
+                  open={Boolean(profileMenuAnchor)}
+                  onClose={() => setProfileMenuAnchor(null)}
+                  anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+                  transformOrigin={{ vertical: "top", horizontal: "right" }}
+                  slotProps={{ paper: { sx: { bgcolor: "#161b22", border: 1, borderColor: "divider", minWidth: 200, mt: 0.5 } } }}
+                >
+                  <MenuItem
+                    onClick={() => { setProfileMenuAnchor(null); navigate("/app/settings"); }}
+                    sx={{ flexDirection: "column", alignItems: "flex-start", py: 1 }}
+                  >
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      {user.email}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      User settings
+                    </Typography>
+                  </MenuItem>
+                  <Divider />
+                  <MenuItem
+                    onClick={() => { setProfileMenuAnchor(null); handleLogout(); }}
+                    sx={{ gap: 1.5, fontSize: 14 }}
+                  >
+                    <LogoutIcon sx={{ fontSize: 18, color: "text.secondary" }} />
+                    Log out
+                  </MenuItem>
+                </Menu>
+              </>
             )}
-            <Tooltip title="Log out">
-              <IconButton size="small" onClick={handleLogout} sx={{ color: "text.secondary" }}>
-                <LogoutIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
           </Toolbar>
         </AppBar>
 

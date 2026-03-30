@@ -11,6 +11,7 @@ const client = axios.create({
 export interface AuthUser {
   hashId: string;
   email: string;
+  avatarUrl: string | null;
   isEmailConfirmed?: boolean;
 }
 
@@ -53,6 +54,10 @@ export async function authForgotPassword(email: string): Promise<{ message: stri
 export async function authResetPassword(token: string, password: string): Promise<{ message: string }> {
   const { data } = await client.post<{ message: string }>("/auth/reset-password", { token, password });
   return data;
+}
+
+export async function authDeleteAccount(): Promise<void> {
+  await client.delete("/auth/account");
 }
 
 export interface RunCheckRequest {

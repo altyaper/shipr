@@ -17,6 +17,8 @@ import NewAlertChannel from "./pages/NewAlertChannel";
 import EmailChannelSetup from "./pages/EmailChannelSetup";
 import WebhookChannelSetup from "./pages/WebhookChannelSetup";
 import EnvironmentVariables from "./pages/EnvironmentVariables";
+import SettingsLayout from "./components/SettingsLayout";
+import GeneralSettings from "./pages/settings/GeneralSettings";
 import HeartbeatsList from "./pages/HeartbeatsList";
 import HeartbeatForm from "./pages/HeartbeatForm";
 import HeartbeatPage from "./pages/HeartbeatPage";
@@ -57,6 +59,14 @@ export const router = createBrowserRouter([
           { path: "alerts/channels/:hashId/edit/email", element: <EmailChannelSetup /> },
           { path: "alerts/channels/:hashId/edit/webhook", element: <WebhookChannelSetup /> },
           { path: "env-variables", element: <EnvironmentVariables /> },
+          { path: "settings", element: <Navigate to="/app/settings/general" replace /> },
+          {
+            path: "settings",
+            element: <SettingsLayout />,
+            children: [
+              { path: "general", element: <GeneralSettings /> },
+            ],
+          },
         ],
       },
     ],

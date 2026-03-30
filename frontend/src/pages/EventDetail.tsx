@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useParams } from "react-router-dom";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
@@ -237,7 +238,7 @@ function NavigationCard({ nav }: { nav: NavigationEntry }) {
 }
 
 export default function EventDetail() {
-  const hashId = window.location.pathname.split("/events/")[1];
+  const { hashId } = useParams<{ hashId: string }>();
   const [configOpen, setConfigOpen] = useState(false);
   const [activeTab, setActiveTab] = useState(0);
   const [retryAttemptTab, setRetryAttemptTab] = useState<Record<string, number>>({});
@@ -329,7 +330,7 @@ export default function EventDetail() {
       <Box sx={{ flex: 1, overflow: "auto", p: 3, maxWidth: 900, mx: "auto", width: "100%" }}>
         <Button
           size="small"
-          href="/events"
+          href="/app/events"
           startIcon={<ArrowBackIcon />}
           sx={{ textTransform: "none", color: "text.secondary", mb: 2, "&:hover": { color: "text.primary" } }}
         >

@@ -16,7 +16,7 @@ import { stripAnsi } from "../utils/stripAnsi";
 import { getAllEnvVariables } from "./envVariableRepository";
 import { decrypt } from "../utils/crypto";
 import { getProjectTarballPath } from "../routes/projects";
-import { transformPlaywrightReport } from "./runner";
+import { transformPlaywrightReport, collectScreenshots } from "./runner";
 
 const DOCKER_IMAGE = "artprod.dev.bloomberg.com/ds/playwright:1.52";
 
@@ -73,7 +73,6 @@ export function executeProjectJobAsync(
 
     const startTime = Date.now();
     const containerWorkDir = "/app/project";
-    const reportFile = `${containerWorkDir}/report.json`;
 
     // Build env flags
     const envFlags: string[] = [];
@@ -108,8 +107,6 @@ export function executeProjectJobAsync(
         `ENVIRONMENT=${environment}`,
         "-e",
         "CI=true",
-        "-e",
-        `PLAYWRIGHT_JSON_OUTPUT_NAME=${reportFile}`,
         ...envFlags,
         DOCKER_IMAGE,
         "sh",
@@ -136,12 +133,13 @@ export function executeProjectJobAsync(
     });
 
     child.on("close", async (code) => {
-      // Parse JSON report
+      // Parse JSON report — search recursively since projects may output
+      // to custom paths (e.g. reports/lite/report.json)
       let report: PlaywrightTestReport | undefined;
       let retryCount = 0;
       try {
-        const reportPath = path.join(tmpDir, "report.json");
-        if (fs.existsSync(reportPath)) {
+        const reportPath = findFile(tmpDir, "report.json");
+        if (reportPath) {
           const raw = JSON.parse(fs.readFileSync(reportPath, "utf-8"));
           const transformed = transformPlaywrightReport(raw);
           report = transformed.report;
@@ -149,6 +147,12 @@ export function executeProjectJobAsync(
         }
       } catch (e) {
         console.error("[project-runner] Failed to parse Playwright JSON report:", e);
+      }
+
+      // Collect screenshots from Playwright output directories
+      const screenshots = collectScreenshots(tmpDir);
+      if (report && screenshots.length > 0) {
+        report.screenshots = screenshots;
       }
 
       fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -232,4 +236,28 @@ export function executeProjectJobAsync(
       reject(err);
     });
   });
+}
+
+/**
+ * Recursively search for a file by name, skipping node_modules.
+ * Returns the first match found, or null.
+ */
+function findFile(dir: string, filename: string): string | null {
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isFile() && entry.name === filename) {
+      return full;
+    }
+    if (entry.isDirectory() && entry.name !== "node_modules" && entry.name !== ".git") {
+      const found = findFile(full, filename);
+      if (found) return found;
+    }
+  }
+  return null;
 }

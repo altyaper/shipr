@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from "express";
 import bcrypt from "bcrypt";
 import crypto from "crypto";
 import passport from "../config/passport";
-import { User } from "../models";
+import { User, ApiKey } from "../models";
 import { requireAuth } from "../middleware/auth";
 import { sendEmail } from "../services/emailService";
 import { v4 as uuidv4 } from "uuid";
@@ -152,6 +152,114 @@ router.get("/me", requireAuth, (req: Request, res: Response) => {
       isEmailConfirmed: user.isEmailConfirmed,
     },
   });
+});
+
+// GET /api/auth/cli — browser-based CLI login
+// Shows a confirmation page, then creates an API key and redirects to the CLI callback
+router.get("/cli", (req: Request, res: Response) => {
+  const callbackPort = req.query.port as string;
+  if (!callbackPort || !/^\d+$/.test(callbackPort)) {
+    res.status(400).send("Missing or invalid port parameter.");
+    return;
+  }
+
+  if (!req.isAuthenticated()) {
+    // Store the CLI auth URL and redirect to login
+    const returnUrl = `/api/auth/cli?port=${callbackPort}`;
+    res.redirect(`/?returnTo=${encodeURIComponent(returnUrl)}`);
+    return;
+  }
+
+  const user = req.user as InstanceType<typeof User>;
+  const callbackUrl = `http://localhost:${callbackPort}/callback`;
+
+  res.send(`
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <title>Shipr CLI Login</title>
+      <style>
+        body { font-family: -apple-system, system-ui, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #0a0a0a; color: #fafafa; }
+        .card { background: #1a1a1a; border: 1px solid #333; border-radius: 12px; padding: 40px; max-width: 400px; text-align: center; }
+        h1 { font-size: 24px; margin: 0 0 8px; }
+        p { color: #888; margin: 8px 0 24px; }
+        .email { color: #60a5fa; font-weight: 500; }
+        button { background: #fff; color: #000; border: none; padding: 12px 32px; border-radius: 8px; font-size: 16px; cursor: pointer; font-weight: 500; }
+        button:hover { background: #e0e0e0; }
+        .spinner { display: none; margin: 16px auto 0; }
+        .error { color: #f87171; margin-top: 16px; display: none; }
+      </style>
+    </head>
+    <body>
+      <div class="card">
+        <h1>Shipr CLI Login</h1>
+        <p>Authorize the CLI as <span class="email">${user.email}</span></p>
+        <button id="authorize" onclick="authorize()">Authorize CLI</button>
+        <p class="spinner" id="spinner">Creating API key...</p>
+        <p class="error" id="error"></p>
+      </div>
+      <script>
+        async function authorize() {
+          const btn = document.getElementById('authorize');
+          const spinner = document.getElementById('spinner');
+          const error = document.getElementById('error');
+          btn.style.display = 'none';
+          spinner.style.display = 'block';
+          try {
+            const res = await fetch('/api/auth/cli/authorize?port=${callbackPort}', { method: 'POST', credentials: 'include' });
+            const data = await res.json();
+            if (data.callbackUrl) {
+              window.location.href = data.callbackUrl;
+            } else {
+              throw new Error(data.error || 'Unknown error');
+            }
+          } catch (err) {
+            spinner.style.display = 'none';
+            error.style.display = 'block';
+            error.textContent = err.message;
+            btn.style.display = 'inline-block';
+          }
+        }
+      </script>
+    </body>
+    </html>
+  `);
+});
+
+// POST /api/auth/cli/authorize — creates an API key and returns the callback URL
+router.post("/cli/authorize", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Not authenticated" });
+    return;
+  }
+
+  const callbackPort = req.query.port as string;
+  if (!callbackPort || !/^\d+$/.test(callbackPort)) {
+    res.status(400).json({ error: "Missing port parameter" });
+    return;
+  }
+
+  try {
+    const user = req.user as InstanceType<typeof User>;
+
+    const rawKey = "sk_" + crypto.randomBytes(24).toString("hex");
+    const keyHash = await bcrypt.hash(rawKey, 10);
+    const keyPrefix = rawKey.slice(0, 8);
+
+    await ApiKey.create({
+      hashId: uuidv4().replace(/-/g, "").slice(0, 32),
+      userId: user.id,
+      name: "Shipr CLI",
+      keyHash,
+      keyPrefix,
+    });
+
+    const callbackUrl = `http://localhost:${callbackPort}/callback?key=${encodeURIComponent(rawKey)}&email=${encodeURIComponent(user.email)}`;
+    res.json({ callbackUrl });
+  } catch (err) {
+    console.error("[auth] CLI authorize error:", err);
+    res.status(500).json({ error: "Failed to create API key" });
+  }
 });
 
 // GET /api/auth/confirm-email?token=xxx

@@ -13,7 +13,8 @@ interface JobResponse {
   };
 }
 
-const POLL_INTERVAL_MS = 2000;
+const POLL_INTERVAL_MS = 3000;
+const FETCH_TIMEOUT_MS = 30000;
 
 export async function runCommand(
   scriptPath: string | undefined,
@@ -94,6 +95,24 @@ async function runProjectCheck(
   verbose: boolean,
   command?: string
 ): Promise<void> {
+  // Auto-match suite to a deployed check if --check not provided
+  if (!checkHashId) {
+    try {
+      const res = await fetchWithTimeout(`${config.serverUrl}/api/checks`, {
+        headers: { Authorization: `Bearer ${config.apiKey}` },
+      });
+      if (res.ok) {
+        const checks = (await res.json()) as { hashId: string; suite: string | null; executionMode: string }[];
+        const match = checks.find((c) => c.executionMode === "project" && c.suite === suite);
+        if (match) {
+          checkHashId = match.hashId;
+        }
+      }
+    } catch {
+      // Non-fatal — proceed without linking
+    }
+  }
+
   const body: Record<string, unknown> = { suite, environment };
   if (command) body.command = command;
   if (Object.keys(envVars).length > 0) body.envVars = envVars;
@@ -111,7 +130,7 @@ async function submitAndPoll(
   verbose: boolean
 ): Promise<void> {
   try {
-    const submitRes = await fetch(`${config.serverUrl}${endpoint}`, {
+    const submitRes = await fetchWithTimeout(`${config.serverUrl}${endpoint}`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${config.apiKey}`,
@@ -138,38 +157,61 @@ async function submitAndPoll(
     // Poll for results, streaming logs in verbose mode
     let job: JobResponse | null = null;
     let lastLogLength = 0;
+    let consecutiveErrors = 0;
+    const MAX_POLL_ERRORS = 5;
 
     while (true) {
       await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
 
-      const pollRes = await fetch(`${config.serverUrl}/api/job/${jobId}`, {
-        headers: { Authorization: `Bearer ${config.apiKey}` },
-      });
+      try {
+        const pollRes = await fetchWithTimeout(`${config.serverUrl}/api/job/${jobId}`, {
+          headers: { Authorization: `Bearer ${config.apiKey}` },
+        });
 
-      if (!pollRes.ok) {
-        if (verbose) {
-          console.error(chalk.red("\nFailed to poll job status."));
-        } else {
-          spinner.fail(chalk.red("Failed to poll job status."));
+        if (!pollRes.ok) {
+          consecutiveErrors++;
+          if (consecutiveErrors >= MAX_POLL_ERRORS) {
+            if (verbose) {
+              console.error(chalk.red("\nFailed to poll job status after multiple retries."));
+            } else {
+              spinner.fail(chalk.red("Failed to poll job status after multiple retries."));
+            }
+            process.exit(1);
+          }
+          continue;
         }
-        process.exit(1);
-      }
 
-      job = (await pollRes.json()) as JobResponse;
+        consecutiveErrors = 0;
+        job = (await pollRes.json()) as JobResponse;
 
-      // Stream new log output in verbose mode
-      if (verbose && job.logs && job.logs.length > lastLogLength) {
-        const newOutput = job.logs.slice(lastLogLength);
-        process.stdout.write(newOutput);
-        lastLogLength = job.logs.length;
-      }
+        // Stream new log output in verbose mode
+        if (verbose && job.logs && job.logs.length > lastLogLength) {
+          const newOutput = job.logs.slice(lastLogLength);
+          process.stdout.write(newOutput);
+          lastLogLength = job.logs.length;
+        }
 
-      if (job.status !== "queued" && job.status !== "running") {
-        break;
-      }
+        if (job.status !== "queued" && job.status !== "running") {
+          break;
+        }
 
-      if (!verbose) {
-        spinner.text = `Status: ${job.status}...`;
+        if (!verbose) {
+          spinner.text = `Status: ${job.status}...`;
+        }
+      } catch (pollErr) {
+        consecutiveErrors++;
+        if (consecutiveErrors >= MAX_POLL_ERRORS) {
+          if (verbose) {
+            console.error(chalk.red(`\nPolling failed: ${pollErr instanceof Error ? pollErr.message : pollErr}`));
+          } else {
+            spinner.fail(chalk.red(`Polling failed: ${pollErr instanceof Error ? pollErr.message : pollErr}`));
+          }
+          process.exit(1);
+        }
+        // Transient error — retry
+        if (verbose) {
+          process.stdout.write(chalk.dim(`\n[retry ${consecutiveErrors}/${MAX_POLL_ERRORS}] Poll failed, retrying...\n`));
+        }
       }
     }
 
@@ -228,4 +270,12 @@ async function submitAndPoll(
     );
     process.exit(1);
   }
+}
+
+function fetchWithTimeout(url: string, options: RequestInit = {}): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  return fetch(url, { ...options, signal: controller.signal }).finally(() =>
+    clearTimeout(timer)
+  );
 }

@@ -148,7 +148,7 @@ const CONTENT_TYPES: Record<string, string> = {
  * Recursively walks a directory and collects image files as base64-encoded
  * {@link ReportScreenshot} entries (PNG, JPG, JPEG, WebP).
  */
-function collectScreenshots(dir: string): ReportScreenshot[] {
+export function collectScreenshots(dir: string): ReportScreenshot[] {
   const screenshots: ReportScreenshot[] = [];
 
   function walk(current: string): void {

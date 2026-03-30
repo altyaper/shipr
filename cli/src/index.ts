@@ -21,7 +21,8 @@ program
 
 program
   .command("login")
-  .description("Save your API key and server URL")
+  .description("Authenticate with your Shipr account via browser")
+  .option("-t, --token", "Use manual API key entry instead of browser login")
   .action(loginCommand);
 
 program

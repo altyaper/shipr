@@ -5,6 +5,7 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import Typography from "@mui/material/Typography";
 import SettingsIcon from "@mui/icons-material/Settings";
+import KeyIcon from "@mui/icons-material/Key";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 const SETTINGS_NAV = [
@@ -12,6 +13,11 @@ const SETTINGS_NAV = [
     label: "General",
     icon: <SettingsIcon />,
     path: "/app/settings/general",
+  },
+  {
+    label: "API Keys",
+    icon: <KeyIcon />,
+    path: "/app/settings/api-keys",
   },
 ];
 

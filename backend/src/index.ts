@@ -12,6 +12,7 @@ import alertChannelsRouter from "./routes/alertChannels";
 import envVariablesRouter from "./routes/envVariables";
 import { heartbeatsRouter, pingRouter } from "./routes/heartbeats";
 import authRouter from "./routes/auth";
+import apiKeysRouter from "./routes/apiKeys";
 import { requireAuth } from "./middleware/auth";
 import { testConnection } from "./config/database";
 import { testRedisConnection } from "./config/redis";
@@ -43,6 +44,9 @@ app.use(pingRouter);
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
 });
+
+// API keys (requires session auth, not API key auth)
+app.use("/api/auth/api-keys", requireAuth, apiKeysRouter);
 
 // Protected routes
 app.use("/api", requireAuth, checksRouter);

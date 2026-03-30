@@ -19,6 +19,7 @@ import WebhookChannelSetup from "./pages/WebhookChannelSetup";
 import EnvironmentVariables from "./pages/EnvironmentVariables";
 import SettingsLayout from "./components/SettingsLayout";
 import GeneralSettings from "./pages/settings/GeneralSettings";
+import ApiKeysPage from "./pages/settings/ApiKeysPage";
 import HeartbeatsList from "./pages/HeartbeatsList";
 import HeartbeatForm from "./pages/HeartbeatForm";
 import HeartbeatPage from "./pages/HeartbeatPage";
@@ -65,6 +66,7 @@ export const router = createBrowserRouter([
             element: <SettingsLayout />,
             children: [
               { path: "general", element: <GeneralSettings /> },
+              { path: "api-keys", element: <ApiKeysPage /> },
             ],
           },
         ],

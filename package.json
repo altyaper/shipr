@@ -6,8 +6,9 @@
     "dev": "npm run dev:backend & npm run dev:frontend",
     "dev:frontend": "npm --prefix frontend run dev",
     "dev:backend": "npm --prefix backend run dev",
-    "build": "npm --prefix frontend run build && npm --prefix backend run build",
-    "install:all": "npm --prefix frontend install && npm --prefix backend install"
+    "dev:cli": "npm --prefix cli run dev",
+    "build": "npm --prefix frontend run build && npm --prefix backend run build && npm --prefix cli run build",
+    "install:all": "npm --prefix frontend install && npm --prefix backend install && npm --prefix cli install"
   },
   "devDependencies": {
     "@playwright/test": "^1.52.0"

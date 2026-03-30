@@ -1,0 +1,21 @@
+{
+  "name": "shipr",
+  "version": "0.1.0",
+  "description": "CLI tool for running Shipr checks",
+  "bin": {
+    "shipr": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "dependencies": {
+    "chalk": "^4.1.2",
+    "commander": "^12.1.0",
+    "ora": "^5.4.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "typescript": "^5.3.0"
+  }
+}

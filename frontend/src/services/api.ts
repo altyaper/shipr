@@ -60,6 +60,35 @@ export async function authDeleteAccount(): Promise<void> {
   await client.delete("/auth/account");
 }
 
+// --- API Keys ---
+
+export interface ApiKeyInfo {
+  hashId: string;
+  name: string;
+  keyPrefix: string;
+  createdAt: string;
+}
+
+export interface ApiKeyCreated extends ApiKeyInfo {
+  key: string;
+}
+
+export async function listApiKeys(): Promise<ApiKeyInfo[]> {
+  const { data } = await client.get<ApiKeyInfo[]>("/auth/api-keys");
+  return data;
+}
+
+export async function createApiKey(name: string): Promise<ApiKeyCreated> {
+  const { data } = await client.post<ApiKeyCreated>("/auth/api-keys", { name });
+  return data;
+}
+
+export async function deleteApiKey(hashId: string): Promise<void> {
+  await client.delete(`/auth/api-keys/${hashId}`);
+}
+
+// --- Checks ---
+
 export interface RunCheckRequest {
   script: string;
   environment: string;

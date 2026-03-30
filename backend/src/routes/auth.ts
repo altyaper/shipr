@@ -3,6 +3,7 @@ import bcrypt from "bcrypt";
 import crypto from "crypto";
 import passport from "../config/passport";
 import { User } from "../models";
+import { requireAuth } from "../middleware/auth";
 import { sendEmail } from "../services/emailService";
 import { v4 as uuidv4 } from "uuid";
 
@@ -141,11 +142,7 @@ router.post("/logout", (req: Request, res: Response) => {
 });
 
 // GET /api/auth/me
-router.get("/me", (req: Request, res: Response) => {
-  if (!req.isAuthenticated()) {
-    res.status(401).json({ error: "Not authenticated" });
-    return;
-  }
+router.get("/me", requireAuth, (req: Request, res: Response) => {
   const user = req.user as InstanceType<typeof User>;
   res.json({
     user: {

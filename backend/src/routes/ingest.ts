@@ -7,7 +7,7 @@ import {
 } from "../services/checkRepository";
 import { evaluateAlert } from "../services/alertService";
 import { Check as CheckModel, CheckGroup as CheckGroupModel } from "../models";
-import type { PlaywrightTestReport } from "../types/job";
+import type { PlaywrightTestReport, ConsoleEntry, NetworkEntry, NavigationEntry } from "../types/job";
 
 const router = Router();
 
@@ -84,6 +84,9 @@ interface IngestResult {
   status: string;
   durationMs: number;
   report: PlaywrightTestReport;
+  consoleLogs?: ConsoleEntry[];
+  networkLogs?: NetworkEntry[];
+  navigations?: NavigationEntry[];
 }
 
 // POST /api/ingest — accept external Playwright reports
@@ -127,9 +130,9 @@ router.post("/ingest", async (req: Request, res: Response) => {
         entry.durationMs,
         undefined,
         entry.report,
-        undefined,
-        undefined,
-        undefined,
+        entry.consoleLogs,
+        entry.networkLogs,
+        entry.navigations,
         undefined,
         0,
       );

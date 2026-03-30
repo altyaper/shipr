@@ -49,12 +49,42 @@ interface ShiprReport {
   screenshots: Array<{ name: string; body: string }>;
 }
 
+interface ConsoleEntry {
+  level: string;
+  text: string;
+  timestamp: string;
+}
+
+interface NetworkEntry {
+  url: string;
+  method: string;
+  status: number;
+  resourceType: string;
+  durationMs: number;
+}
+
+interface NavigationEntry {
+  url: string;
+  domainLookupMs: number;
+  connectionMs: number;
+  secureConnectionMs: number;
+  requestMs: number;
+  responseMs: number;
+  fcpMs: number | null;
+  lcpMs: number | null;
+  domContentLoadedMs: number | null;
+  loadedMs: number | null;
+}
+
 interface IngestEntry {
   checkName: string;
   groupName: string;
   status: string;
   durationMs: number;
   report: ShiprReport;
+  consoleLogs?: ConsoleEntry[];
+  networkLogs?: NetworkEntry[];
+  navigations?: NavigationEntry[];
 }
 
 // ---
@@ -105,12 +135,12 @@ function getDescribeChain(tc: TestCase): string[] {
 }
 
 /**
- * Get the group name (first describe block) and check name (remaining
- * describes + test title) for a test case.
+ * Get the group name (first describe block) and check name (test title only)
+ * for a test case.
  *
  * Example: describe("BQuant Lite") > describe("Tour") > test("shows modal")
  *   → group: "BQuant Lite"
- *   → check: "Tour > shows modal"
+ *   → check: "shows modal"
  */
 function getCheckAndGroupNames(tc: TestCase): { groupName: string; checkName: string } {
   const describes = getDescribeChain(tc);
@@ -123,11 +153,7 @@ function getCheckAndGroupNames(tc: TestCase): { groupName: string; checkName: st
   }
 
   const groupName = describes[0];
-  const rest = describes.slice(1);
-  rest.push(tc.title);
-  const checkName = rest.join(" > ");
-
-  return { groupName, checkName };
+  return { groupName, checkName: tc.title };
 }
 
 class ShiprReporter implements Reporter {
@@ -183,6 +209,9 @@ class ShiprReporter implements Reporter {
       // Total duration across all retries
       const durationMs = tc.results.reduce((sum, r) => sum + (r.duration ?? 0), 0);
 
+      // Extract traces from fixture attachments (last result's attachment wins)
+      const traces = this.extractTraces(tc);
+
       entries.push({
         checkName,
         groupName,
@@ -198,10 +227,39 @@ class ShiprReporter implements Reporter {
           }],
           screenshots: [],
         },
+        ...(traces.consoleLogs && { consoleLogs: traces.consoleLogs }),
+        ...(traces.networkLogs && { networkLogs: traces.networkLogs }),
+        ...(traces.navigations && { navigations: traces.navigations }),
       });
     }
 
     return entries;
+  }
+
+  private extractTraces(tc: TestCase): {
+    consoleLogs?: ConsoleEntry[];
+    networkLogs?: NetworkEntry[];
+    navigations?: NavigationEntry[];
+  } {
+    // Look for shipr-traces attachment in test results (check last result first)
+    for (let i = tc.results.length - 1; i >= 0; i--) {
+      const result = tc.results[i];
+      for (const attachment of result.attachments ?? []) {
+        if (attachment.name === "shipr-traces" && attachment.body) {
+          try {
+            const data = JSON.parse(attachment.body.toString("utf-8"));
+            return {
+              consoleLogs: Array.isArray(data.console) ? data.console : undefined,
+              networkLogs: Array.isArray(data.network) ? data.network : undefined,
+              navigations: Array.isArray(data.navigations) ? data.navigations : undefined,
+            };
+          } catch {
+            // Ignore parse errors
+          }
+        }
+      }
+    }
+    return {};
   }
 
   private transformTestCase(tc: TestCase): ShiprTest {

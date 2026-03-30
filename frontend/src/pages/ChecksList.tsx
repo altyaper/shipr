@@ -42,6 +42,8 @@ import FolderOpenIcon from "@mui/icons-material/FolderOpen";
 import DriveFileMoveIcon from "@mui/icons-material/DriveFileMove";
 import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutline";
 import CreateNewFolderIcon from "@mui/icons-material/CreateNewFolder";
+import LanguageIcon from "@mui/icons-material/Language";
+import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import PauseCircleOutlineIcon from "@mui/icons-material/PauseCircleOutline";
 import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutline";
@@ -52,6 +54,7 @@ import ListItemButton from "@mui/material/ListItemButton";
 import Divider from "@mui/material/Divider";
 import RunHistoryChart from "../components/RunHistoryChart";
 import { timeAgo } from "../utils/dateUtils";
+import Tooltip from "@mui/material/Tooltip";
 
 type StatusFilter = "all" | "healthy" | "degraded" | "failed";
 
@@ -203,7 +206,7 @@ export default function ChecksList() {
       });
       // Poll for completion
       const poll = async () => {
-        for (;;) {
+        for (; ;) {
           const result = await getJobStatus(jobId);
           if (result.status === "healthy" || result.status === "degraded" || result.status === "failed") break;
           await new Promise((r) => setTimeout(r, 2000));
@@ -412,23 +415,7 @@ export default function ChecksList() {
                     <Box sx={{ width: 18, height: 18, flexShrink: 0 }} />
                   )}
                   <Box>
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-                      <Typography variant="body2" sx={{ fontWeight: 500 }}>{check.name}</Typography>
-                      {!check.hasScript && (
-                        <Chip
-                          label="CI"
-                          size="small"
-                          sx={{
-                            height: 18,
-                            fontSize: 10,
-                            fontWeight: 700,
-                            bgcolor: "rgba(136, 132, 216, 0.15)",
-                            color: "#a78bfa",
-                            borderRadius: 0.5,
-                          }}
-                        />
-                      )}
-                    </Box>
+                    <Typography variant="body2" sx={{ fontWeight: 500 }}>{check.name}</Typography>
                     {(() => {
                       const lastRun = check.recentRuns.length > 0 ? check.recentRuns[check.recentRuns.length - 1].createdAt : null;
                       return lastRun ? (
@@ -439,6 +426,17 @@ export default function ChecksList() {
                     })()}
                   </Box>
                 </Box>
+              </TableCell>
+              <TableCell>
+                <Tooltip title={check.hasScript ? "Browser" : "CI"}>
+                  <Box sx={{ display: "flex", alignItems: "center" }}>
+                    {check.hasScript ? (
+                      <LanguageIcon sx={{ fontSize: 18, color: "#58a6ff" }} />
+                    ) : (
+                      <CloudUploadOutlinedIcon sx={{ fontSize: 18, color: "#a78bfa" }} />
+                    )}
+                  </Box>
+                </Tooltip>
               </TableCell>
               <TableCell><RunHistoryChart runs={check.recentRuns} /></TableCell>
               <TableCell>
@@ -511,75 +509,76 @@ export default function ChecksList() {
           );
 
           return (
-          <TableContainer component={Paper} elevation={0} sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider" }}>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Name</TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>History</TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>24h</TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>7d</TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Avg</TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Tags</TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Frequency</TableCell>
-                  <TableCell sx={{ width: 48 }} />
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {/* Group folder rows */}
-                {activeGroups.flatMap((group) => {
-                  const isExpanded = expandedGroups.has(group.hashId);
-                  const groupChecks = groupedChecksMap.get(group.hashId) ?? [];
-                  return [
-                    <TableRow
-                      key={`group-${group.hashId}`}
-                      hover
-                      onClick={() => {
-                        setExpandedGroups((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(group.hashId)) next.delete(group.hashId);
-                          else next.add(group.hashId);
-                          try { localStorage.setItem("shipr:expandedGroups", JSON.stringify([...next])); } catch {}
-                          return next;
-                        });
-                      }}
-                      sx={{ cursor: "pointer", bgcolor: "#0d1117" }}
-                    >
-                      <TableCell colSpan={7}>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                          {isExpanded ? (
-                            <FolderOpenIcon sx={{ fontSize: 20, color: "#d29922" }} />
-                          ) : (
-                            <FolderIcon sx={{ fontSize: 20, color: "#d29922" }} />
-                          )}
-                          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                            {group.name}
-                          </Typography>
-                          <Chip label={`${groupChecks.length}`} size="small" sx={{ height: 18, fontSize: 11, bgcolor: "action.selected" }} />
-                        </Box>
-                      </TableCell>
-                      <TableCell sx={{ px: 0.5 }}>
-                        <IconButton
-                          size="small"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeleteGroupTarget(group);
-                          }}
-                          sx={{ color: "text.secondary", "&:hover": { color: "error.main" } }}
-                        >
-                          <DeleteIcon fontSize="small" />
-                        </IconButton>
-                      </TableCell>
-                    </TableRow>,
-                    ...(isExpanded ? groupChecks.map((check) => renderCheckRow(check, true)) : []),
-                  ];
-                })}
+            <TableContainer component={Paper} elevation={0} sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider" }}>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Name</TableCell>
+                    <TableCell sx={{ fontWeight: 600, color: "text.secondary", width: 48 }}>Type</TableCell>
+                    <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>History</TableCell>
+                    <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>24h</TableCell>
+                    <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>7d</TableCell>
+                    <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Avg</TableCell>
+                    <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Tags</TableCell>
+                    <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>Frequency</TableCell>
+                    <TableCell sx={{ width: 48 }} />
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {/* Group folder rows */}
+                  {activeGroups.flatMap((group) => {
+                    const isExpanded = expandedGroups.has(group.hashId);
+                    const groupChecks = groupedChecksMap.get(group.hashId) ?? [];
+                    return [
+                      <TableRow
+                        key={`group-${group.hashId}`}
+                        hover
+                        onClick={() => {
+                          setExpandedGroups((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(group.hashId)) next.delete(group.hashId);
+                            else next.add(group.hashId);
+                            try { localStorage.setItem("shipr:expandedGroups", JSON.stringify([...next])); } catch { }
+                            return next;
+                          });
+                        }}
+                        sx={{ cursor: "pointer", bgcolor: "#0d1117" }}
+                      >
+                        <TableCell colSpan={7}>
+                          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                            {isExpanded ? (
+                              <FolderOpenIcon sx={{ fontSize: 20, color: "#d29922" }} />
+                            ) : (
+                              <FolderIcon sx={{ fontSize: 20, color: "#d29922" }} />
+                            )}
+                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                              {group.name}
+                            </Typography>
+                            <Chip label={`${groupChecks.length}`} size="small" sx={{ height: 18, fontSize: 11, bgcolor: "action.selected" }} />
+                          </Box>
+                        </TableCell>
+                        <TableCell sx={{ px: 0.5 }}>
+                          <IconButton
+                            size="small"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteGroupTarget(group);
+                            }}
+                            sx={{ color: "text.secondary", "&:hover": { color: "error.main" } }}
+                          >
+                            <DeleteIcon fontSize="small" />
+                          </IconButton>
+                        </TableCell>
+                      </TableRow>,
+                      ...(isExpanded ? groupChecks.map((check) => renderCheckRow(check, true)) : []),
+                    ];
+                  })}
 
-                {/* Ungrouped checks */}
-                {ungroupedChecks.map((check) => renderCheckRow(check))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+                  {/* Ungrouped checks */}
+                  {ungroupedChecks.map((check) => renderCheckRow(check))}
+                </TableBody>
+              </Table>
+            </TableContainer>
           );
         })()}
 

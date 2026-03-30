@@ -106,7 +106,14 @@ export default function ChecksList() {
   const [menuCheckId, setMenuCheckId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CheckSummary | null>(null);
   const [groupDialogCheckId, setGroupDialogCheckId] = useState<string | null>(null);
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => {
+    try {
+      const saved = localStorage.getItem("shipr:expandedGroups");
+      return saved ? new Set(JSON.parse(saved)) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
   const [newGroupName, setNewGroupName] = useState("");
   const [deleteGroupTarget, setDeleteGroupTarget] = useState<CheckGroup | null>(null);
 
@@ -506,6 +513,7 @@ export default function ChecksList() {
                           const next = new Set(prev);
                           if (next.has(group.hashId)) next.delete(group.hashId);
                           else next.add(group.hashId);
+                          try { localStorage.setItem("shipr:expandedGroups", JSON.stringify([...next])); } catch {}
                           return next;
                         });
                       }}

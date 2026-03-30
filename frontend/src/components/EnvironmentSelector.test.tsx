@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { screen, waitFor } from "@testing-library/react";
 import { render } from "../test/test-utils";
 import EnvironmentSelector from "./EnvironmentSelector";
 
@@ -20,26 +19,33 @@ describe("EnvironmentSelector", () => {
   });
 
   it("shows all three environment options when opened", async () => {
-    const user = userEvent.setup();
     const onChange = vi.fn();
     render(<EnvironmentSelector value="development" onChange={onChange} />);
 
-    await user.click(screen.getByRole("combobox"));
+    screen.getByRole("combobox").click();
 
-    expect(screen.getByRole("option", { name: "Development" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Staging" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Production" })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole("option", { name: "Development" })).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: "Staging" })).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: "Production" })).toBeInTheDocument();
+    });
   });
 
   it("calls onChange when selection changes", async () => {
-    const user = userEvent.setup();
     const onChange = vi.fn();
     render(<EnvironmentSelector value="development" onChange={onChange} />);
 
-    await user.click(screen.getByRole("combobox"));
-    await user.click(screen.getByRole("option", { name: "Staging" }));
+    screen.getByRole("combobox").click();
 
-    expect(onChange).toHaveBeenCalledWith("staging");
+    await waitFor(() => {
+      expect(screen.getByRole("option", { name: "Staging" })).toBeInTheDocument();
+    });
+
+    screen.getByRole("option", { name: "Staging" }).click();
+
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalledWith("staging");
+    });
   });
 
   it("can be disabled", () => {

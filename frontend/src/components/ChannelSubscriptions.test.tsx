@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "../test/test-utils";
+import { render, screen, waitFor, fireEvent } from "../test/test-utils";
 import ChannelSubscriptions from "./ChannelSubscriptions";
 import * as api from "../services/api";
 import type { CheckSummary } from "../services/api";
@@ -146,7 +146,7 @@ describe("ChannelSubscriptions", () => {
 
     vi.mocked(api.listChecks).mockResolvedValue(mockChecks);
 
-    const { fireEvent } = render(<ChannelSubscriptions />);
+    render(<ChannelSubscriptions />);
 
     await waitFor(() => {
       expect(screen.getByText("API Health Check")).toBeInTheDocument();

@@ -127,7 +127,7 @@ function expandSuite(
     const command = def.command(relativePath);
 
     return {
-      name: `${def.suite} / ${specName}`,
+      name: def.suite ? `${def.suite} / ${specName}` : specName,
       scriptContent: "",
       scriptPath: "",
       environment: def.environment ?? config.environment,

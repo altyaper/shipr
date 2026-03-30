@@ -16,6 +16,13 @@ interface ServerCheck {
   suite: string | null;
   executionMode: string;
   previousRunStatus: string | null;
+  groupHashId: string | null;
+}
+
+interface ServerCheckGroup {
+  hashId: string;
+  name: string;
+  createdAt: string;
 }
 
 type DiffAction = "create" | "update" | "unchanged";
@@ -123,6 +130,46 @@ export async function deployCommand(options: {
       )
     );
 
+    // 4b. Display group diff
+    const suitesFromChecks = new Set<string>();
+    for (const entry of diff) {
+      if (entry.local.suite) suitesFromChecks.add(entry.local.suite);
+    }
+
+    if (suitesFromChecks.size > 0) {
+      const existingGroups = await fetchCheckGroups(creds.serverUrl, creds.apiKey);
+      const existingGroupNames = new Set(existingGroups.map((g) => g.name));
+
+      const groupsToCreate = [...suitesFromChecks].filter((s) => !existingGroupNames.has(s));
+      const groupsUnchanged = [...suitesFromChecks].filter((s) => existingGroupNames.has(s));
+
+      console.log(chalk.bold("\nGroups:\n"));
+
+      for (const name of groupsToCreate) {
+        const checksInGroup = diff.filter((d) => d.local.suite === name).length;
+        console.log(
+          chalk.green("  + ") +
+            pad(name, 30) +
+            chalk.dim(`(new, ${checksInGroup} check(s))`)
+        );
+      }
+
+      for (const name of groupsUnchanged) {
+        const checksInGroup = diff.filter((d) => d.local.suite === name).length;
+        console.log(
+          chalk.dim("  = ") +
+            pad(name, 30) +
+            chalk.dim(`(exists, ${checksInGroup} check(s))`)
+        );
+      }
+
+      console.log(
+        chalk.dim(
+          `\nGroups summary: ${groupsToCreate.length} new, ${groupsUnchanged.length} existing`
+        )
+      );
+    }
+
     // 5. Preview mode — stop here
     if (options.preview) {
       if (options.upload) {
@@ -179,7 +226,57 @@ export async function deployCommand(options: {
       );
     }
 
-    // 9. Upload project tarball
+    // 9. Assign checks to groups by suite name
+    const suitesToGroup = new Set<string>();
+    for (const entry of diff) {
+      if (entry.local.suite) suitesToGroup.add(entry.local.suite);
+    }
+
+    if (suitesToGroup.size > 0) {
+      spinner = ora("Organizing checks into groups by suite...").start();
+
+      // Fetch current groups and fresh server checks (with hashIds for newly created checks)
+      const [existingGroups, freshServerChecks] = await Promise.all([
+        fetchCheckGroups(creds.serverUrl, creds.apiKey),
+        fetchServerChecks(creds.serverUrl, creds.apiKey),
+      ]);
+
+      const groupByName = new Map<string, ServerCheckGroup>();
+      for (const g of existingGroups) groupByName.set(g.name, g);
+
+      // Create missing groups
+      for (const suite of suitesToGroup) {
+        if (!groupByName.has(suite)) {
+          const newGroup = await createCheckGroup(creds.serverUrl, creds.apiKey, suite);
+          groupByName.set(suite, newGroup);
+        }
+      }
+
+      // Move checks into their suite's group if not already assigned
+      let moved = 0;
+      for (const entry of diff) {
+        if (!entry.local.suite) continue;
+        const group = groupByName.get(entry.local.suite);
+        if (!group) continue;
+
+        const serverCheck = freshServerChecks.find((s) => s.name === entry.local.name);
+        if (!serverCheck) continue;
+
+        // Skip if already in the correct group
+        if (serverCheck.groupHashId === group.hashId) continue;
+
+        await moveCheckToGroup(creds.serverUrl, creds.apiKey, serverCheck.hashId, group.hashId);
+        moved++;
+      }
+
+      if (moved > 0) {
+        spinner.succeed(chalk.green(`Organized ${moved} check(s) into ${suitesToGroup.size} group(s)`));
+      } else {
+        spinner.succeed(chalk.dim("All checks already in correct groups"));
+      }
+    }
+
+    // 10. Upload project tarball
     if (options.upload) {
       spinner = ora("Creating project tarball...").start();
 
@@ -374,6 +471,55 @@ async function updateCheck(
   }
 }
 
+async function fetchCheckGroups(
+  serverUrl: string,
+  apiKey: string
+): Promise<ServerCheckGroup[]> {
+  const res = await fetch(`${serverUrl}/api/check-groups`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!res.ok) return [];
+  return res.json() as Promise<ServerCheckGroup[]>;
+}
+
+async function createCheckGroup(
+  serverUrl: string,
+  apiKey: string,
+  name: string
+): Promise<ServerCheckGroup> {
+  const res = await fetch(`${serverUrl}/api/check-groups`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ name }),
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to create group "${name}": ${await res.text()}`);
+  }
+  return res.json() as Promise<ServerCheckGroup>;
+}
+
+async function moveCheckToGroup(
+  serverUrl: string,
+  apiKey: string,
+  checkHashId: string,
+  groupHashId: string | null
+): Promise<void> {
+  const res = await fetch(`${serverUrl}/api/checks/${checkHashId}/group`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ groupHashId }),
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to move check to group: ${await res.text()}`);
+  }
+}
+
 // ── Diff logic ──────────────────────────────────────────────────────────
 
 function computeDiff(
@@ -381,7 +527,9 @@ function computeDiff(
   server: ServerCheck[]
 ): DiffEntry[] {
   return local.map((l) => {
-    const remote = server.find((s) => s.name === l.name);
+    // Match by exact name, or by legacy "suite / name" format
+    const remote = server.find((s) => s.name === l.name)
+      ?? (l.suite ? server.find((s) => s.name === `${l.suite} / ${l.name}`) : undefined);
     if (!remote) {
       return { action: "create" as const, local: l };
     }

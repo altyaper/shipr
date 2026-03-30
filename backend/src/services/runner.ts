@@ -148,6 +148,16 @@ const CONTENT_TYPES: Record<string, string> = {
  * Recursively walks a directory and collects image files as base64-encoded
  * {@link ReportScreenshot} entries (PNG, JPG, JPEG, WebP).
  */
+const SCREENSHOT_SKIP_DIRS = new Set([
+  "node_modules",
+  ".git",
+  "src",
+  "public",
+  "assets",
+  "dist",
+  ".cache",
+]);
+
 export function collectScreenshots(dir: string): ReportScreenshot[] {
   const screenshots: ReportScreenshot[] = [];
 
@@ -161,7 +171,9 @@ export function collectScreenshots(dir: string): ReportScreenshot[] {
     for (const entry of entries) {
       const full = path.join(current, entry.name);
       if (entry.isDirectory()) {
-        walk(full);
+        if (!SCREENSHOT_SKIP_DIRS.has(entry.name)) {
+          walk(full);
+        }
       } else if (entry.isFile()) {
         const ext = path.extname(entry.name).toLowerCase();
         if (IMAGE_EXTENSIONS.has(ext)) {

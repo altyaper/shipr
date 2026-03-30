@@ -30,6 +30,7 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
 import SkipNextIcon from "@mui/icons-material/SkipNext";
 import TimerOffIcon from "@mui/icons-material/TimerOff";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import Editor, { type BeforeMount } from "@monaco-editor/react";
 import { useQuery } from "@tanstack/react-query";
 import { getEvent, getCheck, type NavigationEntry, type TestStep, type TestResult } from "../services/api";
@@ -104,13 +105,16 @@ function formatStepDuration(ms: number): string {
 }
 
 function StepRow({ step, depth }: { step: TestStep; depth: number }) {
+  const [open, setOpen] = useState(false);
   const isHook = step.category === "hook";
   const isFixture = step.category === "fixture";
   const hasError = Boolean(step.error);
+  const hasChildren = (step.steps && step.steps.length > 0) || hasError;
 
   return (
     <Box>
       <Box
+        onClick={hasChildren ? () => setOpen((o) => !o) : undefined}
         sx={{
           display: "flex",
           alignItems: "center",
@@ -119,18 +123,33 @@ function StepRow({ step, depth }: { step: TestStep; depth: number }) {
           pl: 3 + depth * 2,
           pr: 3,
           ...(isHook && { bgcolor: "rgba(255,255,255,0.02)" }),
+          ...(hasChildren && { cursor: "pointer", "&:hover": { bgcolor: "rgba(255,255,255,0.03)" } }),
         }}
       >
-        <Box
-          sx={{
-            width: 6,
-            height: 6,
-            borderRadius: "50%",
-            bgcolor: hasError ? "error.main" : isHook ? "#8b949e" : "success.main",
-            flexShrink: 0,
-            opacity: isFixture ? 0.5 : 1,
-          }}
-        />
+        {hasChildren ? (
+          <ChevronRightIcon
+            sx={{
+              fontSize: 14,
+              color: "text.disabled",
+              transition: "transform 0.15s",
+              transform: open ? "rotate(90deg)" : "rotate(0deg)",
+              flexShrink: 0,
+            }}
+          />
+        ) : (
+          <Box
+            sx={{
+              width: 6,
+              height: 6,
+              borderRadius: "50%",
+              bgcolor: hasError ? "error.main" : isHook ? "#8b949e" : "success.main",
+              flexShrink: 0,
+              opacity: isFixture ? 0.5 : 1,
+              ml: "4px",
+              mr: "4px",
+            }}
+          />
+        )}
         <Typography
           variant="body2"
           sx={{
@@ -146,16 +165,178 @@ function StepRow({ step, depth }: { step: TestStep; depth: number }) {
           {formatStepDuration(step.duration)}
         </Typography>
       </Box>
-      {step.error && (
-        <Box sx={{ ml: 3 + depth * 2 + 2, mr: 3, my: 0.5, pl: 1, borderLeft: 2, borderColor: "error.main" }}>
-          <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 11, color: "#f85149", whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
-            {step.error.message}
+      <Collapse in={open}>
+        {step.error && (
+          <Box sx={{ ml: 3 + depth * 2 + 2, mr: 3, my: 0.5, pl: 1, borderLeft: 2, borderColor: "error.main" }}>
+            <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 11, color: "#f85149", whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
+              {step.error.message}
+            </Typography>
+          </Box>
+        )}
+        {step.steps && step.steps.length > 0 &&
+          step.steps.map((child, ci) => <StepRow key={ci} step={child} depth={depth + 1} />)
+        }
+      </Collapse>
+    </Box>
+  );
+}
+
+function TestRow({ test, testKey }: { test: { title: string; status: string; retryCount: number; results: TestResult[] }; testKey: string }) {
+  const isSkipped = test.status === "skipped";
+  const [open, setOpen] = useState(false);
+  const [retryTab, setRetryTab] = useState<number | null>(null);
+  const hasRetries = test.retryCount > 0 && test.results && test.results.length > 1;
+  const selectedAttempt = retryTab ?? (test.results ? test.results.length - 1 : 0);
+  const currentResult: TestResult | undefined = test.results?.[selectedAttempt];
+  const steps = currentResult?.steps ?? [];
+  const beforeHooks = steps.filter((s) => s.category === "hook" && /before/i.test(s.title));
+  const afterHooks = steps.filter((s) => s.category === "hook" && /after/i.test(s.title));
+  const testSteps = steps.filter((s) => s.category !== "hook");
+  const resultError = currentResult?.error;
+
+  return (
+    <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
+      <Box
+        onClick={isSkipped ? undefined : () => setOpen((o) => !o)}
+        sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 3, py: 1.5, ...(!isSkipped && { cursor: "pointer", "&:hover": { bgcolor: "rgba(255,255,255,0.03)" } }) }}
+      >
+        {!isSkipped && (
+          <ChevronRightIcon
+            sx={{
+              fontSize: 16,
+              color: "text.disabled",
+              transition: "transform 0.15s",
+              transform: open ? "rotate(90deg)" : "rotate(0deg)",
+              flexShrink: 0,
+            }}
+          />
+        )}
+        {test.status === "passed" && <CheckCircleIcon sx={{ fontSize: 18, color: "success.main" }} />}
+        {test.status === "failed" && <CancelIcon sx={{ fontSize: 18, color: "error.main" }} />}
+        {test.status === "skipped" && <SkipNextIcon sx={{ fontSize: 18, color: "text.disabled" }} />}
+        {test.status === "timedOut" && <TimerOffIcon sx={{ fontSize: 18, color: "warning.main" }} />}
+        <Typography variant="body2" sx={{ flex: 1, fontWeight: 600, fontFamily: "monospace", fontSize: 13 }}>
+          {test.title}
+        </Typography>
+        <Chip
+          label={test.status}
+          size="small"
+          sx={{
+            height: 20,
+            fontSize: 11,
+            fontWeight: 600,
+            fontFamily: "monospace",
+            bgcolor:
+              test.status === "passed" ? "rgba(63,185,80,0.15)"
+              : test.status === "failed" ? "rgba(248,81,73,0.15)"
+              : test.status === "timedOut" ? "rgba(210,153,34,0.15)"
+              : "rgba(255,255,255,0.06)",
+            color:
+              test.status === "passed" ? "#3fb950"
+              : test.status === "failed" ? "#f85149"
+              : test.status === "timedOut" ? "#d29922"
+              : "text.secondary",
+          }}
+        />
+        {currentResult && (
+          <Typography variant="caption" sx={{ color: "text.disabled", fontFamily: "monospace", fontSize: 11, flexShrink: 0 }}>
+            {formatStepDuration(currentResult.duration)}
           </Typography>
+        )}
+      </Box>
+      {!isSkipped && <Collapse in={open}>
+        {hasRetries && (
+          <Box sx={{ px: 3, pb: 1 }}>
+            <Tabs
+              value={selectedAttempt}
+              onChange={(_, v) => setRetryTab(v)}
+              sx={{
+                minHeight: 32,
+                "& .MuiTab-root": {
+                  textTransform: "none",
+                  fontWeight: 600,
+                  fontSize: 11,
+                  fontFamily: "monospace",
+                  minHeight: 32,
+                  py: 0,
+                  px: 1.5,
+                  color: "text.secondary",
+                  "&.Mui-selected": { color: "text.primary" },
+                },
+                "& .MuiTabs-indicator": { bgcolor: "success.main", height: 2 },
+              }}
+            >
+              {test.results.map((r, ri) => (
+                <Tab
+                  key={ri}
+                  label={`Attempt ${ri + 1} (${r.status})`}
+                  sx={{
+                    color: r.status === "passed" ? "#3fb950 !important"
+                      : r.status === "failed" ? "#f85149 !important"
+                      : undefined,
+                  }}
+                />
+              ))}
+            </Tabs>
+          </Box>
+        )}
+        <Box sx={{ pb: 1.5 }}>
+          {beforeHooks.map((hook, hi) => (
+            <StepRow key={`bh-${hi}`} step={hook} depth={0} />
+          ))}
+          {testSteps.map((step, stepi) => (
+            <StepRow key={`ts-${stepi}`} step={step} depth={0} />
+          ))}
+          {afterHooks.map((hook, hi) => (
+            <StepRow key={`ah-${hi}`} step={hook} depth={0} />
+          ))}
         </Box>
-      )}
-      {step.steps && step.steps.length > 0 &&
-        step.steps.map((child, ci) => <StepRow key={ci} step={child} depth={depth + 1} />)
-      }
+        {resultError && (
+          <Box sx={{ mx: 3, mb: 1.5, bgcolor: "rgba(248,81,73,0.08)", border: 1, borderColor: "rgba(248,81,73,0.3)", borderRadius: 1, p: 2 }}>
+            <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 12, color: "#f85149", whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
+              {resultError.message}
+            </Typography>
+            {resultError.stack && (
+              <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 11, color: "text.disabled", whiteSpace: "pre-wrap", wordBreak: "break-all", mt: 1 }}>
+                {resultError.stack}
+              </Typography>
+            )}
+          </Box>
+        )}
+      </Collapse>}
+    </Box>
+  );
+}
+
+function SuiteRow({ suite, suiteIndex }: { suite: { title: string; specs: Array<{ title: string; tests: Array<{ title: string; status: string; retryCount: number; results: TestResult[] }> }> }; suiteIndex: number }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Box>
+      <Box
+        onClick={() => setOpen((o) => !o)}
+        sx={{ display: "flex", alignItems: "center", gap: 1, px: 3, py: 1.5, bgcolor: "#161b22", borderBottom: 1, borderColor: "divider", cursor: "pointer", "&:hover": { bgcolor: "rgba(255,255,255,0.05)" } }}
+      >
+        <ChevronRightIcon
+          sx={{
+            fontSize: 16,
+            color: "text.disabled",
+            transition: "transform 0.15s",
+            transform: open ? "rotate(90deg)" : "rotate(0deg)",
+            flexShrink: 0,
+          }}
+        />
+        <Typography variant="body2" sx={{ fontWeight: 600, fontFamily: "monospace", fontSize: 13 }}>
+          {suite.title}
+        </Typography>
+      </Box>
+      <Collapse in={open}>
+        {suite.specs.map((spec, spi) =>
+          spec.tests.map((test, ti) => (
+            <TestRow key={`${spi}-${ti}`} test={test} testKey={`${suiteIndex}-${spi}-${ti}`} />
+          ))
+        )}
+      </Collapse>
     </Box>
   );
 }
@@ -240,8 +421,9 @@ function NavigationCard({ nav }: { nav: NavigationEntry }) {
 export default function EventDetail() {
   const { hashId } = useParams<{ hashId: string }>();
   const [configOpen, setConfigOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [logsOpen, setLogsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState(0);
-  const [retryAttemptTab, setRetryAttemptTab] = useState<Record<string, number>>({});
 
   // Console filters
   const [consoleFilter, setConsoleFilter] = useState("");
@@ -931,37 +1113,47 @@ export default function EventDetail() {
             {event.logs && (
               <Paper
                 elevation={0}
-                sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider", mb: 3, p: 3 }}
+                sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider", mb: 3 }}
               >
-                <Typography variant="h6" sx={{ fontWeight: 600, mb: 2, fontSize: 16 }}>
-                  Logs
-                </Typography>
                 <Box
-                  sx={{
-                    bgcolor: "#010409",
-                    borderRadius: 1,
-                    border: 1,
-                    borderColor: "divider",
-                    p: 2,
-                    maxHeight: 500,
-                    overflow: "auto",
-                  }}
+                  onClick={() => setLogsOpen((o) => !o)}
+                  sx={{ display: "flex", alignItems: "center", gap: 1, px: 3, py: 2, cursor: "pointer", "&:hover": { bgcolor: "rgba(255,255,255,0.03)" } }}
                 >
-                  <Typography
-                    variant="body2"
-                    component="pre"
+                  <Typography variant="h6" sx={{ fontWeight: 600, fontSize: 16, flex: 1 }}>
+                    Logs
+                  </Typography>
+                  {logsOpen ? <KeyboardArrowUpIcon sx={{ color: "text.secondary" }} /> : <KeyboardArrowDownIcon sx={{ color: "text.secondary" }} />}
+                </Box>
+                <Collapse in={logsOpen}>
+                  <Box
                     sx={{
-                      fontFamily: "monospace",
-                      fontSize: 12,
-                      whiteSpace: "pre-wrap",
-                      wordBreak: "break-all",
-                      color: "text.secondary",
-                      m: 0,
+                      bgcolor: "#010409",
+                      borderRadius: 1,
+                      border: 1,
+                      borderColor: "divider",
+                      p: 2,
+                      mx: 3,
+                      mb: 3,
+                      maxHeight: 500,
+                      overflow: "auto",
                     }}
                   >
-                    {event.logs}
-                  </Typography>
-                </Box>
+                    <Typography
+                      variant="body2"
+                      component="pre"
+                      sx={{
+                        fontFamily: "monospace",
+                        fontSize: 12,
+                        whiteSpace: "pre-wrap",
+                        wordBreak: "break-all",
+                        color: "text.secondary",
+                        m: 0,
+                      }}
+                    >
+                      {event.logs}
+                    </Typography>
+                  </Box>
+                </Collapse>
               </Paper>
             )}
 
@@ -970,134 +1162,20 @@ export default function EventDetail() {
                 elevation={0}
                 sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider", mb: 3 }}
               >
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 3, py: 2, borderBottom: 1, borderColor: "divider" }}>
+                <Box
+                  onClick={() => setReportOpen((o) => !o)}
+                  sx={{ display: "flex", alignItems: "center", gap: 1, px: 3, py: 2, cursor: "pointer", "&:hover": { bgcolor: "rgba(255,255,255,0.03)" } }}
+                >
                   <ScienceIcon sx={{ fontSize: 20, color: "#45ba4b" }} />
-                  <Typography variant="h6" sx={{ fontWeight: 600, fontSize: 16 }}>
+                  <Typography variant="h6" sx={{ fontWeight: 600, fontSize: 16, flex: 1 }}>
                     Playwright Report
                   </Typography>
+                  {reportOpen ? <KeyboardArrowUpIcon sx={{ color: "text.secondary" }} /> : <KeyboardArrowDownIcon sx={{ color: "text.secondary" }} />}
                 </Box>
+                <Collapse in={reportOpen}>
                 <Box sx={{ p: 0 }}>
                   {event.report.suites.map((suite, si) => (
-                    <Box key={si}>
-                      <Box sx={{ px: 3, py: 1.5, bgcolor: "#161b22", borderBottom: 1, borderColor: "divider" }}>
-                        <Typography variant="body2" sx={{ fontWeight: 600, fontFamily: "monospace", fontSize: 13 }}>
-                          {suite.title}
-                        </Typography>
-                      </Box>
-                      {suite.specs.map((spec, spi) =>
-                        spec.tests.map((test, ti) => {
-                          const testKey = `${si}-${spi}-${ti}`;
-                          const hasRetries = test.retryCount > 0 && test.results && test.results.length > 1;
-                          const selectedAttempt = retryAttemptTab[testKey] ?? (test.results ? test.results.length - 1 : 0);
-                          const currentResult: TestResult | undefined = test.results?.[selectedAttempt];
-                          const steps = currentResult?.steps ?? [];
-                          const beforeHooks = steps.filter((s) => s.category === "hook" && /before/i.test(s.title));
-                          const afterHooks = steps.filter((s) => s.category === "hook" && /after/i.test(s.title));
-                          const testSteps = steps.filter((s) => s.category !== "hook");
-                          const resultError = currentResult?.error;
-                          return (
-                            <Box key={`${spi}-${ti}`} sx={{ borderBottom: 1, borderColor: "divider" }}>
-                              {/* Test header */}
-                              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 3, py: 1.5 }}>
-                                {test.status === "passed" && <CheckCircleIcon sx={{ fontSize: 18, color: "success.main" }} />}
-                                {test.status === "failed" && <CancelIcon sx={{ fontSize: 18, color: "error.main" }} />}
-                                {test.status === "skipped" && <SkipNextIcon sx={{ fontSize: 18, color: "text.disabled" }} />}
-                                {test.status === "timedOut" && <TimerOffIcon sx={{ fontSize: 18, color: "warning.main" }} />}
-                                <Typography variant="body2" sx={{ flex: 1, fontWeight: 600, fontFamily: "monospace", fontSize: 13 }}>
-                                  {test.title}
-                                </Typography>
-                                <Chip
-                                  label={test.status}
-                                  size="small"
-                                  sx={{
-                                    height: 20,
-                                    fontSize: 11,
-                                    fontWeight: 600,
-                                    fontFamily: "monospace",
-                                    bgcolor:
-                                      test.status === "passed" ? "rgba(63,185,80,0.15)"
-                                      : test.status === "failed" ? "rgba(248,81,73,0.15)"
-                                      : test.status === "timedOut" ? "rgba(210,153,34,0.15)"
-                                      : "rgba(255,255,255,0.06)",
-                                    color:
-                                      test.status === "passed" ? "#3fb950"
-                                      : test.status === "failed" ? "#f85149"
-                                      : test.status === "timedOut" ? "#d29922"
-                                      : "text.secondary",
-                                  }}
-                                />
-                                {currentResult && (
-                                  <Typography variant="caption" sx={{ color: "text.disabled", fontFamily: "monospace", fontSize: 11, flexShrink: 0 }}>
-                                    {formatStepDuration(currentResult.duration)}
-                                  </Typography>
-                                )}
-                              </Box>
-                              {/* Retry attempt tabs */}
-                              {hasRetries && (
-                                <Box sx={{ px: 3, pb: 1 }}>
-                                  <Tabs
-                                    value={selectedAttempt}
-                                    onChange={(_, v) => setRetryAttemptTab((prev) => ({ ...prev, [testKey]: v }))}
-                                    sx={{
-                                      minHeight: 32,
-                                      "& .MuiTab-root": {
-                                        textTransform: "none",
-                                        fontWeight: 600,
-                                        fontSize: 11,
-                                        fontFamily: "monospace",
-                                        minHeight: 32,
-                                        py: 0,
-                                        px: 1.5,
-                                        color: "text.secondary",
-                                        "&.Mui-selected": { color: "text.primary" },
-                                      },
-                                      "& .MuiTabs-indicator": { bgcolor: "success.main", height: 2 },
-                                    }}
-                                  >
-                                    {test.results.map((r, ri) => (
-                                      <Tab
-                                        key={ri}
-                                        label={`Attempt ${ri + 1} (${r.status})`}
-                                        sx={{
-                                          color: r.status === "passed" ? "#3fb950 !important"
-                                            : r.status === "failed" ? "#f85149 !important"
-                                            : undefined,
-                                        }}
-                                      />
-                                    ))}
-                                  </Tabs>
-                                </Box>
-                              )}
-                              {/* Steps tree */}
-                              <Box sx={{ pb: 1.5 }}>
-                                {beforeHooks.map((hook, hi) => (
-                                  <StepRow key={`bh-${hi}`} step={hook} depth={0} />
-                                ))}
-                                {testSteps.map((step, stepi) => (
-                                  <StepRow key={`ts-${stepi}`} step={step} depth={0} />
-                                ))}
-                                {afterHooks.map((hook, hi) => (
-                                  <StepRow key={`ah-${hi}`} step={hook} depth={0} />
-                                ))}
-                              </Box>
-                              {/* Test-level error */}
-                              {resultError && (
-                                <Box sx={{ mx: 3, mb: 1.5, bgcolor: "rgba(248,81,73,0.08)", border: 1, borderColor: "rgba(248,81,73,0.3)", borderRadius: 1, p: 2 }}>
-                                  <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 12, color: "#f85149", whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
-                                    {resultError.message}
-                                  </Typography>
-                                  {resultError.stack && (
-                                    <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 11, color: "text.disabled", whiteSpace: "pre-wrap", wordBreak: "break-all", mt: 1 }}>
-                                      {resultError.stack}
-                                    </Typography>
-                                  )}
-                                </Box>
-                              )}
-                            </Box>
-                          );
-                        }),
-                      )}
-                    </Box>
+                    <SuiteRow key={si} suite={suite} suiteIndex={si} />
                   ))}
                   {event.report.screenshots.length > 0 && (
                     <Box sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider" }}>
@@ -1120,6 +1198,7 @@ export default function EventDetail() {
                     </Box>
                   )}
                 </Box>
+                </Collapse>
               </Paper>
             )}
 

@@ -1,4 +1,7 @@
 import * as readline from "readline";
+import * as fs from "fs";
+import * as path from "path";
+import { execSync } from "child_process";
 import chalk from "chalk";
 import { loadConfig } from "../config";
 import { loadShiprConfig, loadChecks } from "../helpers/configLoader";
@@ -10,6 +13,8 @@ interface ServerCheck {
   environment: string;
   scheduleInterval: number | null;
   tags: string[];
+  suite: string | null;
+  executionMode: string;
   previousRunStatus: string | null;
 }
 
@@ -22,10 +27,23 @@ interface DiffEntry {
   changes?: string[];
 }
 
+const TARBALL_EXCLUDE = [
+  "node_modules",
+  ".git",
+  ".auth",
+  "*.tar.gz",
+  ".env",
+  "playwright-output",
+  "reports",
+  "dist",
+  ".shipr",
+];
+
 export async function deployCommand(options: {
   preview?: boolean;
   force?: boolean;
   config?: string;
+  upload?: boolean;
 }): Promise<void> {
   const creds = loadConfig();
   if (!creds) {
@@ -62,13 +80,15 @@ export async function deployCommand(options: {
     );
 
     for (const entry of diff) {
+      const mode = entry.local.executionMode === "project"
+        ? `suite: ${entry.local.suite}`
+        : `schedule: ${formatSchedule(entry.local.scheduleInterval)}`;
+
       if (entry.action === "create") {
         console.log(
           chalk.green("  + ") +
             pad(entry.local.name, 30) +
-            chalk.dim(
-              `(new, schedule: ${formatSchedule(entry.local.scheduleInterval)}, env: ${entry.local.environment})`
-            )
+            chalk.dim(`(new, ${mode}, env: ${entry.local.environment})`)
         );
       } else if (entry.action === "update") {
         console.log(
@@ -105,57 +125,160 @@ export async function deployCommand(options: {
 
     // 5. Preview mode — stop here
     if (options.preview) {
+      if (options.upload) {
+        const tarballSize = estimateTarballSize(configDir);
+        console.log(chalk.dim(`\nProject upload: ~${tarballSize} (estimated)`));
+      }
       console.log(chalk.dim("\n--preview mode, no changes made."));
       return;
     }
 
-    // 6. Nothing to do
-    if (creates.length === 0 && updates.length === 0) {
+    // 6. Nothing to do (unless upload is requested)
+    if (creates.length === 0 && updates.length === 0 && !options.upload) {
       console.log(chalk.green("\nAll checks up to date."));
       return;
     }
 
     // 7. Confirm
     if (!options.force) {
-      const answer = await prompt("\nDeploy? (y/N) ");
+      const uploadNote = options.upload ? " + upload project" : "";
+      const answer = await prompt(`\nDeploy${uploadNote}? (y/N) `);
       if (answer.toLowerCase() !== "y") {
         console.log(chalk.dim("Cancelled."));
         return;
       }
     }
 
-    // 8. Execute
-    spinner = ora("Deploying...").start();
-    let created = 0;
-    let updated = 0;
+    // 8. Execute check deploys
+    if (creates.length > 0 || updates.length > 0) {
+      spinner = ora("Deploying checks...").start();
+      let created = 0;
+      let updated = 0;
 
-    for (const entry of creates) {
-      await createCheck(creds.serverUrl, creds.apiKey, entry.local);
-      created++;
-      spinner.text = `Deploying... (${created + updated}/${creates.length + updates.length})`;
-    }
+      for (const entry of creates) {
+        await createCheck(creds.serverUrl, creds.apiKey, entry.local);
+        created++;
+        spinner.text = `Deploying checks... (${created + updated}/${creates.length + updates.length})`;
+      }
 
-    for (const entry of updates) {
-      await updateCheck(
-        creds.serverUrl,
-        creds.apiKey,
-        entry.remote!.hashId,
-        entry.local
+      for (const entry of updates) {
+        await updateCheck(
+          creds.serverUrl,
+          creds.apiKey,
+          entry.remote!.hashId,
+          entry.local
+        );
+        updated++;
+        spinner.text = `Deploying checks... (${created + updated}/${creates.length + updates.length})`;
+      }
+
+      spinner.succeed(
+        chalk.green(
+          `Deployed ${created + updated} check(s): ${created} created, ${updated} updated.`
+        )
       );
-      updated++;
-      spinner.text = `Deploying... (${created + updated}/${creates.length + updates.length})`;
     }
 
-    spinner.succeed(
-      chalk.green(
-        `Deployed ${created + updated} check(s): ${created} created, ${updated} updated.`
-      )
-    );
+    // 9. Upload project tarball
+    if (options.upload) {
+      spinner = ora("Creating project tarball...").start();
+
+      const tarballPath = createTarball(configDir);
+      const stats = fs.statSync(tarballPath);
+      const sizeMB = (stats.size / (1024 * 1024)).toFixed(1);
+      spinner.text = `Uploading project (${sizeMB} MB)...`;
+
+      await uploadProject(creds.serverUrl, creds.apiKey, tarballPath);
+      fs.unlinkSync(tarballPath); // Clean up temp tarball
+
+      spinner.succeed(chalk.green(`Project uploaded (${sizeMB} MB)`));
+    }
   } catch (err) {
     spinner.fail(
       chalk.red(`Error: ${err instanceof Error ? err.message : err}`)
     );
     process.exit(1);
+  }
+}
+
+// ── Tarball helpers ─────────────────────────────────────────────────────
+
+function createTarball(projectDir: string): string {
+  const tarballPath = path.join(projectDir, ".shipr-upload.tar.gz");
+
+  const excludeFlags = TARBALL_EXCLUDE.map((e) => `--exclude='${e}'`).join(" ");
+
+  // Also respect .gitignore if git is available
+  let files: string;
+  try {
+    // Use git ls-files to get tracked files (respects .gitignore)
+    files = execSync("git ls-files --cached --others --exclude-standard", {
+      cwd: projectDir,
+      encoding: "utf-8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+
+    // Filter out excluded patterns
+    const filteredFiles = files
+      .split("\n")
+      .filter((f) => {
+        return !TARBALL_EXCLUDE.some((exc) => {
+          if (exc.startsWith("*")) return f.endsWith(exc.slice(1));
+          return f.startsWith(exc + "/") || f === exc;
+        });
+      })
+      .join("\n");
+
+    // Create tarball from the filtered file list
+    execSync(`echo "${filteredFiles}" | tar -czf "${tarballPath}" -T -`, {
+      cwd: projectDir,
+      stdio: ["ignore", "ignore", "ignore"],
+    });
+  } catch {
+    // Fallback: use tar directly with excludes
+    execSync(`tar -czf "${tarballPath}" ${excludeFlags} .`, {
+      cwd: projectDir,
+      stdio: ["ignore", "ignore", "ignore"],
+    });
+  }
+
+  return tarballPath;
+}
+
+function estimateTarballSize(projectDir: string): string {
+  try {
+    const output = execSync(
+      "git ls-files --cached --others --exclude-standard | xargs du -sh 2>/dev/null | tail -1",
+      { cwd: projectDir, encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }
+    ).trim();
+    return output.split("\t")[0] || "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+async function uploadProject(
+  serverUrl: string,
+  apiKey: string,
+  tarballPath: string
+): Promise<void> {
+  const fileBuffer = fs.readFileSync(tarballPath);
+  const blob = new Blob([fileBuffer], { type: "application/gzip" });
+
+  const formData = new FormData();
+  formData.append("project", blob, "project.tar.gz");
+
+  const res = await fetch(`${serverUrl}/api/project/upload`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: formData,
+  });
+
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Failed to upload project: ${body}`);
   }
 }
 
@@ -179,26 +302,35 @@ async function createCheck(
   apiKey: string,
   check: ResolvedCheck
 ): Promise<void> {
+  const body: Record<string, unknown> = {
+    name: check.name,
+    environment: check.environment,
+    scheduleInterval: check.scheduleInterval,
+    tags: check.tags,
+    alertPolicy: check.alertPolicy,
+    alertChannelIds: check.alertChannelIds,
+    degradationThresholds: check.degradationThresholds,
+    executionMode: check.executionMode,
+  };
+
+  if (check.executionMode === "project") {
+    body.suite = check.suite;
+    body.script = "";
+  } else {
+    body.script = check.scriptContent;
+  }
+
   const res = await fetch(`${serverUrl}/api/checks`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      name: check.name,
-      script: check.scriptContent,
-      environment: check.environment,
-      scheduleInterval: check.scheduleInterval,
-      tags: check.tags,
-      alertPolicy: check.alertPolicy,
-      alertChannelIds: check.alertChannelIds,
-      degradationThresholds: check.degradationThresholds,
-    }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Failed to create check "${check.name}": ${body}`);
+    const errBody = await res.text();
+    throw new Error(`Failed to create check "${check.name}": ${errBody}`);
   }
 }
 
@@ -208,26 +340,35 @@ async function updateCheck(
   hashId: string,
   check: ResolvedCheck
 ): Promise<void> {
+  const body: Record<string, unknown> = {
+    name: check.name,
+    environment: check.environment,
+    scheduleInterval: check.scheduleInterval,
+    tags: check.tags,
+    alertPolicy: check.alertPolicy,
+    alertChannelIds: check.alertChannelIds,
+    degradationThresholds: check.degradationThresholds,
+    executionMode: check.executionMode,
+  };
+
+  if (check.executionMode === "project") {
+    body.suite = check.suite;
+    body.script = "";
+  } else {
+    body.script = check.scriptContent;
+  }
+
   const res = await fetch(`${serverUrl}/api/checks/${hashId}`, {
     method: "PUT",
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      name: check.name,
-      script: check.scriptContent,
-      environment: check.environment,
-      scheduleInterval: check.scheduleInterval,
-      tags: check.tags,
-      alertPolicy: check.alertPolicy,
-      alertChannelIds: check.alertChannelIds,
-      degradationThresholds: check.degradationThresholds,
-    }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Failed to update check "${check.name}": ${body}`);
+    const errBody = await res.text();
+    throw new Error(`Failed to update check "${check.name}": ${errBody}`);
   }
 }
 
@@ -258,15 +399,22 @@ function computeDiff(
     if (JSON.stringify(localTags) !== JSON.stringify(remoteTags)) {
       changes.push("tags changed");
     }
-    // We always consider the script potentially changed since we can't
-    // compare script content from the list endpoint — mark as update
-    // if any other field changed. If only script might have changed,
-    // we still flag it since we can't know for sure.
-    changes.push("script synced");
+    // Suite comparison
+    if (l.executionMode === "project" && l.suite !== remote.suite) {
+      changes.push(`suite: ${remote.suite || "none"} → ${l.suite}`);
+    }
+    // Execution mode change
+    if (l.executionMode !== (remote.executionMode || "script")) {
+      changes.push(`mode: ${remote.executionMode || "script"} → ${l.executionMode}`);
+    }
 
-    if (changes.length === 1 && changes[0] === "script synced") {
-      // Only "script synced" — treat as update to ensure script is current
-      return { action: "update" as const, local: l, remote, changes: ["script synced"] };
+    if (l.executionMode === "script") {
+      // For script checks, always sync script content
+      changes.push("script synced");
+    }
+
+    if (changes.length === 0) {
+      return { action: "unchanged" as const, local: l, remote };
     }
 
     return { action: "update" as const, local: l, remote, changes };

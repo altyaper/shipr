@@ -16,8 +16,8 @@ interface JobResponse {
 const POLL_INTERVAL_MS = 2000;
 
 export async function runCommand(
-  scriptPath: string,
-  options: { environment: string; env?: string[]; check?: string }
+  scriptPath: string | undefined,
+  options: { environment: string; env?: string[]; check?: string; suite?: string }
 ): Promise<void> {
   const config = loadConfig();
   if (!config) {
@@ -27,43 +27,78 @@ export async function runCommand(
     process.exit(1);
   }
 
-  // Read the script file
+  // Parse env vars from KEY=VALUE pairs
+  const envVars: Record<string, string> = {};
+  if (options.env) {
+    for (const pair of options.env) {
+      const eqIdx = pair.indexOf("=");
+      if (eqIdx === -1) {
+        console.error(chalk.red(`Invalid env var format: "${pair}". Use KEY=VALUE.`));
+        process.exit(1);
+      }
+      envVars[pair.slice(0, eqIdx)] = pair.slice(eqIdx + 1);
+    }
+  }
+
+  const ora = (await import("ora")).default;
+
+  // Determine mode: suite-based or script-based
+  if (options.suite) {
+    await runProjectCheck(config, options.suite, options.environment, envVars, options.check, ora);
+  } else if (scriptPath) {
+    await runScriptCheck(config, scriptPath, options.environment, envVars, options.check, ora);
+  } else {
+    console.error(chalk.red("Provide a <script> path or use --suite <name>."));
+    process.exit(1);
+  }
+}
+
+async function runScriptCheck(
+  config: { apiKey: string; serverUrl: string },
+  scriptPath: string,
+  environment: string,
+  envVars: Record<string, string>,
+  checkHashId: string | undefined,
+  ora: any
+): Promise<void> {
   if (!fs.existsSync(scriptPath)) {
     console.error(chalk.red(`File not found: ${scriptPath}`));
     process.exit(1);
   }
   const script = fs.readFileSync(scriptPath, "utf-8");
 
-  const ora = (await import("ora")).default;
+  const body: Record<string, unknown> = { script, environment };
+  if (Object.keys(envVars).length > 0) body.envVars = envVars;
+  if (checkHashId) body.checkHashId = checkHashId;
+
   const spinner = ora("Submitting check...").start();
+  await submitAndPoll(config, "/api/run-check", body, spinner);
+}
 
+async function runProjectCheck(
+  config: { apiKey: string; serverUrl: string },
+  suite: string,
+  environment: string,
+  envVars: Record<string, string>,
+  checkHashId: string | undefined,
+  ora: any
+): Promise<void> {
+  const body: Record<string, unknown> = { suite, environment };
+  if (Object.keys(envVars).length > 0) body.envVars = envVars;
+  if (checkHashId) body.checkHashId = checkHashId;
+
+  const spinner = ora(`Submitting project check (suite: ${suite})...`).start();
+  await submitAndPoll(config, "/api/run-project", body, spinner);
+}
+
+async function submitAndPoll(
+  config: { apiKey: string; serverUrl: string },
+  endpoint: string,
+  body: Record<string, unknown>,
+  spinner: any
+): Promise<void> {
   try {
-    // Parse env vars from KEY=VALUE pairs
-    const envVars: Record<string, string> = {};
-    if (options.env) {
-      for (const pair of options.env) {
-        const eqIdx = pair.indexOf("=");
-        if (eqIdx === -1) {
-          spinner.fail(chalk.red(`Invalid env var format: "${pair}". Use KEY=VALUE.`));
-          process.exit(1);
-        }
-        envVars[pair.slice(0, eqIdx)] = pair.slice(eqIdx + 1);
-      }
-    }
-
-    // Submit the check
-    const body: Record<string, unknown> = {
-      script,
-      environment: options.environment,
-    };
-    if (Object.keys(envVars).length > 0) {
-      body.envVars = envVars;
-    }
-    if (options.check) {
-      body.checkHashId = options.check;
-    }
-
-    const submitRes = await fetch(`${config.serverUrl}/api/run-check`, {
+    const submitRes = await fetch(`${config.serverUrl}${endpoint}`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${config.apiKey}`,

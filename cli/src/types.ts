@@ -7,7 +7,8 @@ export interface ShiprConfig {
 
 export interface CheckDefinition {
   name: string;
-  script: string;
+  script?: string;
+  suite?: string;
   environment?: string;
   scheduleInterval?: number | null;
   tags?: string[];
@@ -29,6 +30,8 @@ export interface ResolvedCheck {
   environment: string;
   scheduleInterval: number | null;
   tags: string[];
+  suite?: string;
+  executionMode: "script" | "project";
   alertPolicy?: "global" | "custom";
   alertChannelIds?: string[];
   degradationThresholds?: CheckDefinition["degradationThresholds"];

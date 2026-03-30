@@ -13,6 +13,7 @@ import envVariablesRouter from "./routes/envVariables";
 import { heartbeatsRouter, pingRouter } from "./routes/heartbeats";
 import authRouter from "./routes/auth";
 import apiKeysRouter from "./routes/apiKeys";
+import projectsRouter from "./routes/projects";
 import { requireAuth } from "./middleware/auth";
 import { testConnection } from "./config/database";
 import { testRedisConnection } from "./config/redis";
@@ -21,7 +22,7 @@ import { createBullBoard } from "@bull-board/api";
 import { BullMQAdapter } from "@bull-board/api/bullMQAdapter";
 import { ExpressAdapter } from "@bull-board/express";
 // Side-effect import: starts the BullMQ worker
-import { playwrightQueue } from "./queue/jobQueue";
+import { playwrightQueue, projectQueue } from "./queue/jobQueue";
 import { startSchedulers, stopSchedulers } from "./services/scheduler";
 import { startHeartbeatMonitor, stopHeartbeatMonitor } from "./services/heartbeatMonitor";
 
@@ -53,11 +54,12 @@ app.use("/api", requireAuth, checksRouter);
 app.use("/api", requireAuth, alertChannelsRouter);
 app.use("/api", requireAuth, envVariablesRouter);
 app.use("/api", requireAuth, heartbeatsRouter);
+app.use("/api/project", requireAuth, projectsRouter);
 
 const serverAdapter = new ExpressAdapter();
 serverAdapter.setBasePath("/admin/queues");
 createBullBoard({
-  queues: [new BullMQAdapter(playwrightQueue)],
+  queues: [new BullMQAdapter(playwrightQueue), new BullMQAdapter(projectQueue)],
   serverAdapter,
 });
 app.use("/admin/queues", serverAdapter.getRouter());

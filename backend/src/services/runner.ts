@@ -76,7 +76,7 @@ function normalizeResultStatus(
  * titled suites, and maps each test result to a consistent status enum.
  * Preserves all retry attempts in the `results` array.
  */
-function transformPlaywrightReport(raw: any): { report: PlaywrightTestReport; retryCount: number } {
+export function transformPlaywrightReport(raw: any): { report: PlaywrightTestReport; retryCount: number } {
   const suites: PlaywrightTestReport["suites"] = [];
   let maxRetryCount = 0;
 

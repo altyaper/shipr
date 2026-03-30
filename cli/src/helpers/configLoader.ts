@@ -64,39 +64,68 @@ export async function loadChecks(
     const mod = await importTsFile(checkFilePath);
     const def: CheckDefinition = mod.default || mod;
 
-    if (!def.name || !def.script) {
+    if (!def.name) {
+      throw new Error(`Check file ${file} is missing required field: name`);
+    }
+    if (!def.script && !def.suite) {
       throw new Error(
-        `Check file ${file} is missing required fields: name and script`
+        `Check file ${file} must have either "script" or "suite"`
       );
     }
-
-    // Resolve script path relative to the check file
-    const scriptPath = path.resolve(path.dirname(checkFilePath), def.script);
-    if (!fs.existsSync(scriptPath)) {
+    if (def.script && def.suite) {
       throw new Error(
-        `Script file not found: ${scriptPath} (referenced by ${file})`
+        `Check file ${file} cannot have both "script" and "suite"`
       );
     }
-
-    const scriptContent = fs.readFileSync(scriptPath, "utf-8");
 
     // Merge tags: config defaults + check-level tags (deduplicated)
     const mergedTags = [...new Set([...config.tags, ...(def.tags || [])])];
 
-    resolved.push({
-      name: def.name,
-      scriptContent,
-      scriptPath,
-      environment: def.environment ?? config.environment,
-      scheduleInterval:
-        def.scheduleInterval !== undefined
-          ? def.scheduleInterval
-          : config.scheduleInterval,
-      tags: mergedTags,
-      alertPolicy: def.alertPolicy,
-      alertChannelIds: def.alertChannelIds,
-      degradationThresholds: def.degradationThresholds,
-    });
+    if (def.suite) {
+      // Project-based check — no script file to read
+      resolved.push({
+        name: def.name,
+        scriptContent: "",
+        scriptPath: "",
+        environment: def.environment ?? config.environment,
+        scheduleInterval:
+          def.scheduleInterval !== undefined
+            ? def.scheduleInterval
+            : config.scheduleInterval,
+        tags: mergedTags,
+        suite: def.suite,
+        executionMode: "project",
+        alertPolicy: def.alertPolicy,
+        alertChannelIds: def.alertChannelIds,
+        degradationThresholds: def.degradationThresholds,
+      });
+    } else {
+      // Script-based check — resolve and read script file
+      const scriptPath = path.resolve(path.dirname(checkFilePath), def.script!);
+      if (!fs.existsSync(scriptPath)) {
+        throw new Error(
+          `Script file not found: ${scriptPath} (referenced by ${file})`
+        );
+      }
+
+      const scriptContent = fs.readFileSync(scriptPath, "utf-8");
+
+      resolved.push({
+        name: def.name,
+        scriptContent,
+        scriptPath,
+        environment: def.environment ?? config.environment,
+        scheduleInterval:
+          def.scheduleInterval !== undefined
+            ? def.scheduleInterval
+            : config.scheduleInterval,
+        tags: mergedTags,
+        executionMode: "script",
+        alertPolicy: def.alertPolicy,
+        alertChannelIds: def.alertChannelIds,
+        degradationThresholds: def.degradationThresholds,
+      });
+    }
   }
 
   // Validate unique names

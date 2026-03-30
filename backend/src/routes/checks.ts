@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { createJob, getJob } from "../services/jobStore";
-import { addPlaywrightJob } from "../queue/jobQueue";
+import { addPlaywrightJob, addProjectJob } from "../queue/jobQueue";
 import { createCheck, updateCheck, updateCheckAlertChannels, bulkUpdateAlertChannel, deleteCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId, getCheckRuns, getCheckLoadingMetrics, getCheckErrorCounts, getCheckTestErrorGroups, getTestErrorGroupsByCheck, archiveTestErrorGroup, deleteTestErrorGroup } from "../services/checkRepository";
 import { sendTestEmail } from "../services/emailService";
 import { validateScript } from "../services/scriptValidator";
@@ -50,6 +50,45 @@ router.post("/run-check", async (req: Request, res: Response) => {
   createJob(job);
 
   await addPlaywrightJob(jobId, script, env, hashId, cliEnvVars);
+
+  res.status(201).json({ jobId });
+});
+
+// POST /api/run-project — run a check using an uploaded project tarball
+router.post("/run-project", async (req: Request, res: Response) => {
+  const { suite, environment, checkHashId, envVars } = req.body;
+
+  if (!suite || typeof suite !== "string") {
+    res.status(400).json({ error: "suite is required and must be a string" });
+    return;
+  }
+
+  const env = typeof environment === "string" ? environment : "production";
+  const hashId = typeof checkHashId === "string" ? checkHashId : undefined;
+  const cliEnvVars: Record<string, string> = {};
+  if (envVars && typeof envVars === "object" && !Array.isArray(envVars)) {
+    for (const [k, v] of Object.entries(envVars)) {
+      if (typeof v === "string") cliEnvVars[k] = v;
+    }
+  }
+
+  const jobId = uuidv4();
+  const now = new Date();
+
+  const job: Job = {
+    id: jobId,
+    script: `[project: suite=${suite}]`,
+    environment: env,
+    status: "queued",
+    logs: "",
+    checkHashId: hashId,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  createJob(job);
+
+  await addProjectJob(jobId, suite, env, req.user!.id, hashId, cliEnvVars);
 
   res.status(201).json({ jobId });
 });
@@ -135,21 +174,24 @@ router.get("/events/:hashId", async (req: Request, res: Response) => {
 
 // POST /api/checks — save a check
 router.post("/checks", async (req: Request, res: Response) => {
-  const { name, script, environment, scheduleInterval, alertPolicy, alertConfig, alertChannelIds, degradationThresholds, tags } = req.body as CreateCheckRequest;
+  const { name, script, suite, executionMode, environment, scheduleInterval, alertPolicy, alertConfig, alertChannelIds, degradationThresholds, tags } = req.body as CreateCheckRequest;
 
   if (!name || typeof name !== "string") {
     res.status(400).json({ error: "name is required and must be a string" });
     return;
   }
-  if (!script || typeof script !== "string") {
+
+  const mode = executionMode === "project" ? "project" : "script";
+  if (mode === "script" && (!script || typeof script !== "string")) {
     res.status(400).json({ error: "script is required and must be a string" });
     return;
   }
 
   const env = typeof environment === "string" ? environment : "production";
+  const scriptContent = script || "";
 
   try {
-    const check = await createCheck(name, script, env, scheduleInterval, alertPolicy, alertConfig, tags, alertChannelIds, degradationThresholds, req.user!.id);
+    const check = await createCheck(name, scriptContent, env, scheduleInterval, alertPolicy, alertConfig, tags, alertChannelIds, degradationThresholds, req.user!.id, suite, mode);
     res.status(201).json({ hashId: check.hashId, id: check.id });
   } catch (err) {
     console.error("[checks] Failed to save check:", err);
@@ -160,21 +202,24 @@ router.post("/checks", async (req: Request, res: Response) => {
 // PUT /api/checks/:hashId — update an existing check
 router.put("/checks/:hashId", async (req: Request, res: Response) => {
   const hashId = req.params.hashId as string;
-  const { name, script, environment, scheduleInterval, alertPolicy, alertConfig, alertChannelIds, degradationThresholds, tags } = req.body as CreateCheckRequest;
+  const { name, script, suite, executionMode, environment, scheduleInterval, alertPolicy, alertConfig, alertChannelIds, degradationThresholds, tags } = req.body as CreateCheckRequest;
 
   if (!name || typeof name !== "string") {
     res.status(400).json({ error: "name is required and must be a string" });
     return;
   }
-  if (!script || typeof script !== "string") {
+
+  const mode = executionMode === "project" ? "project" : "script";
+  if (mode === "script" && (!script || typeof script !== "string")) {
     res.status(400).json({ error: "script is required and must be a string" });
     return;
   }
 
   const env = typeof environment === "string" ? environment : "production";
+  const scriptContent = script || "";
 
   try {
-    const check = await updateCheck(hashId, name, script, env, scheduleInterval, alertPolicy, alertConfig, tags, alertChannelIds, degradationThresholds, req.user!.id);
+    const check = await updateCheck(hashId, name, scriptContent, env, scheduleInterval, alertPolicy, alertConfig, tags, alertChannelIds, degradationThresholds, req.user!.id, suite, mode);
     if (!check) {
       res.status(404).json({ error: "Check not found" });
       return;
@@ -269,6 +314,8 @@ router.get("/checks", async (req: Request, res: Response) => {
         scheduleInterval: c.scheduleInterval,
         alertChannelIds: c.alertChannelIds,
         degradationThresholds: c.degradationThresholds,
+        suite: c.suite,
+        executionMode: c.executionMode,
         tags: c.tags,
         createdAt: c.createdAt.toISOString(),
         updatedAt: c.updatedAt.toISOString(),
@@ -558,6 +605,8 @@ router.get("/checks/:hashId", async (req: Request, res: Response) => {
       alertConfig: check.alertConfig,
       alertChannelIds: check.alertChannelIds,
       degradationThresholds: check.degradationThresholds,
+      suite: check.suite,
+      executionMode: check.executionMode,
       tags: check.tags,
       createdAt: check.createdAt.toISOString(),
       updatedAt: check.updatedAt.toISOString(),

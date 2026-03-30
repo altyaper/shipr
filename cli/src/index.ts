@@ -26,8 +26,9 @@ program
 
 program
   .command("run")
-  .description("Run a Playwright check script")
-  .argument("<script>", "Path to a .spec.ts or .ts file")
+  .description("Run a Playwright check script or project suite")
+  .argument("[script]", "Path to a .spec.ts or .ts file")
+  .option("--suite <name>", "Run a project suite (e.g. enterprise, lite)")
   .option("--environment <name>", "Environment to run against", "production")
   .option(
     "-e, --env <KEY=VALUE...>",
@@ -70,6 +71,7 @@ program
   .option("-p, --preview", "Show what would change without deploying")
   .option("-f, --force", "Skip confirmation prompt")
   .option("--config <path>", "Path to shipr.config.ts")
+  .option("-u, --upload", "Upload project tarball for suite-based checks")
   .action(deployCommand);
 
 program.parse();

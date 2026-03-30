@@ -33,6 +33,8 @@ function modelToCheck(m: CheckModel): Check {
     alertConfig: m.alertConfig ?? null,
     alertChannelIds: m.alertChannelIds ?? [],
     degradationThresholds: m.degradationThresholds ?? null,
+    suite: m.suite ?? null,
+    executionMode: m.executionMode ?? "script",
     tags,
     lastScheduledAt: m.lastScheduledAt ? m.lastScheduledAt : null,
     createdAt: m.createdAt,
@@ -69,6 +71,8 @@ export async function createCheck(
   alertChannelIds?: string[],
   degradationThresholds?: DegradationThresholds | null,
   userId?: number,
+  suite?: string | null,
+  executionMode?: string,
 ): Promise<Check> {
   const hashId = generateHashId();
 
@@ -83,6 +87,8 @@ export async function createCheck(
     alertConfig: alertPolicy === "custom" ? (alertConfig ?? null) : null,
     alertChannelIds: alertChannelIds && alertChannelIds.length > 0 ? alertChannelIds : null,
     degradationThresholds: degradationThresholds ?? null,
+    suite: suite ?? null,
+    executionMode: executionMode ?? "script",
   });
 
   if (tags && tags.length > 0) {
@@ -124,6 +130,8 @@ export async function updateCheck(
   alertChannelIds?: string[],
   degradationThresholds?: DegradationThresholds | null,
   userId?: number,
+  suite?: string | null,
+  executionMode?: string,
 ): Promise<Check | null> {
   const where: Record<string, any> = { hashId };
   if (userId !== undefined) where.userId = userId;
@@ -138,6 +146,8 @@ export async function updateCheck(
   instance.alertConfig = alertPolicy === "custom" ? (alertConfig ?? null) : null;
   instance.alertChannelIds = alertChannelIds && alertChannelIds.length > 0 ? alertChannelIds : null;
   instance.degradationThresholds = degradationThresholds ?? null;
+  instance.suite = suite ?? null;
+  instance.executionMode = executionMode ?? "script";
   await instance.save();
 
   await syncCheckTags(instance.id, tags ?? []);

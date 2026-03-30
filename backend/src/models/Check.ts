@@ -14,6 +14,8 @@ export class Check extends Model {
   declare alertConfig: CheckAlertConfig | null;
   declare alertChannelIds: string[] | null;
   declare degradationThresholds: DegradationThresholds | null;
+  declare suite: string | null;
+  declare executionMode: string;
   declare lastScheduledAt: Date | null;
   declare createdAt: Date;
   declare updatedAt: Date;
@@ -84,6 +86,16 @@ export function initCheck(sequelize: Sequelize): typeof Check {
         allowNull: true,
         defaultValue: null,
         field: "degradation_thresholds",
+      },
+      suite: {
+        type: DataTypes.STRING(100),
+        allowNull: true,
+      },
+      executionMode: {
+        type: DataTypes.STRING(20),
+        allowNull: false,
+        defaultValue: "script",
+        field: "execution_mode",
       },
       lastScheduledAt: {
         type: DataTypes.DATE,

@@ -34,6 +34,7 @@ function modelToCheck(m: CheckModel): Check {
     alertChannelIds: m.alertChannelIds ?? [],
     degradationThresholds: m.degradationThresholds ?? null,
     suite: m.suite ?? null,
+    command: m.command ?? null,
     executionMode: m.executionMode ?? "script",
     tags,
     lastScheduledAt: m.lastScheduledAt ? m.lastScheduledAt : null,
@@ -73,6 +74,7 @@ export async function createCheck(
   userId?: number,
   suite?: string | null,
   executionMode?: string,
+  command?: string | null,
 ): Promise<Check> {
   const hashId = generateHashId();
 
@@ -88,6 +90,7 @@ export async function createCheck(
     alertChannelIds: alertChannelIds && alertChannelIds.length > 0 ? alertChannelIds : null,
     degradationThresholds: degradationThresholds ?? null,
     suite: suite ?? null,
+    command: command ?? null,
     executionMode: executionMode ?? "script",
   });
 
@@ -132,6 +135,7 @@ export async function updateCheck(
   userId?: number,
   suite?: string | null,
   executionMode?: string,
+  command?: string | null,
 ): Promise<Check | null> {
   const where: Record<string, any> = { hashId };
   if (userId !== undefined) where.userId = userId;
@@ -147,6 +151,7 @@ export async function updateCheck(
   instance.alertChannelIds = alertChannelIds && alertChannelIds.length > 0 ? alertChannelIds : null;
   instance.degradationThresholds = degradationThresholds ?? null;
   instance.suite = suite ?? null;
+  instance.command = command ?? null;
   instance.executionMode = executionMode ?? "script";
   await instance.save();
 

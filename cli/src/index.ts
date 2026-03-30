@@ -29,6 +29,7 @@ program
   .description("Run a Playwright check script or project suite")
   .argument("[script]", "Path to a .spec.ts or .ts file")
   .option("--suite <name>", "Run a project suite (e.g. enterprise, lite)")
+  .option("--command <cmd>", "Custom test command (default: npx playwright test)")
   .option("--environment <name>", "Environment to run against", "production")
   .option(
     "-e, --env <KEY=VALUE...>",

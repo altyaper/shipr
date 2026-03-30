@@ -22,6 +22,7 @@ export async function runCommand(
     env?: string[];
     check?: string;
     suite?: string;
+    command?: string;
     verbose?: boolean;
   }
 ): Promise<void> {
@@ -51,7 +52,7 @@ export async function runCommand(
 
   // Determine mode: suite-based or script-based
   if (options.suite) {
-    await runProjectCheck(config, options.suite, options.environment, envVars, options.check, ora, verbose);
+    await runProjectCheck(config, options.suite, options.environment, envVars, options.check, ora, verbose, options.command);
   } else if (scriptPath) {
     await runScriptCheck(config, scriptPath, options.environment, envVars, options.check, ora, verbose);
   } else {
@@ -90,9 +91,11 @@ async function runProjectCheck(
   envVars: Record<string, string>,
   checkHashId: string | undefined,
   ora: any,
-  verbose: boolean
+  verbose: boolean,
+  command?: string
 ): Promise<void> {
   const body: Record<string, unknown> = { suite, environment };
+  if (command) body.command = command;
   if (Object.keys(envVars).length > 0) body.envVars = envVars;
   if (checkHashId) body.checkHashId = checkHashId;
 

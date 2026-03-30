@@ -53,6 +53,7 @@ export interface Check {
   alertChannelIds: string[];
   degradationThresholds: DegradationThresholds | null;
   suite: string | null;
+  command: string | null;
   executionMode: string;
   tags: string[];
   lastScheduledAt: Date | null;
@@ -64,6 +65,7 @@ export interface CreateCheckRequest {
   name: string;
   script?: string;
   suite?: string;
+  command?: string;
   executionMode?: "script" | "project";
   environment?: string;
   scheduleInterval?: number | null;

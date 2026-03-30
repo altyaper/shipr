@@ -56,7 +56,7 @@ router.post("/run-check", async (req: Request, res: Response) => {
 
 // POST /api/run-project — run a check using an uploaded project tarball
 router.post("/run-project", async (req: Request, res: Response) => {
-  const { suite, environment, checkHashId, envVars } = req.body;
+  const { suite, command, environment, checkHashId, envVars } = req.body;
 
   if (!suite || typeof suite !== "string") {
     res.status(400).json({ error: "suite is required and must be a string" });
@@ -65,6 +65,7 @@ router.post("/run-project", async (req: Request, res: Response) => {
 
   const env = typeof environment === "string" ? environment : "production";
   const hashId = typeof checkHashId === "string" ? checkHashId : undefined;
+  const cmd = typeof command === "string" ? command : undefined;
   const cliEnvVars: Record<string, string> = {};
   if (envVars && typeof envVars === "object" && !Array.isArray(envVars)) {
     for (const [k, v] of Object.entries(envVars)) {
@@ -88,7 +89,7 @@ router.post("/run-project", async (req: Request, res: Response) => {
 
   createJob(job);
 
-  await addProjectJob(jobId, suite, env, req.user!.id, hashId, cliEnvVars);
+  await addProjectJob(jobId, suite, env, req.user!.id, hashId, cliEnvVars, cmd);
 
   res.status(201).json({ jobId });
 });
@@ -174,7 +175,7 @@ router.get("/events/:hashId", async (req: Request, res: Response) => {
 
 // POST /api/checks — save a check
 router.post("/checks", async (req: Request, res: Response) => {
-  const { name, script, suite, executionMode, environment, scheduleInterval, alertPolicy, alertConfig, alertChannelIds, degradationThresholds, tags } = req.body as CreateCheckRequest;
+  const { name, script, suite, command, executionMode, environment, scheduleInterval, alertPolicy, alertConfig, alertChannelIds, degradationThresholds, tags } = req.body as CreateCheckRequest;
 
   if (!name || typeof name !== "string") {
     res.status(400).json({ error: "name is required and must be a string" });
@@ -191,7 +192,7 @@ router.post("/checks", async (req: Request, res: Response) => {
   const scriptContent = script || "";
 
   try {
-    const check = await createCheck(name, scriptContent, env, scheduleInterval, alertPolicy, alertConfig, tags, alertChannelIds, degradationThresholds, req.user!.id, suite, mode);
+    const check = await createCheck(name, scriptContent, env, scheduleInterval, alertPolicy, alertConfig, tags, alertChannelIds, degradationThresholds, req.user!.id, suite, mode, command);
     res.status(201).json({ hashId: check.hashId, id: check.id });
   } catch (err) {
     console.error("[checks] Failed to save check:", err);
@@ -202,7 +203,7 @@ router.post("/checks", async (req: Request, res: Response) => {
 // PUT /api/checks/:hashId — update an existing check
 router.put("/checks/:hashId", async (req: Request, res: Response) => {
   const hashId = req.params.hashId as string;
-  const { name, script, suite, executionMode, environment, scheduleInterval, alertPolicy, alertConfig, alertChannelIds, degradationThresholds, tags } = req.body as CreateCheckRequest;
+  const { name, script, suite, command, executionMode, environment, scheduleInterval, alertPolicy, alertConfig, alertChannelIds, degradationThresholds, tags } = req.body as CreateCheckRequest;
 
   if (!name || typeof name !== "string") {
     res.status(400).json({ error: "name is required and must be a string" });
@@ -219,7 +220,7 @@ router.put("/checks/:hashId", async (req: Request, res: Response) => {
   const scriptContent = script || "";
 
   try {
-    const check = await updateCheck(hashId, name, scriptContent, env, scheduleInterval, alertPolicy, alertConfig, tags, alertChannelIds, degradationThresholds, req.user!.id, suite, mode);
+    const check = await updateCheck(hashId, name, scriptContent, env, scheduleInterval, alertPolicy, alertConfig, tags, alertChannelIds, degradationThresholds, req.user!.id, suite, mode, command);
     if (!check) {
       res.status(404).json({ error: "Check not found" });
       return;

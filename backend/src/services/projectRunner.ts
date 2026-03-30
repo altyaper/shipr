@@ -39,6 +39,7 @@ export function executeProjectJobAsync(
   userId: number,
   checkHashId?: string,
   cliEnvVars?: Record<string, string>,
+  command?: string,
 ): Promise<void> {
   return new Promise(async (resolve, reject) => {
     const initialLogs = `[Shipr] Starting project check: suite="${suite}", env="${environment}"...\n`;
@@ -113,7 +114,7 @@ export function executeProjectJobAsync(
         DOCKER_IMAGE,
         "sh",
         "-c",
-        "npm install --ignore-scripts 2>&1 && npx playwright test --reporter=list,json",
+        `npm install --ignore-scripts 2>&1 && ${command || "npx playwright test --reporter=list,json"}`,
       ],
       {
         stdio: ["ignore", "pipe", "pipe"],

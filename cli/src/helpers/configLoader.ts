@@ -94,6 +94,7 @@ export async function loadChecks(
             : config.scheduleInterval,
         tags: mergedTags,
         suite: def.suite,
+        command: def.command,
         executionMode: "project",
         alertPolicy: def.alertPolicy,
         alertChannelIds: def.alertChannelIds,

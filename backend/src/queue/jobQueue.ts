@@ -29,8 +29,8 @@ export const playwrightWorker = new Worker(
 export const projectWorker = new Worker(
   PROJECT_QUEUE_NAME,
   async (job) => {
-    const { jobId, suite, environment, userId, checkHashId, cliEnvVars } = job.data;
-    await executeProjectJobAsync(jobId, suite, environment, userId, checkHashId, cliEnvVars);
+    const { jobId, suite, environment, userId, checkHashId, cliEnvVars, command } = job.data;
+    await executeProjectJobAsync(jobId, suite, environment, userId, checkHashId, cliEnvVars, command);
   },
   {
     connection: redisConfig,
@@ -75,10 +75,11 @@ export async function addProjectJob(
   userId: number,
   checkHashId?: string,
   cliEnvVars?: Record<string, string>,
+  command?: string,
 ): Promise<void> {
   await projectQueue.add(
     "run-project",
-    { jobId, suite, environment, userId, checkHashId, cliEnvVars },
+    { jobId, suite, environment, userId, checkHashId, cliEnvVars, command },
     { attempts: 1, removeOnComplete: 100, removeOnFail: 100 },
   );
 }

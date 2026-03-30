@@ -315,6 +315,7 @@ async function createCheck(
 
   if (check.executionMode === "project") {
     body.suite = check.suite;
+    if (check.command) body.command = check.command;
     body.script = "";
   } else {
     body.script = check.scriptContent;
@@ -353,6 +354,7 @@ async function updateCheck(
 
   if (check.executionMode === "project") {
     body.suite = check.suite;
+    if (check.command) body.command = check.command;
     body.script = "";
   } else {
     body.script = check.scriptContent;

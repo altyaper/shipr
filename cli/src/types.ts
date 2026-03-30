@@ -9,6 +9,7 @@ export interface CheckDefinition {
   name: string;
   script?: string;
   suite?: string;
+  command?: string;
   environment?: string;
   scheduleInterval?: number | null;
   tags?: string[];
@@ -31,6 +32,7 @@ export interface ResolvedCheck {
   scheduleInterval: number | null;
   tags: string[];
   suite?: string;
+  command?: string;
   executionMode: "script" | "project";
   alertPolicy?: "global" | "custom";
   alertChannelIds?: string[];

@@ -37,8 +37,17 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
 import AddIcon from "@mui/icons-material/Add";
 import PlaylistAddCheckIcon from "@mui/icons-material/PlaylistAddCheck";
+import FolderIcon from "@mui/icons-material/Folder";
+import FolderOpenIcon from "@mui/icons-material/FolderOpen";
+import DriveFileMoveIcon from "@mui/icons-material/DriveFileMove";
+import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutline";
+import CreateNewFolderIcon from "@mui/icons-material/CreateNewFolder";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { listChecks, deleteCheck, getCheck, runCheck, getJobStatus, saveCheck, type CheckSummary, type CheckRun } from "../services/api";
+import { listChecks, deleteCheck, getCheck, runCheck, getJobStatus, saveCheck, listCheckGroups, createCheckGroup, deleteCheckGroup, moveCheckToGroup, type CheckSummary, type CheckRun, type CheckGroup } from "../services/api";
+import List from "@mui/material/List";
+import ListItem from "@mui/material/ListItem";
+import ListItemButton from "@mui/material/ListItemButton";
+import Divider from "@mui/material/Divider";
 import RunHistoryChart from "../components/RunHistoryChart";
 import { timeAgo } from "../utils/dateUtils";
 
@@ -96,6 +105,44 @@ export default function ChecksList() {
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
   const [menuCheckId, setMenuCheckId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CheckSummary | null>(null);
+  const [groupDialogCheckId, setGroupDialogCheckId] = useState<string | null>(null);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const [newGroupName, setNewGroupName] = useState("");
+  const [deleteGroupTarget, setDeleteGroupTarget] = useState<CheckGroup | null>(null);
+
+  const { data: checkGroups } = useQuery({
+    queryKey: ["checkGroups"],
+    queryFn: listCheckGroups,
+  });
+
+  const moveToGroupMutation = useMutation({
+    mutationFn: ({ checkHashId, groupHashId }: { checkHashId: string; groupHashId: string | null }) =>
+      moveCheckToGroup(checkHashId, groupHashId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["checks"] });
+      setGroupDialogCheckId(null);
+    },
+  });
+
+  const createGroupMutation = useMutation({
+    mutationFn: (name: string) => createCheckGroup(name),
+    onSuccess: (group) => {
+      queryClient.invalidateQueries({ queryKey: ["checkGroups"] });
+      setNewGroupName("");
+      if (groupDialogCheckId) {
+        moveToGroupMutation.mutate({ checkHashId: groupDialogCheckId, groupHashId: group.hashId });
+      }
+    },
+  });
+
+  const deleteGroupMutation = useMutation({
+    mutationFn: (hashId: string) => deleteCheckGroup(hashId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["checkGroups"] });
+      queryClient.invalidateQueries({ queryKey: ["checks"] });
+      setDeleteGroupTarget(null);
+    },
+  });
 
   const deleteMutation = useMutation({
     mutationFn: (hashId: string) => deleteCheck(hashId),
@@ -311,7 +358,126 @@ export default function ChecksList() {
           </Box>
         )}
 
-        {filteredChecks.length > 0 && (
+        {filteredChecks.length > 0 && (() => {
+          const groupsByHashId = new Map<string, CheckGroup>();
+          for (const g of checkGroups ?? []) groupsByHashId.set(g.hashId, g);
+
+          const ungroupedChecks = filteredChecks.filter((c) => c.groupHashId == null);
+          const groupedChecksMap = new Map<string, CheckSummary[]>();
+          for (const c of filteredChecks) {
+            if (c.groupHashId != null) {
+              if (!groupedChecksMap.has(c.groupHashId)) groupedChecksMap.set(c.groupHashId, []);
+              groupedChecksMap.get(c.groupHashId)!.push(c);
+            }
+          }
+
+          // Groups that have matching filtered checks
+          const activeGroups = (checkGroups ?? []).filter((g) => groupedChecksMap.has(g.hashId));
+
+          const renderCheckRow = (check: CheckSummary, indented = false) => (
+            <TableRow
+              key={check.hashId}
+              hover
+              onClick={() => { window.location.href = `/app/checks/${check.hashId}`; }}
+              sx={{ cursor: "pointer", "&:last-child td": { borderBottom: 0 } }}
+            >
+              <TableCell>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, pl: indented ? 4 : 0 }}>
+                  {runningChecks.has(check.hashId) ? (
+                    <CircularProgress size={18} thickness={5} sx={{ color: "warning.main", flexShrink: 0 }} />
+                  ) : check.previousRunStatus === "healthy" || check.previousRunStatus === "completed" ? (
+                    <CheckCircleIcon sx={{ fontSize: 18, color: "success.main", flexShrink: 0 }} />
+                  ) : check.previousRunStatus === "degraded" ? (
+                    <WarningAmberIcon sx={{ fontSize: 18, color: "#d29922", flexShrink: 0 }} />
+                  ) : check.previousRunStatus === "failed" ? (
+                    <CancelIcon sx={{ fontSize: 18, color: "error.main", flexShrink: 0 }} />
+                  ) : (
+                    <Box sx={{ width: 18, height: 18, flexShrink: 0 }} />
+                  )}
+                  <Box>
+                    <Typography variant="body2" sx={{ fontWeight: 500 }}>{check.name}</Typography>
+                    {(() => {
+                      const lastRun = check.recentRuns.length > 0 ? check.recentRuns[check.recentRuns.length - 1].createdAt : null;
+                      return lastRun ? (
+                        <Typography variant="caption" sx={{ color: "text.disabled", lineHeight: 1 }}>Ran {timeAgo(lastRun)}</Typography>
+                      ) : (
+                        <Typography variant="caption" sx={{ color: "text.disabled", lineHeight: 1 }}>Never run</Typography>
+                      );
+                    })()}
+                  </Box>
+                </Box>
+              </TableCell>
+              <TableCell><RunHistoryChart runs={check.recentRuns} /></TableCell>
+              <TableCell>
+                {(() => {
+                  const rate = successRate(getRunsInWindow(check.recentRuns, MS_24H));
+                  return rate != null ? (
+                    <Typography variant="body2" sx={{ fontWeight: 600, fontFamily: "monospace", fontSize: 13, color: rateColor(rate) }}>{rate}%</Typography>
+                  ) : (
+                    <Typography variant="caption" sx={{ color: "text.disabled" }}>{"\u2014"}</Typography>
+                  );
+                })()}
+              </TableCell>
+              <TableCell>
+                {(() => {
+                  const rate = successRate(getRunsInWindow(check.recentRuns, MS_7D));
+                  return rate != null ? (
+                    <Typography variant="body2" sx={{ fontWeight: 600, fontFamily: "monospace", fontSize: 13, color: rateColor(rate) }}>{rate}%</Typography>
+                  ) : (
+                    <Typography variant="caption" sx={{ color: "text.disabled" }}>{"\u2014"}</Typography>
+                  );
+                })()}
+              </TableCell>
+              <TableCell>
+                {(() => {
+                  const avg = avgDuration(getRunsInWindow(check.recentRuns, MS_24H));
+                  return avg != null ? (
+                    <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 13, color: "text.secondary" }}>{formatAvgDuration(avg)}</Typography>
+                  ) : (
+                    <Typography variant="caption" sx={{ color: "text.disabled" }}>{"\u2014"}</Typography>
+                  );
+                })()}
+              </TableCell>
+              <TableCell>
+                <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
+                  {check.tags.map((tag) => (
+                    <Chip
+                      key={tag}
+                      label={tag}
+                      size="small"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setTagFilter((prev) => prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]);
+                      }}
+                      sx={{
+                        height: 20, fontSize: 11,
+                        bgcolor: tagFilter.includes(tag) ? "success.main" : "#1a3a2a",
+                        color: tagFilter.includes(tag) ? "#fff" : "#3fb950",
+                        cursor: "pointer",
+                        "&:hover": { bgcolor: tagFilter.includes(tag) ? "success.dark" : "#224433" },
+                      }}
+                    />
+                  ))}
+                </Box>
+              </TableCell>
+              <TableCell>
+                <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 13, color: "text.secondary" }}>
+                  {formatFrequency(check.scheduleInterval)}
+                </Typography>
+              </TableCell>
+              <TableCell sx={{ px: 0.5 }}>
+                <IconButton
+                  size="small"
+                  onClick={(e) => { e.stopPropagation(); setMenuAnchor(e.currentTarget); setMenuCheckId(check.hashId); }}
+                  sx={{ color: "text.secondary", "&:hover": { color: "text.primary" } }}
+                >
+                  <MoreVertIcon fontSize="small" />
+                </IconButton>
+              </TableCell>
+            </TableRow>
+          );
+
+          return (
           <TableContainer component={Paper} elevation={0} sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider" }}>
             <Table size="small">
               <TableHead>
@@ -327,133 +493,61 @@ export default function ChecksList() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {filteredChecks.map((check) => (
-                  <TableRow
-                    key={check.hashId}
-                    hover
-                    onClick={() => { window.location.href = `/app/checks/${check.hashId}`; }}
-                    sx={{ cursor: "pointer", "&:last-child td": { borderBottom: 0 } }}
-                  >
-                    <TableCell>
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        {runningChecks.has(check.hashId) ? (
-                          <CircularProgress size={18} thickness={5} sx={{ color: "warning.main", flexShrink: 0 }} />
-                        ) : check.previousRunStatus === "healthy" || check.previousRunStatus === "completed" ? (
-                          <CheckCircleIcon sx={{ fontSize: 18, color: "success.main", flexShrink: 0 }} />
-                        ) : check.previousRunStatus === "degraded" ? (
-                          <WarningAmberIcon sx={{ fontSize: 18, color: "#d29922", flexShrink: 0 }} />
-                        ) : check.previousRunStatus === "failed" ? (
-                          <CancelIcon sx={{ fontSize: 18, color: "error.main", flexShrink: 0 }} />
-                        ) : (
-                          <Box sx={{ width: 18, height: 18, flexShrink: 0 }} />
-                        )}
-                        <Box>
-                          <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                            {check.name}
+                {/* Group folder rows */}
+                {activeGroups.flatMap((group) => {
+                  const isExpanded = expandedGroups.has(group.hashId);
+                  const groupChecks = groupedChecksMap.get(group.hashId) ?? [];
+                  return [
+                    <TableRow
+                      key={`group-${group.hashId}`}
+                      hover
+                      onClick={() => {
+                        setExpandedGroups((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(group.hashId)) next.delete(group.hashId);
+                          else next.add(group.hashId);
+                          return next;
+                        });
+                      }}
+                      sx={{ cursor: "pointer", bgcolor: "#0d1117" }}
+                    >
+                      <TableCell colSpan={7}>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                          {isExpanded ? (
+                            <FolderOpenIcon sx={{ fontSize: 20, color: "#d29922" }} />
+                          ) : (
+                            <FolderIcon sx={{ fontSize: 20, color: "#d29922" }} />
+                          )}
+                          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                            {group.name}
                           </Typography>
-                          {(() => {
-                            const lastRun = check.recentRuns.length > 0 ? check.recentRuns[check.recentRuns.length - 1].createdAt : null;
-                            return lastRun ? (
-                              <Typography variant="caption" sx={{ color: "text.disabled", lineHeight: 1 }}>
-                                Ran {timeAgo(lastRun)}
-                              </Typography>
-                            ) : (
-                              <Typography variant="caption" sx={{ color: "text.disabled", lineHeight: 1 }}>
-                                Never run
-                              </Typography>
-                            );
-                          })()}
+                          <Chip label={`${groupChecks.length}`} size="small" sx={{ height: 18, fontSize: 11, bgcolor: "action.selected" }} />
                         </Box>
-                      </Box>
-                    </TableCell>
-                    <TableCell>
-                      <RunHistoryChart runs={check.recentRuns} />
-                    </TableCell>
-                    <TableCell>
-                      {(() => {
-                        const rate = successRate(getRunsInWindow(check.recentRuns, MS_24H));
-                        return rate != null ? (
-                          <Typography variant="body2" sx={{ fontWeight: 600, fontFamily: "monospace", fontSize: 13, color: rateColor(rate) }}>
-                            {rate}%
-                          </Typography>
-                        ) : (
-                          <Typography variant="caption" sx={{ color: "text.disabled" }}>{"\u2014"}</Typography>
-                        );
-                      })()}
-                    </TableCell>
-                    <TableCell>
-                      {(() => {
-                        const rate = successRate(getRunsInWindow(check.recentRuns, MS_7D));
-                        return rate != null ? (
-                          <Typography variant="body2" sx={{ fontWeight: 600, fontFamily: "monospace", fontSize: 13, color: rateColor(rate) }}>
-                            {rate}%
-                          </Typography>
-                        ) : (
-                          <Typography variant="caption" sx={{ color: "text.disabled" }}>{"\u2014"}</Typography>
-                        );
-                      })()}
-                    </TableCell>
-                    <TableCell>
-                      {(() => {
-                        const avg = avgDuration(getRunsInWindow(check.recentRuns, MS_24H));
-                        return avg != null ? (
-                          <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 13, color: "text.secondary" }}>
-                            {formatAvgDuration(avg)}
-                          </Typography>
-                        ) : (
-                          <Typography variant="caption" sx={{ color: "text.disabled" }}>{"\u2014"}</Typography>
-                        );
-                      })()}
-                    </TableCell>
-                    <TableCell>
-                      <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
-                        {check.tags.map((tag) => (
-                          <Chip
-                            key={tag}
-                            label={tag}
-                            size="small"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setTagFilter((prev) =>
-                                prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
-                              );
-                            }}
-                            sx={{
-                              height: 20,
-                              fontSize: 11,
-                              bgcolor: tagFilter.includes(tag) ? "success.main" : "#1a3a2a",
-                              color: tagFilter.includes(tag) ? "#fff" : "#3fb950",
-                              cursor: "pointer",
-                              "&:hover": { bgcolor: tagFilter.includes(tag) ? "success.dark" : "#224433" },
-                            }}
-                          />
-                        ))}
-                      </Box>
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 13, color: "text.secondary" }}>
-                        {formatFrequency(check.scheduleInterval)}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ px: 0.5 }}>
-                      <IconButton
-                        size="small"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setMenuAnchor(e.currentTarget);
-                          setMenuCheckId(check.hashId);
-                        }}
-                        sx={{ color: "text.secondary", "&:hover": { color: "text.primary" } }}
-                      >
-                        <MoreVertIcon fontSize="small" />
-                      </IconButton>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                      </TableCell>
+                      <TableCell sx={{ px: 0.5 }}>
+                        <IconButton
+                          size="small"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteGroupTarget(group);
+                          }}
+                          sx={{ color: "text.secondary", "&:hover": { color: "error.main" } }}
+                        >
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </TableCell>
+                    </TableRow>,
+                    ...(isExpanded ? groupChecks.map((check) => renderCheckRow(check, true)) : []),
+                  ];
+                })}
+
+                {/* Ungrouped checks */}
+                {ungroupedChecks.map((check) => renderCheckRow(check))}
               </TableBody>
             </Table>
           </TableContainer>
-        )}
+          );
+        })()}
 
         <Menu
           anchorEl={menuAnchor}
@@ -492,6 +586,26 @@ export default function ChecksList() {
             <ListItemText>Duplicate</ListItemText>
           </MenuItem>
           <MenuItem onClick={() => {
+            const id = menuCheckId;
+            setMenuAnchor(null);
+            setMenuCheckId(null);
+            if (id) setGroupDialogCheckId(id);
+          }}>
+            <ListItemIcon><DriveFileMoveIcon fontSize="small" sx={{ color: "text.secondary" }} /></ListItemIcon>
+            <ListItemText>Move to Group</ListItemText>
+          </MenuItem>
+          {menuCheckId && checks?.find((c) => c.hashId === menuCheckId)?.groupHashId != null && (
+            <MenuItem onClick={() => {
+              const id = menuCheckId;
+              setMenuAnchor(null);
+              setMenuCheckId(null);
+              if (id) moveToGroupMutation.mutate({ checkHashId: id, groupHashId: null });
+            }}>
+              <ListItemIcon><RemoveCircleOutlineIcon fontSize="small" sx={{ color: "text.secondary" }} /></ListItemIcon>
+              <ListItemText>Remove from Group</ListItemText>
+            </MenuItem>
+          )}
+          <MenuItem onClick={() => {
             const target = checks?.find((c) => c.hashId === menuCheckId) ?? null;
             setMenuAnchor(null);
             setMenuCheckId(null);
@@ -529,6 +643,109 @@ export default function ChecksList() {
               sx={{ textTransform: "none", fontWeight: 600 }}
             >
               {deleteMutation.isPending ? "Deleting…" : "Delete"}
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        {/* Move to Group Dialog */}
+        <Dialog
+          open={Boolean(groupDialogCheckId)}
+          onClose={() => { setGroupDialogCheckId(null); setNewGroupName(""); }}
+          slotProps={{ paper: { sx: { bgcolor: "#161b22", border: 1, borderColor: "divider", minWidth: 360 } } }}
+        >
+          <DialogTitle sx={{ fontWeight: 700, fontSize: 16 }}>Move to Group</DialogTitle>
+          <DialogContent>
+            {(checkGroups ?? []).length > 0 && (
+              <List dense sx={{ mb: 1 }}>
+                {(checkGroups ?? []).map((group) => (
+                  <ListItem key={group.hashId} disablePadding>
+                    <ListItemButton
+                      onClick={() => {
+                        if (groupDialogCheckId) {
+                          moveToGroupMutation.mutate({ checkHashId: groupDialogCheckId, groupHashId: group.hashId });
+                        }
+                      }}
+                      sx={{ borderRadius: 1 }}
+                    >
+                      <ListItemIcon><FolderIcon sx={{ color: "#d29922" }} /></ListItemIcon>
+                      <ListItemText primary={group.name} />
+                    </ListItemButton>
+                  </ListItem>
+                ))}
+              </List>
+            )}
+            <Divider sx={{ my: 1 }} />
+            <Box sx={{ display: "flex", gap: 1, alignItems: "center", mt: 1 }}>
+              <CreateNewFolderIcon sx={{ color: "text.secondary" }} />
+              <TextField
+                size="small"
+                placeholder="New group name"
+                value={newGroupName}
+                onChange={(e) => setNewGroupName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && newGroupName.trim()) {
+                    createGroupMutation.mutate(newGroupName.trim());
+                  }
+                }}
+                sx={{
+                  flex: 1,
+                  "& .MuiOutlinedInput-root": {
+                    fontSize: 13,
+                    bgcolor: "#010409",
+                    "& fieldset": { borderColor: "divider" },
+                  },
+                }}
+              />
+              <Button
+                size="small"
+                variant="contained"
+                color="success"
+                disabled={!newGroupName.trim() || createGroupMutation.isPending}
+                onClick={() => { if (newGroupName.trim()) createGroupMutation.mutate(newGroupName.trim()); }}
+                sx={{ textTransform: "none", fontWeight: 600 }}
+              >
+                Create
+              </Button>
+            </Box>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button
+              onClick={() => { setGroupDialogCheckId(null); setNewGroupName(""); }}
+              sx={{ textTransform: "none", color: "text.secondary" }}
+            >
+              Cancel
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        {/* Delete Group Confirmation Dialog */}
+        <Dialog
+          open={Boolean(deleteGroupTarget)}
+          onClose={() => { if (!deleteGroupMutation.isPending) setDeleteGroupTarget(null); }}
+          slotProps={{ paper: { sx: { bgcolor: "#161b22", border: 1, borderColor: "divider", minWidth: 360 } } }}
+        >
+          <DialogTitle sx={{ fontWeight: 700, fontSize: 16 }}>Delete group</DialogTitle>
+          <DialogContent>
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
+              Are you sure you want to delete the group <strong>{deleteGroupTarget?.name}</strong>? Checks in this group will be moved back to the ungrouped list.
+            </Typography>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button
+              onClick={() => setDeleteGroupTarget(null)}
+              disabled={deleteGroupMutation.isPending}
+              sx={{ textTransform: "none", color: "text.secondary" }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="contained"
+              color="error"
+              onClick={() => { if (deleteGroupTarget) deleteGroupMutation.mutate(deleteGroupTarget.hashId); }}
+              disabled={deleteGroupMutation.isPending}
+              sx={{ textTransform: "none", fontWeight: 600 }}
+            >
+              {deleteGroupMutation.isPending ? "Deleting…" : "Delete"}
             </Button>
           </DialogActions>
         </Dialog>

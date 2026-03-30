@@ -1,0 +1,10 @@
+CREATE TABLE check_groups (
+  id SERIAL PRIMARY KEY,
+  hash_id VARCHAR(64) UNIQUE NOT NULL,
+  name VARCHAR(255) NOT NULL,
+  user_id INTEGER REFERENCES users(id),
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW()
+);
+
+ALTER TABLE checks ADD COLUMN group_id INTEGER REFERENCES check_groups(id) ON DELETE SET NULL;

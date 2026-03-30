@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { createJob, getJob } from "../services/jobStore";
 import { addPlaywrightJob, addProjectJob } from "../queue/jobQueue";
-import { createCheck, updateCheck, updateCheckAlertChannels, bulkUpdateAlertChannel, deleteCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId, getCheckRuns, getCheckLoadingMetrics, getCheckErrorCounts, getCheckTestErrorGroups, getTestErrorGroupsByCheck, archiveTestErrorGroup, deleteTestErrorGroup } from "../services/checkRepository";
+import { createCheck, updateCheck, updateCheckAlertChannels, bulkUpdateAlertChannel, deleteCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId, getCheckRuns, getCheckLoadingMetrics, getCheckErrorCounts, getCheckTestErrorGroups, getTestErrorGroupsByCheck, archiveTestErrorGroup, deleteTestErrorGroup, createCheckGroup, getAllCheckGroups, deleteCheckGroup, moveCheckToGroup, getGroupIdToHashIdMap } from "../services/checkRepository";
 import { sendTestEmail } from "../services/emailService";
 import { validateScript } from "../services/scriptValidator";
 import type { Job } from "../types/job";
@@ -303,7 +303,10 @@ router.get("/checks", async (req: Request, res: Response) => {
   try {
     const checks = await getAllChecks(req.user!.id);
     const hashIds = checks.map((c) => c.hashId);
-    const recentRunsMap = await getRecentRunsByCheckIds(hashIds);
+    const [recentRunsMap, groupIdMap] = await Promise.all([
+      getRecentRunsByCheckIds(hashIds),
+      getGroupIdToHashIdMap(req.user!.id),
+    ]);
 
     res.json(
       checks.map((c) => ({
@@ -318,6 +321,7 @@ router.get("/checks", async (req: Request, res: Response) => {
         suite: c.suite,
         command: c.command,
         executionMode: c.executionMode,
+        groupHashId: c.groupId != null ? (groupIdMap.get(c.groupId) ?? null) : null,
         tags: c.tags,
         createdAt: c.createdAt.toISOString(),
         updatedAt: c.updatedAt.toISOString(),
@@ -639,6 +643,85 @@ router.post("/test-email", async (req: Request, res: Response) => {
   } catch (err: any) {
     console.error("[test-email] Failed:", err);
     res.status(500).json({ error: err.message || "Failed to send test email" });
+  }
+});
+
+// --- Check Groups ---
+
+// GET /api/check-groups — list all groups for user
+router.get("/check-groups", async (req: Request, res: Response) => {
+  try {
+    const groups = await getAllCheckGroups(req.user!.id);
+    res.json(groups.map((g) => ({
+      hashId: g.hashId,
+      name: g.name,
+      createdAt: g.createdAt.toISOString(),
+    })));
+  } catch (err) {
+    console.error("[check-groups] Failed to list groups:", err);
+    res.status(500).json({ error: "Failed to list groups" });
+  }
+});
+
+// POST /api/check-groups — create a group
+router.post("/check-groups", async (req: Request, res: Response) => {
+  const { name } = req.body;
+
+  if (!name || typeof name !== "string") {
+    res.status(400).json({ error: "name is required and must be a string" });
+    return;
+  }
+
+  try {
+    const group = await createCheckGroup(name.trim(), req.user!.id);
+    res.status(201).json({
+      hashId: group.hashId,
+      name: group.name,
+      createdAt: group.createdAt.toISOString(),
+    });
+  } catch (err) {
+    console.error("[check-groups] Failed to create group:", err);
+    res.status(500).json({ error: "Failed to create group" });
+  }
+});
+
+// DELETE /api/check-groups/:hashId — delete a group (ungroups its checks)
+router.delete("/check-groups/:hashId", async (req: Request, res: Response) => {
+  const hashId = req.params.hashId as string;
+
+  try {
+    const deleted = await deleteCheckGroup(hashId, req.user!.id);
+    if (!deleted) {
+      res.status(404).json({ error: "Group not found" });
+      return;
+    }
+    res.status(204).end();
+  } catch (err) {
+    console.error("[check-groups] Failed to delete group:", err);
+    res.status(500).json({ error: "Failed to delete group" });
+  }
+});
+
+// PATCH /api/checks/:hashId/group — move check to a group (or ungroup)
+router.patch("/checks/:hashId/group", async (req: Request, res: Response) => {
+  const hashId = req.params.hashId as string;
+  const { groupHashId } = req.body;
+
+  if (groupHashId !== null && typeof groupHashId !== "string") {
+    res.status(400).json({ error: "groupHashId must be a string or null" });
+    return;
+  }
+
+  try {
+    const ok = await moveCheckToGroup(hashId, groupHashId ?? null, req.user!.id);
+    if (!ok) {
+      res.status(404).json({ error: "Check or group not found" });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("[checks] Failed to move check to group:", err);
+    res.status(500).json({ error: "Failed to move check to group" });
   }
 });
 

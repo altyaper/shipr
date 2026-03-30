@@ -188,6 +188,7 @@ export interface CheckSummary {
   scheduleInterval: number | null;
   alertChannelIds: string[];
   degradationThresholds: DegradationThresholds | null;
+  groupHashId: string | null;
   tags: string[];
   createdAt: string;
   updatedAt: string;
@@ -211,6 +212,32 @@ export async function saveCheck(payload: SaveCheckRequest): Promise<SaveCheckRes
 
 export async function deleteCheck(hashId: string): Promise<void> {
   await client.delete(`/checks/${hashId}`);
+}
+
+// --- Check Groups ---
+
+export interface CheckGroup {
+  hashId: string;
+  name: string;
+  createdAt: string;
+}
+
+export async function listCheckGroups(): Promise<CheckGroup[]> {
+  const { data } = await client.get<CheckGroup[]>("/check-groups");
+  return data;
+}
+
+export async function createCheckGroup(name: string): Promise<CheckGroup> {
+  const { data } = await client.post<CheckGroup>("/check-groups", { name });
+  return data;
+}
+
+export async function deleteCheckGroup(hashId: string): Promise<void> {
+  await client.delete(`/check-groups/${hashId}`);
+}
+
+export async function moveCheckToGroup(checkHashId: string, groupHashId: string | null): Promise<void> {
+  await client.patch(`/checks/${checkHashId}/group`, { groupHashId });
 }
 
 export async function getCheck(hashId: string): Promise<SavedCheck> {

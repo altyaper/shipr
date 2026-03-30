@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
 import { Op, QueryTypes } from "sequelize";
 import sequelize from "../config/database";
-import { Check as CheckModel, CheckRun as CheckRunModel, Tag as TagModel, TestErrorGroup as TestErrorGroupModel } from "../models";
+import { Check as CheckModel, CheckRun as CheckRunModel, Tag as TagModel, TestErrorGroup as TestErrorGroupModel, CheckGroup as CheckGroupModel } from "../models";
 import type { Check, CheckRun, AlertPolicy, CheckAlertConfig, DegradationThresholds, DegradationEvent } from "../types/check";
 import type { PlaywrightTestReport, ConsoleEntry, NetworkEntry, NavigationEntry } from "../types/job";
 import { normalizeStatus } from "./degradationAnalyzer";
@@ -36,6 +36,7 @@ function modelToCheck(m: CheckModel): Check {
     suite: m.suite ?? null,
     command: m.command ?? null,
     executionMode: m.executionMode ?? "script",
+    groupId: m.groupId ?? null,
     tags,
     lastScheduledAt: m.lastScheduledAt ? m.lastScheduledAt : null,
     createdAt: m.createdAt,
@@ -944,5 +945,67 @@ export async function deleteTestErrorGroup(hashId: string): Promise<boolean> {
     `DELETE FROM test_error_groups WHERE hash_id = :hashId`,
     { replacements: { hashId }, type: QueryTypes.DELETE },
   );
+  return true;
+}
+
+// --- Check Groups ---
+
+export interface CheckGroupRecord {
+  hashId: string;
+  name: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export async function getGroupIdToHashIdMap(userId: number): Promise<Map<number, string>> {
+  const instances = await CheckGroupModel.findAll({ where: { userId }, attributes: ["id", "hashId"] });
+  const map = new Map<number, string>();
+  for (const g of instances) map.set(g.id, g.hashId);
+  return map;
+}
+
+export async function createCheckGroup(name: string, userId: number): Promise<CheckGroupRecord> {
+  const hashId = generateHashId();
+  const instance = await CheckGroupModel.create({ hashId, name, userId });
+  return { hashId: instance.hashId, name: instance.name, createdAt: instance.createdAt, updatedAt: instance.updatedAt };
+}
+
+export async function getAllCheckGroups(userId: number): Promise<CheckGroupRecord[]> {
+  const instances = await CheckGroupModel.findAll({
+    where: { userId },
+    order: [["created_at", "ASC"]],
+  });
+  return instances.map((g) => ({
+    hashId: g.hashId,
+    name: g.name,
+    createdAt: g.createdAt,
+    updatedAt: g.updatedAt,
+  }));
+}
+
+export async function deleteCheckGroup(hashId: string, userId: number): Promise<boolean> {
+  const instance = await CheckGroupModel.findOne({ where: { hashId, userId } });
+  if (!instance) return false;
+  // Ungroup all checks in this group
+  await CheckModel.update({ groupId: null }, { where: { groupId: instance.id } });
+  await instance.destroy();
+  return true;
+}
+
+export async function moveCheckToGroup(checkHashId: string, groupHashId: string | null, userId: number): Promise<boolean> {
+  const check = await CheckModel.findOne({ where: { hashId: checkHashId, userId } });
+  if (!check) return false;
+
+  if (groupHashId === null) {
+    check.groupId = null;
+    await check.save();
+    return true;
+  }
+
+  const group = await CheckGroupModel.findOne({ where: { hashId: groupHashId, userId } });
+  if (!group) return false;
+
+  check.groupId = group.id;
+  await check.save();
   return true;
 }

@@ -10,9 +10,11 @@ import { TestErrorGroup, initTestErrorGroup } from "./TestErrorGroup";
 import { Heartbeat, initHeartbeat } from "./Heartbeat";
 import { HeartbeatPing, initHeartbeatPing } from "./HeartbeatPing";
 import { ApiKey, initApiKey } from "./ApiKey";
+import { CheckGroup, initCheckGroup } from "./CheckGroup";
 
 initUser(sequelize);
 initCheck(sequelize);
+initCheckGroup(sequelize);
 initCheckRun(sequelize);
 initTag(sequelize);
 initCheckTag(sequelize);
@@ -42,6 +44,12 @@ EnvironmentVariable.belongsTo(User, { foreignKey: "user_id" });
 User.hasMany(Tag, { foreignKey: "user_id" });
 Tag.belongsTo(User, { foreignKey: "user_id" });
 
+User.hasMany(CheckGroup, { foreignKey: "user_id" });
+CheckGroup.belongsTo(User, { foreignKey: "user_id" });
+
+CheckGroup.hasMany(Check, { foreignKey: "group_id" });
+Check.belongsTo(CheckGroup, { foreignKey: "group_id" });
+
 Check.hasMany(CheckRun, { foreignKey: "check_hash_id", sourceKey: "hashId" });
 CheckRun.belongsTo(Check, { foreignKey: "check_hash_id", targetKey: "hashId" });
 
@@ -54,4 +62,4 @@ Tag.belongsToMany(Check, { through: CheckTag, foreignKey: "tagId", otherKey: "ch
 Heartbeat.hasMany(HeartbeatPing, { foreignKey: "heartbeat_hash_id", sourceKey: "hashId" });
 HeartbeatPing.belongsTo(Heartbeat, { foreignKey: "heartbeat_hash_id", targetKey: "hashId" });
 
-export { User, Check, CheckRun, Tag, CheckTag, AlertChannel, EnvironmentVariable, TestErrorGroup, Heartbeat, HeartbeatPing, ApiKey };
+export { User, Check, CheckRun, Tag, CheckTag, AlertChannel, EnvironmentVariable, TestErrorGroup, Heartbeat, HeartbeatPing, ApiKey, CheckGroup };

@@ -55,6 +55,7 @@ export interface Check {
   suite: string | null;
   command: string | null;
   executionMode: string;
+  groupId: number | null;
   tags: string[];
   lastScheduledAt: Date | null;
   createdAt: Date;

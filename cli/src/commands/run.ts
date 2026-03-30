@@ -17,7 +17,7 @@ const POLL_INTERVAL_MS = 2000;
 
 export async function runCommand(
   scriptPath: string,
-  options: { env: string; check?: string }
+  options: { environment: string; env?: string[]; check?: string }
 ): Promise<void> {
   const config = loadConfig();
   if (!config) {
@@ -38,11 +38,27 @@ export async function runCommand(
   const spinner = ora("Submitting check...").start();
 
   try {
+    // Parse env vars from KEY=VALUE pairs
+    const envVars: Record<string, string> = {};
+    if (options.env) {
+      for (const pair of options.env) {
+        const eqIdx = pair.indexOf("=");
+        if (eqIdx === -1) {
+          spinner.fail(chalk.red(`Invalid env var format: "${pair}". Use KEY=VALUE.`));
+          process.exit(1);
+        }
+        envVars[pair.slice(0, eqIdx)] = pair.slice(eqIdx + 1);
+      }
+    }
+
     // Submit the check
-    const body: Record<string, string> = {
+    const body: Record<string, unknown> = {
       script,
-      environment: options.env,
+      environment: options.environment,
     };
+    if (Object.keys(envVars).length > 0) {
+      body.envVars = envVars;
+    }
     if (options.check) {
       body.checkHashId = options.check;
     }

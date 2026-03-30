@@ -12,7 +12,7 @@ const router = Router();
 
 // POST /api/run-check
 router.post("/run-check", async (req: Request, res: Response) => {
-  const { script, environment, checkHashId } = req.body;
+  const { script, environment, checkHashId, envVars } = req.body;
 
   if (!script || typeof script !== "string") {
     res.status(400).json({ error: "script is required and must be a string" });
@@ -27,6 +27,12 @@ router.post("/run-check", async (req: Request, res: Response) => {
 
   const env = typeof environment === "string" ? environment : "production";
   const hashId = typeof checkHashId === "string" ? checkHashId : undefined;
+  const cliEnvVars: Record<string, string> = {};
+  if (envVars && typeof envVars === "object" && !Array.isArray(envVars)) {
+    for (const [k, v] of Object.entries(envVars)) {
+      if (typeof v === "string") cliEnvVars[k] = v;
+    }
+  }
   const jobId = uuidv4();
   const now = new Date();
 
@@ -43,7 +49,7 @@ router.post("/run-check", async (req: Request, res: Response) => {
 
   createJob(job);
 
-  await addPlaywrightJob(jobId, script, env, hashId);
+  await addPlaywrightJob(jobId, script, env, hashId, cliEnvVars);
 
   res.status(201).json({ jobId });
 });

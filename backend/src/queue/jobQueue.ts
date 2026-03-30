@@ -11,8 +11,8 @@ export const playwrightQueue = new Queue(QUEUE_NAME, {
 export const playwrightWorker = new Worker(
   QUEUE_NAME,
   async (job) => {
-    const { jobId, script, environment, checkHashId } = job.data;
-    await executePlaywrightJobAsync(jobId, script, environment, checkHashId);
+    const { jobId, script, environment, checkHashId, cliEnvVars } = job.data;
+    await executePlaywrightJobAsync(jobId, script, environment, checkHashId, cliEnvVars);
   },
   {
     connection: redisConfig,
@@ -33,10 +33,11 @@ export async function addPlaywrightJob(
   script: string,
   environment: string,
   checkHashId?: string,
+  cliEnvVars?: Record<string, string>,
 ): Promise<void> {
   await playwrightQueue.add(
     "run-check",
-    { jobId, script, environment, checkHashId },
+    { jobId, script, environment, checkHashId, cliEnvVars },
     { attempts: 1, removeOnComplete: 100, removeOnFail: 100 },
   );
 }

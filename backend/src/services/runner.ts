@@ -205,6 +205,7 @@ export function executePlaywrightJobAsync(
   script: string,
   environment: string,
   checkHashId?: string,
+  cliEnvVars?: Record<string, string>,
 ): Promise<void> {
   return new Promise(async (resolve, reject) => {
     const initialLogs = `[Shipr] Starting check in "${environment}" environment...\n`;
@@ -232,6 +233,13 @@ export function executePlaywrightJobAsync(
       }
     } catch (err) {
       console.error("[runner] Failed to fetch environment variables:", err);
+    }
+
+    // Inject CLI-provided env vars (these take precedence over stored ones)
+    if (cliEnvVars) {
+      for (const [key, val] of Object.entries(cliEnvVars)) {
+        envFlags.push("-e", `${key}=${val}`);
+      }
     }
 
     const child = spawn(
@@ -465,8 +473,9 @@ export function executePlaywrightJob(
   script: string,
   environment: string,
   checkHashId?: string,
+  cliEnvVars?: Record<string, string>,
 ): void {
-  executePlaywrightJobAsync(jobId, script, environment, checkHashId).catch(
+  executePlaywrightJobAsync(jobId, script, environment, checkHashId, cliEnvVars).catch(
     (err) => {
       console.error("[runner] Job execution error:", err);
     },

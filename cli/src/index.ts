@@ -2,6 +2,11 @@
 import { Command } from "commander";
 import { loginCommand } from "./commands/login";
 import { runCommand } from "./commands/run";
+import {
+  checksListCommand,
+  checksGetCommand,
+  checksStatsCommand,
+} from "./commands/checks";
 
 const program = new Command();
 
@@ -19,8 +24,40 @@ program
   .command("run")
   .description("Run a Playwright check script")
   .argument("<script>", "Path to a .spec.ts or .ts file")
-  .option("-e, --env <environment>", "Environment to run against", "production")
+  .option("--environment <name>", "Environment to run against", "production")
+  .option(
+    "-e, --env <KEY=VALUE...>",
+    "Environment variables to pass to the check (repeatable)"
+  )
   .option("-c, --check <checkHashId>", "Associate run with a saved check")
   .action(runCommand);
+
+const checks = program
+  .command("checks")
+  .description("List, inspect, and analyze checks");
+
+checks
+  .command("list")
+  .description("List all checks in your account")
+  .option("-s, --status <status>", "Filter by status (healthy, degraded, failed)")
+  .option("-t, --tag <tag>", "Filter by tag")
+  .option("-q, --search <query>", "Search checks by name")
+  .action(checksListCommand);
+
+checks
+  .command("get")
+  .description("Get details of a specific check")
+  .argument("<hashId>", "Check hash ID")
+  .option("--no-runs", "Skip recent runs")
+  .option("--errors", "Show error groups")
+  .option("-p, --period <period>", "Time period for runs (1h, 3h, 24h, 7d, 30d)", "24h")
+  .action(checksGetCommand);
+
+checks
+  .command("stats")
+  .description("Show analytics stats for a check")
+  .argument("<hashId>", "Check hash ID")
+  .option("-p, --period <period>", "Time period (1h, 3h, 24h, 7d, 30d)", "24h")
+  .action(checksStatsCommand);
 
 program.parse();

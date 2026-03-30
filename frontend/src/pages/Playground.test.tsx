@@ -10,7 +10,8 @@ vi.mock('../services/api');
 vi.mock('../hooks/useRunCheck', () => ({
   useRunCheck: () => ({
     submit: vi.fn(),
-    logs: [],
+    reset: vi.fn(),
+    logs: '',
     jobStatus: null,
     report: null,
     isSubmitting: false,
@@ -36,11 +37,25 @@ vi.mock('react-router-dom', async () => {
 
 // Mock websocket
 vi.mock('../services/websocket', () => ({
+  websocketService: {
+    subscribe: vi.fn(),
+    unsubscribe: vi.fn(),
+  },
   checkWebSocketService: {
     subscribe: vi.fn(),
     unsubscribe: vi.fn(),
   },
 }));
+
+// Mock Monaco editor
+vi.mock('@monaco-editor/react', () => ({
+  default: (props: any) => <div data-testid="monaco-editor">{props.value}</div>,
+  __esModule: true,
+}));
+
+// Mock type imports
+vi.mock('../types/playwright.d.ts?raw', () => ({ default: '' }));
+vi.mock('../types/node.d.ts?raw', () => ({ default: '' }));
 
 describe('Playground', () => {
   beforeEach(() => {
@@ -60,7 +75,7 @@ describe('Playground', () => {
     vi.mocked(listEnvVariables).mockResolvedValue([]);
 
     render(<Playground />);
-    expect(screen.getByRole('button', { name: /run/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /schedule now/i })).toBeInTheDocument();
   });
 
   it('shows save button', async () => {

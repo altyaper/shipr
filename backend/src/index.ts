@@ -14,6 +14,7 @@ import { heartbeatsRouter, pingRouter } from "./routes/heartbeats";
 import authRouter from "./routes/auth";
 import apiKeysRouter from "./routes/apiKeys";
 import projectsRouter from "./routes/projects";
+import ingestRouter from "./routes/ingest";
 import { requireAuth } from "./middleware/auth";
 import { testConnection } from "./config/database";
 import { testRedisConnection } from "./config/redis";
@@ -55,6 +56,7 @@ app.use("/api", requireAuth, alertChannelsRouter);
 app.use("/api", requireAuth, envVariablesRouter);
 app.use("/api", requireAuth, heartbeatsRouter);
 app.use("/api/project", requireAuth, projectsRouter);
+app.use("/api", requireAuth, ingestRouter);
 
 const serverAdapter = new ExpressAdapter();
 serverAdapter.setBasePath("/admin/queues");

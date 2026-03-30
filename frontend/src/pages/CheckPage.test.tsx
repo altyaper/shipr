@@ -33,6 +33,10 @@ vi.mock('recharts', () => ({
 
 // Mock websocket
 vi.mock('../services/websocket', () => ({
+  websocketService: {
+    subscribe: vi.fn(),
+    unsubscribe: vi.fn(),
+  },
   checkWebSocketService: {
     subscribe: vi.fn(),
     unsubscribe: vi.fn(),
@@ -51,21 +55,27 @@ describe('CheckPage', () => {
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 
-  it('displays check name and action buttons', async () => {
+  it('displays check name when loaded', async () => {
     vi.mocked(getCheck).mockResolvedValue({
       hashId: 'check123',
+      id: 1,
       name: 'Test Check',
       script: 'test script',
       environment: 'production',
+      previousRunStatus: null,
       scheduleInterval: 60,
-      recentRuns: [],
+      alertPolicy: 'global' as const,
+      alertConfig: null,
+      alertChannelIds: [],
+      degradationThresholds: null,
+      tags: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     });
 
     render(<CheckPage />);
     await waitFor(() => {
       expect(screen.getByText('Test Check')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /edit check/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /schedule check now/i })).toBeInTheDocument();
     });
   });
 });

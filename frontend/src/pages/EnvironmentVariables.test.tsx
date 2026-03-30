@@ -16,7 +16,8 @@ describe('EnvironmentVariables', () => {
 
     render(<EnvironmentVariables />);
     await waitFor(() => {
-      expect(screen.getByText('Environment Variables')).toBeInTheDocument();
+      const headings = screen.getAllByText('Environment Variables');
+      expect(headings.length).toBeGreaterThanOrEqual(1);
     });
   });
 

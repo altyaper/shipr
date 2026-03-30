@@ -20,6 +20,7 @@ vi.stubGlobal("ResizeObserver", MockResizeObserver);
 Object.defineProperty(navigator, "clipboard", {
   value: { writeText: vi.fn().mockResolvedValue(undefined) },
   writable: true,
+  configurable: true,
 });
 
 // Mock matchMedia

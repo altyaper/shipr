@@ -10,7 +10,7 @@ import {
 } from "./commands/checks";
 
 // Re-export config helpers for use in shipr.config.ts and *.check.ts files
-export { defineConfig, defineCheck } from "./types";
+export { defineConfig, defineCheck, defineSuite } from "./types";
 
 const program = new Command();
 

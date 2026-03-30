@@ -24,6 +24,18 @@ export interface CheckDefinition {
   } | null;
 }
 
+export interface SuiteDefinition {
+  suite: string;
+  testDir: string;
+  command: (specPath: string) => string;
+  environment?: string;
+  scheduleInterval?: number | null;
+  tags?: string[];
+  alertPolicy?: "global" | "custom";
+  alertChannelIds?: string[];
+  degradationThresholds?: CheckDefinition["degradationThresholds"];
+}
+
 export interface ResolvedCheck {
   name: string;
   scriptContent: string;
@@ -45,4 +57,8 @@ export function defineConfig(config: Partial<ShiprConfig>): Partial<ShiprConfig>
 
 export function defineCheck(check: CheckDefinition): CheckDefinition {
   return check;
+}
+
+export function defineSuite(suite: SuiteDefinition): SuiteDefinition {
+  return suite;
 }

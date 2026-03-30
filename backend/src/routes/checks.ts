@@ -316,6 +316,7 @@ router.get("/checks", async (req: Request, res: Response) => {
         alertChannelIds: c.alertChannelIds,
         degradationThresholds: c.degradationThresholds,
         suite: c.suite,
+        command: c.command,
         executionMode: c.executionMode,
         tags: c.tags,
         createdAt: c.createdAt.toISOString(),

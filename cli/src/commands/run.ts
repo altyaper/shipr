@@ -85,6 +85,26 @@ async function runScriptCheck(
   await submitAndPoll(config, "/api/run-check", body, spinner, verbose);
 }
 
+interface ServerCheck {
+  hashId: string;
+  name: string;
+  suite: string | null;
+  command: string | null;
+  executionMode: string;
+}
+
+async function fetchChecks(config: { apiKey: string; serverUrl: string }): Promise<ServerCheck[]> {
+  try {
+    const res = await fetchWithTimeout(`${config.serverUrl}/api/checks`, {
+      headers: { Authorization: `Bearer ${config.apiKey}` },
+    });
+    if (res.ok) return (await res.json()) as ServerCheck[];
+  } catch {
+    // Non-fatal
+  }
+  return [];
+}
+
 async function runProjectCheck(
   config: { apiKey: string; serverUrl: string },
   suite: string,
@@ -95,30 +115,142 @@ async function runProjectCheck(
   verbose: boolean,
   command?: string
 ): Promise<void> {
-  // Auto-match suite to a deployed check if --check not provided
-  if (!checkHashId) {
+  const checks = await fetchChecks(config);
+  const projectChecks = checks.filter((c) => c.executionMode === "project");
+
+  // Exact name match first (e.g. "lite / projects")
+  const exactMatch = projectChecks.find((c) => c.name === suite);
+  if (exactMatch) {
+    return runSingleCheck(config, exactMatch, environment, envVars, ora, verbose, command);
+  }
+
+  // Suite match — find all checks with this suite value
+  const suiteMatches = projectChecks.filter((c) => c.suite === suite);
+
+  if (suiteMatches.length === 0) {
+    // No matches — run as ad-hoc (no check linkage)
+    const body: Record<string, unknown> = { suite, environment };
+    if (command) body.command = command;
+    if (Object.keys(envVars).length > 0) body.envVars = envVars;
+    if (checkHashId) body.checkHashId = checkHashId;
+
+    const spinner = ora(`Submitting project check (suite: ${suite})...`).start();
+    return submitAndPoll(config, "/api/run-project", body, spinner, verbose);
+  }
+
+  if (suiteMatches.length === 1) {
+    return runSingleCheck(config, suiteMatches[0], environment, envVars, ora, verbose, command);
+  }
+
+  // Multiple matches — run all specs in the suite
+  console.log(chalk.bold(`\nRunning ${suiteMatches.length} checks for suite "${suite}":\n`));
+  for (const check of suiteMatches) {
+    const specName = check.name.replace(`${suite} / `, "");
+    console.log(chalk.dim(`  • ${specName}`));
+  }
+  console.log();
+
+  let passed = 0;
+  let failed = 0;
+
+  for (const check of suiteMatches) {
+    const specName = check.name.replace(`${suite} / `, "");
+    const spinner = ora(`[${passed + failed + 1}/${suiteMatches.length}] ${specName}...`).start();
+
     try {
-      const res = await fetchWithTimeout(`${config.serverUrl}/api/checks`, {
-        headers: { Authorization: `Bearer ${config.apiKey}` },
+      const body: Record<string, unknown> = {
+        suite: check.suite!,
+        environment,
+        checkHashId: check.hashId,
+      };
+      if (check.command) body.command = check.command;
+      if (Object.keys(envVars).length > 0) body.envVars = envVars;
+
+      const submitRes = await fetchWithTimeout(`${config.serverUrl}/api/run-project`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${config.apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
       });
-      if (res.ok) {
-        const checks = (await res.json()) as { hashId: string; suite: string | null; executionMode: string }[];
-        const match = checks.find((c) => c.executionMode === "project" && c.suite === suite);
-        if (match) {
-          checkHashId = match.hashId;
+
+      if (!submitRes.ok) {
+        spinner.fail(chalk.red(`${specName}: failed to submit`));
+        failed++;
+        continue;
+      }
+
+      const { jobId } = (await submitRes.json()) as { jobId: string };
+      spinner.text = `[${passed + failed + 1}/${suiteMatches.length}] ${specName} (${jobId})...`;
+
+      // Poll until done
+      let consecutiveErrors = 0;
+      while (true) {
+        await new Promise((r) => setTimeout(r, 3000));
+        try {
+          const pollRes = await fetchWithTimeout(`${config.serverUrl}/api/job/${jobId}`, {
+            headers: { Authorization: `Bearer ${config.apiKey}` },
+          });
+          if (!pollRes.ok) {
+            consecutiveErrors++;
+            if (consecutiveErrors >= 5) break;
+            continue;
+          }
+          consecutiveErrors = 0;
+          const job = (await pollRes.json()) as { status: string };
+          if (job.status === "queued" || job.status === "running") continue;
+
+          if (job.status === "healthy" || job.status === "completed") {
+            spinner.succeed(chalk.green(`${specName}: ${job.status}`));
+            passed++;
+          } else {
+            spinner.fail(chalk.red(`${specName}: ${job.status}`));
+            failed++;
+          }
+          break;
+        } catch {
+          consecutiveErrors++;
+          if (consecutiveErrors >= 5) {
+            spinner.fail(chalk.red(`${specName}: polling failed`));
+            failed++;
+            break;
+          }
         }
       }
-    } catch {
-      // Non-fatal — proceed without linking
+    } catch (err) {
+      spinner.fail(chalk.red(`${specName}: ${err instanceof Error ? err.message : err}`));
+      failed++;
     }
   }
 
-  const body: Record<string, unknown> = { suite, environment };
-  if (command) body.command = command;
-  if (Object.keys(envVars).length > 0) body.envVars = envVars;
-  if (checkHashId) body.checkHashId = checkHashId;
+  // Summary
+  console.log(
+    `\n${chalk.bold("Summary:")} ${chalk.green(`${passed} passed`)}, ${chalk.red(`${failed} failed`)} / ${suiteMatches.length} total`
+  );
 
-  const spinner = ora(`Submitting project check (suite: ${suite})...`).start();
+  process.exit(failed > 0 ? 1 : 0);
+}
+
+async function runSingleCheck(
+  config: { apiKey: string; serverUrl: string },
+  check: ServerCheck,
+  environment: string,
+  envVars: Record<string, string>,
+  ora: any,
+  verbose: boolean,
+  commandOverride?: string
+): Promise<void> {
+  const body: Record<string, unknown> = {
+    suite: check.suite!,
+    environment,
+    checkHashId: check.hashId,
+  };
+  const cmd = commandOverride || check.command;
+  if (cmd) body.command = cmd;
+  if (Object.keys(envVars).length > 0) body.envVars = envVars;
+
+  const spinner = ora(`Submitting: ${check.name}...`).start();
   await submitAndPoll(config, "/api/run-project", body, spinner, verbose);
 }
 

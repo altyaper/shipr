@@ -188,6 +188,7 @@ export interface CheckSummary {
   scheduleInterval: number | null;
   alertChannelIds: string[];
   degradationThresholds: DegradationThresholds | null;
+  isActive: boolean;
   groupHashId: string | null;
   tags: string[];
   createdAt: string;
@@ -238,6 +239,10 @@ export async function deleteCheckGroup(hashId: string): Promise<void> {
 
 export async function moveCheckToGroup(checkHashId: string, groupHashId: string | null): Promise<void> {
   await client.patch(`/checks/${checkHashId}/group`, { groupHashId });
+}
+
+export async function setCheckActive(hashId: string, isActive: boolean): Promise<void> {
+  await client.patch(`/checks/${hashId}/active`, { isActive });
 }
 
 export async function getCheck(hashId: string): Promise<SavedCheck> {

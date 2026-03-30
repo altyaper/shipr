@@ -1,4 +1,4 @@
-CREATE TABLE check_groups (
+CREATE TABLE IF NOT EXISTS check_groups (
   id SERIAL PRIMARY KEY,
   hash_id VARCHAR(64) UNIQUE NOT NULL,
   name VARCHAR(255) NOT NULL,
@@ -7,4 +7,4 @@ CREATE TABLE check_groups (
   updated_at TIMESTAMP DEFAULT NOW()
 );
 
-ALTER TABLE checks ADD COLUMN group_id INTEGER REFERENCES check_groups(id) ON DELETE SET NULL;
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS group_id INTEGER REFERENCES check_groups(id) ON DELETE SET NULL;

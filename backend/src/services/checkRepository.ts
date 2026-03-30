@@ -36,6 +36,7 @@ function modelToCheck(m: CheckModel): Check {
     suite: m.suite ?? null,
     command: m.command ?? null,
     executionMode: m.executionMode ?? "script",
+    isActive: m.isActive ?? true,
     groupId: m.groupId ?? null,
     tags,
     lastScheduledAt: m.lastScheduledAt ? m.lastScheduledAt : null,
@@ -229,6 +230,7 @@ export async function getChecksDueForInterval(intervalMinutes: number): Promise<
   const instances = await CheckModel.findAll({
     where: {
       scheduleInterval: intervalMinutes,
+      isActive: true,
       [Op.or]: [
         { lastScheduledAt: null },
         {
@@ -990,6 +992,13 @@ export async function deleteCheckGroup(hashId: string, userId: number): Promise<
   await CheckModel.update({ groupId: null }, { where: { groupId: instance.id } });
   await instance.destroy();
   return true;
+}
+
+export async function setCheckActive(hashId: string, isActive: boolean, userId?: number): Promise<boolean> {
+  const where: Record<string, any> = { hashId };
+  if (userId !== undefined) where.userId = userId;
+  const [affectedCount] = await CheckModel.update({ isActive }, { where });
+  return affectedCount > 0;
 }
 
 export async function moveCheckToGroup(checkHashId: string, groupHashId: string | null, userId: number): Promise<boolean> {

@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { createJob, getJob } from "../services/jobStore";
 import { addPlaywrightJob, addProjectJob } from "../queue/jobQueue";
-import { createCheck, updateCheck, updateCheckAlertChannels, bulkUpdateAlertChannel, deleteCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId, getCheckRuns, getCheckLoadingMetrics, getCheckErrorCounts, getCheckTestErrorGroups, getTestErrorGroupsByCheck, archiveTestErrorGroup, deleteTestErrorGroup, createCheckGroup, getAllCheckGroups, deleteCheckGroup, moveCheckToGroup, getGroupIdToHashIdMap } from "../services/checkRepository";
+import { createCheck, updateCheck, updateCheckAlertChannels, bulkUpdateAlertChannel, deleteCheck, getAllChecks, getCheckByHashId, getRecentRunsByCheckIds, getCheckRunById, getEvents, getEventByHashId, getCheckRuns, getCheckLoadingMetrics, getCheckErrorCounts, getCheckTestErrorGroups, getTestErrorGroupsByCheck, archiveTestErrorGroup, deleteTestErrorGroup, createCheckGroup, getAllCheckGroups, deleteCheckGroup, moveCheckToGroup, getGroupIdToHashIdMap, setCheckActive } from "../services/checkRepository";
 import { sendTestEmail } from "../services/emailService";
 import { validateScript } from "../services/scriptValidator";
 import type { Job } from "../types/job";
@@ -321,6 +321,7 @@ router.get("/checks", async (req: Request, res: Response) => {
         suite: c.suite,
         command: c.command,
         executionMode: c.executionMode,
+        isActive: c.isActive,
         groupHashId: c.groupId != null ? (groupIdMap.get(c.groupId) ?? null) : null,
         tags: c.tags,
         createdAt: c.createdAt.toISOString(),
@@ -699,6 +700,29 @@ router.delete("/check-groups/:hashId", async (req: Request, res: Response) => {
   } catch (err) {
     console.error("[check-groups] Failed to delete group:", err);
     res.status(500).json({ error: "Failed to delete group" });
+  }
+});
+
+// PATCH /api/checks/:hashId/active — activate or deactivate a check
+router.patch("/checks/:hashId/active", async (req: Request, res: Response) => {
+  const hashId = req.params.hashId as string;
+  const { isActive } = req.body;
+
+  if (typeof isActive !== "boolean") {
+    res.status(400).json({ error: "isActive must be a boolean" });
+    return;
+  }
+
+  try {
+    const ok = await setCheckActive(hashId, isActive, req.user!.id);
+    if (!ok) {
+      res.status(404).json({ error: "Check not found" });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("[checks] Failed to update check active state:", err);
+    res.status(500).json({ error: "Failed to update check active state" });
   }
 });
 

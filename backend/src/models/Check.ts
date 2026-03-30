@@ -17,6 +17,7 @@ export class Check extends Model {
   declare suite: string | null;
   declare command: string | null;
   declare executionMode: string;
+  declare isActive: boolean;
   declare groupId: number | null;
   declare lastScheduledAt: Date | null;
   declare createdAt: Date;
@@ -102,6 +103,12 @@ export function initCheck(sequelize: Sequelize): typeof Check {
         allowNull: false,
         defaultValue: "script",
         field: "execution_mode",
+      },
+      isActive: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: true,
+        field: "is_active",
       },
       groupId: {
         type: DataTypes.INTEGER,

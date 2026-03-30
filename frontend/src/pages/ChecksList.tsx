@@ -43,7 +43,9 @@ import DriveFileMoveIcon from "@mui/icons-material/DriveFileMove";
 import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutline";
 import CreateNewFolderIcon from "@mui/icons-material/CreateNewFolder";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { listChecks, deleteCheck, getCheck, runCheck, getJobStatus, saveCheck, listCheckGroups, createCheckGroup, deleteCheckGroup, moveCheckToGroup, type CheckSummary, type CheckRun, type CheckGroup } from "../services/api";
+import PauseCircleOutlineIcon from "@mui/icons-material/PauseCircleOutline";
+import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutline";
+import { listChecks, deleteCheck, getCheck, runCheck, getJobStatus, saveCheck, listCheckGroups, createCheckGroup, deleteCheckGroup, moveCheckToGroup, setCheckActive, type CheckSummary, type CheckRun, type CheckGroup } from "../services/api";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
@@ -156,6 +158,14 @@ export default function ChecksList() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["checks"] });
       setDeleteTarget(null);
+    },
+  });
+
+  const toggleActiveMutation = useMutation({
+    mutationFn: ({ hashId, isActive }: { hashId: string; isActive: boolean }) =>
+      setCheckActive(hashId, isActive),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["checks"] });
     },
   });
 
@@ -386,7 +396,7 @@ export default function ChecksList() {
               key={check.hashId}
               hover
               onClick={() => { window.location.href = `/app/checks/${check.hashId}`; }}
-              sx={{ cursor: "pointer", "&:last-child td": { borderBottom: 0 } }}
+              sx={{ cursor: "pointer", "&:last-child td": { borderBottom: 0 }, ...(check.isActive === false && { opacity: 0.45 }) }}
             >
               <TableCell>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1, pl: indented ? 4 : 0 }}>
@@ -613,6 +623,25 @@ export default function ChecksList() {
               <ListItemText>Remove from Group</ListItemText>
             </MenuItem>
           )}
+          {(() => {
+            const menuCheck = menuCheckId ? checks?.find((c) => c.hashId === menuCheckId) : null;
+            const isActive = menuCheck?.isActive ?? true;
+            return (
+              <MenuItem onClick={() => {
+                const id = menuCheckId;
+                setMenuAnchor(null);
+                setMenuCheckId(null);
+                if (id) toggleActiveMutation.mutate({ hashId: id, isActive: !isActive });
+              }}>
+                <ListItemIcon>
+                  {isActive
+                    ? <PauseCircleOutlineIcon fontSize="small" sx={{ color: "text.secondary" }} />
+                    : <PlayCircleOutlineIcon fontSize="small" sx={{ color: "success.main" }} />}
+                </ListItemIcon>
+                <ListItemText>{isActive ? "Deactivate" : "Activate"}</ListItemText>
+              </MenuItem>
+            );
+          })()}
           <MenuItem onClick={() => {
             const target = checks?.find((c) => c.hashId === menuCheckId) ?? null;
             setMenuAnchor(null);

@@ -1,14 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '../test/test-utils';
+import { getHeartbeat, getHeartbeatPings, getHeartbeatStateChanges } from '../services/api';
 import HeartbeatPage from './HeartbeatPage';
 
 // Mock API
-vi.mock('../services/api', () => ({
-  getHeartbeat: vi.fn(),
-  getHeartbeatPings: vi.fn(),
-  getHeartbeatStateChanges: vi.fn(),
-  deleteHeartbeat: vi.fn(),
-}));
+vi.mock('../services/api');
 
 // Mock useParams
 vi.mock('react-router-dom', async () => {
@@ -37,18 +33,16 @@ describe('HeartbeatPage', () => {
   });
 
   it('shows loading state', () => {
-    const { getHeartbeat, getHeartbeatPings, getHeartbeatStateChanges } = require('../services/api');
-    getHeartbeat.mockReturnValue(new Promise(() => {}));
-    getHeartbeatPings.mockResolvedValue([]);
-    getHeartbeatStateChanges.mockResolvedValue([]);
+    vi.mocked(getHeartbeat).mockReturnValue(new Promise(() => {}));
+    vi.mocked(getHeartbeatPings).mockResolvedValue([]);
+    vi.mocked(getHeartbeatStateChanges).mockResolvedValue([]);
 
     render(<HeartbeatPage />);
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 
   it('displays heartbeat details', async () => {
-    const { getHeartbeat, getHeartbeatPings, getHeartbeatStateChanges } = require('../services/api');
-    getHeartbeat.mockResolvedValue({
+    vi.mocked(getHeartbeat).mockResolvedValue({
       hashId: 'hb123',
       name: 'Test Heartbeat',
       status: 'up',
@@ -56,8 +50,8 @@ describe('HeartbeatPage', () => {
       graceSeconds: 60,
       lastPingAt: new Date().toISOString(),
     });
-    getHeartbeatPings.mockResolvedValue([]);
-    getHeartbeatStateChanges.mockResolvedValue([]);
+    vi.mocked(getHeartbeatPings).mockResolvedValue([]);
+    vi.mocked(getHeartbeatStateChanges).mockResolvedValue([]);
 
     render(<HeartbeatPage />);
     await waitFor(() => {
@@ -67,8 +61,7 @@ describe('HeartbeatPage', () => {
   });
 
   it('shows Edit and Delete buttons', async () => {
-    const { getHeartbeat, getHeartbeatPings, getHeartbeatStateChanges } = require('../services/api');
-    getHeartbeat.mockResolvedValue({
+    vi.mocked(getHeartbeat).mockResolvedValue({
       hashId: 'hb123',
       name: 'Test Heartbeat',
       status: 'up',
@@ -76,8 +69,8 @@ describe('HeartbeatPage', () => {
       graceSeconds: 60,
       lastPingAt: new Date().toISOString(),
     });
-    getHeartbeatPings.mockResolvedValue([]);
-    getHeartbeatStateChanges.mockResolvedValue([]);
+    vi.mocked(getHeartbeatPings).mockResolvedValue([]);
+    vi.mocked(getHeartbeatStateChanges).mockResolvedValue([]);
 
     render(<HeartbeatPage />);
     await waitFor(() => {

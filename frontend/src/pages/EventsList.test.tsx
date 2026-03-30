@@ -1,11 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '../test/test-utils';
+import { listEvents } from '../services/api';
 import EventsList from './EventsList';
 
 // Mock API
-vi.mock('../services/api', () => ({
-  listEvents: vi.fn(),
-}));
+vi.mock('../services/api');
 
 describe('EventsList', () => {
   beforeEach(() => {
@@ -13,16 +12,14 @@ describe('EventsList', () => {
   });
 
   it('shows loading state', () => {
-    const { listEvents } = require('../services/api');
-    listEvents.mockReturnValue(new Promise(() => {}));
+    vi.mocked(listEvents).mockReturnValue(new Promise(() => {}));
 
     render(<EventsList />);
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 
   it('shows heading and description', async () => {
-    const { listEvents } = require('../services/api');
-    listEvents.mockResolvedValue([]);
+    vi.mocked(listEvents).mockResolvedValue([]);
 
     render(<EventsList />);
     await waitFor(() => {
@@ -32,8 +29,7 @@ describe('EventsList', () => {
   });
 
   it('shows empty state when no events', async () => {
-    const { listEvents } = require('../services/api');
-    listEvents.mockResolvedValue([]);
+    vi.mocked(listEvents).mockResolvedValue([]);
 
     render(<EventsList />);
     await waitFor(() => {
@@ -42,8 +38,7 @@ describe('EventsList', () => {
   });
 
   it('shows filter chips when events exist', async () => {
-    const { listEvents } = require('../services/api');
-    listEvents.mockResolvedValue([
+    vi.mocked(listEvents).mockResolvedValue([
       {
         id: 1,
         hashId: 'event1',

@@ -3,13 +3,7 @@ import { render, screen, waitFor } from '../test/test-utils';
 import WebhookChannelSetup from './WebhookChannelSetup';
 
 // Mock API
-vi.mock('../services/api', () => ({
-  getAlertChannel: vi.fn(),
-  createAlertChannel: vi.fn(),
-  updateAlertChannel: vi.fn(),
-  testWebhook: vi.fn(),
-  bulkUpdateAlertChannel: vi.fn(),
-}));
+vi.mock('../services/api');
 
 // Mock useParams - test create mode
 vi.mock('react-router-dom', async () => {

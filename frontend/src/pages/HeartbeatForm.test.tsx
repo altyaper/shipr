@@ -1,14 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '../test/test-utils';
+import { listAlertChannels } from '../services/api';
 import HeartbeatForm from './HeartbeatForm';
 
 // Mock API
-vi.mock('../services/api', () => ({
-  getHeartbeat: vi.fn(),
-  createHeartbeat: vi.fn(),
-  updateHeartbeat: vi.fn(),
-  listAlertChannels: vi.fn(),
-}));
+vi.mock('../services/api');
 
 // Mock useParams - test both create and edit modes
 vi.mock('react-router-dom', async () => {
@@ -26,8 +22,7 @@ describe('HeartbeatForm', () => {
   });
 
   it('shows form heading for new heartbeat', async () => {
-    const { listAlertChannels } = require('../services/api');
-    listAlertChannels.mockResolvedValue([]);
+    vi.mocked(listAlertChannels).mockResolvedValue([]);
 
     render(<HeartbeatForm />);
     await waitFor(() => {
@@ -36,8 +31,7 @@ describe('HeartbeatForm', () => {
   });
 
   it('renders without crashing', async () => {
-    const { listAlertChannels } = require('../services/api');
-    listAlertChannels.mockResolvedValue([]);
+    vi.mocked(listAlertChannels).mockResolvedValue([]);
 
     render(<HeartbeatForm />);
     await waitFor(() => {
@@ -46,8 +40,7 @@ describe('HeartbeatForm', () => {
   });
 
   it('shows save and cancel buttons', async () => {
-    const { listAlertChannels } = require('../services/api');
-    listAlertChannels.mockResolvedValue([]);
+    vi.mocked(listAlertChannels).mockResolvedValue([]);
 
     render(<HeartbeatForm />);
     await waitFor(() => {
@@ -57,8 +50,7 @@ describe('HeartbeatForm', () => {
   });
 
   it('shows ping URL section', async () => {
-    const { listAlertChannels } = require('../services/api');
-    listAlertChannels.mockResolvedValue([]);
+    vi.mocked(listAlertChannels).mockResolvedValue([]);
 
     render(<HeartbeatForm />);
     await waitFor(() => {

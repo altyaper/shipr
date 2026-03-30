@@ -1,13 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '../test/test-utils';
+import { getCheck, archiveTestErrorGroup, deleteTestErrorGroup } from '../services/api';
 import CheckPage from './CheckPage';
 
 // Mock API
-vi.mock('../services/api', () => ({
-  getCheck: vi.fn(),
-  archiveTestErrorGroup: vi.fn(),
-  deleteTestErrorGroup: vi.fn(),
-}));
+vi.mock('../services/api');
 
 // Mock useParams
 vi.mock('react-router-dom', async () => {
@@ -48,16 +45,14 @@ describe('CheckPage', () => {
   });
 
   it('shows loading state', () => {
-    const { getCheck } = require('../services/api');
-    getCheck.mockReturnValue(new Promise(() => {}));
+    vi.mocked(getCheck).mockReturnValue(new Promise(() => {}));
 
     render(<CheckPage />);
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 
   it('displays check name and action buttons', async () => {
-    const { getCheck } = require('../services/api');
-    getCheck.mockResolvedValue({
+    vi.mocked(getCheck).mockResolvedValue({
       hashId: 'check123',
       name: 'Test Check',
       script: 'test script',

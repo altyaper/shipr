@@ -1,12 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '../test/test-utils';
+import { getEvent, getCheck } from '../services/api';
 import EventDetail from './EventDetail';
 
 // Mock API
-vi.mock('../services/api', () => ({
-  getEvent: vi.fn(),
-  getCheck: vi.fn(),
-}));
+vi.mock('../services/api');
 
 // Mock useParams
 vi.mock('react-router-dom', async () => {
@@ -28,17 +26,15 @@ describe('EventDetail', () => {
   });
 
   it('shows loading state', () => {
-    const { getEvent, getCheck } = require('../services/api');
-    getEvent.mockReturnValue(new Promise(() => {}));
-    getCheck.mockResolvedValue(null);
+    vi.mocked(getEvent).mockReturnValue(new Promise(() => {}));
+    vi.mocked(getCheck).mockResolvedValue(null);
 
     render(<EventDetail />);
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 
   it('displays event details', async () => {
-    const { getEvent, getCheck } = require('../services/api');
-    getEvent.mockResolvedValue({
+    vi.mocked(getEvent).mockResolvedValue({
       hashId: 'event123',
       checkHashId: 'check123',
       checkName: 'Test Check',
@@ -50,7 +46,7 @@ describe('EventDetail', () => {
       networkLogs: [],
       navigations: [],
     });
-    getCheck.mockResolvedValue({
+    vi.mocked(getCheck).mockResolvedValue({
       hashId: 'check123',
       name: 'Test Check',
       script: 'test script',
@@ -65,8 +61,7 @@ describe('EventDetail', () => {
   });
 
   it('shows tabs for Pages, Console, and Network', async () => {
-    const { getEvent, getCheck } = require('../services/api');
-    getEvent.mockResolvedValue({
+    vi.mocked(getEvent).mockResolvedValue({
       hashId: 'event123',
       checkHashId: 'check123',
       checkName: 'Test Check',
@@ -78,7 +73,7 @@ describe('EventDetail', () => {
       networkLogs: [],
       navigations: [],
     });
-    getCheck.mockResolvedValue(null);
+    vi.mocked(getCheck).mockResolvedValue(null);
 
     render(<EventDetail />);
     await waitFor(() => {

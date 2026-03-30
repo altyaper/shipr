@@ -1,13 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '../test/test-utils';
+import { listAlertChannels, listEnvVariables } from '../services/api';
 import Playground from './Playground';
 
 // Mock API
-vi.mock('../services/api', () => ({
-  getCheck: vi.fn(),
-  listAlertChannels: vi.fn(),
-  listEnvVariables: vi.fn(),
-}));
+vi.mock('../services/api');
 
 // Mock hooks
 vi.mock('../hooks/useRunCheck', () => ({
@@ -51,27 +48,24 @@ describe('Playground', () => {
   });
 
   it('renders without crashing', async () => {
-    const { listAlertChannels, listEnvVariables } = require('../services/api');
-    listAlertChannels.mockResolvedValue([]);
-    listEnvVariables.mockResolvedValue([]);
+    vi.mocked(listAlertChannels).mockResolvedValue([]);
+    vi.mocked(listEnvVariables).mockResolvedValue([]);
 
     render(<Playground />);
     expect(screen.getByPlaceholderText('Untitled Check')).toBeInTheDocument();
   });
 
   it('shows run button', async () => {
-    const { listAlertChannels, listEnvVariables } = require('../services/api');
-    listAlertChannels.mockResolvedValue([]);
-    listEnvVariables.mockResolvedValue([]);
+    vi.mocked(listAlertChannels).mockResolvedValue([]);
+    vi.mocked(listEnvVariables).mockResolvedValue([]);
 
     render(<Playground />);
     expect(screen.getByRole('button', { name: /run/i })).toBeInTheDocument();
   });
 
   it('shows save button', async () => {
-    const { listAlertChannels, listEnvVariables } = require('../services/api');
-    listAlertChannels.mockResolvedValue([]);
-    listEnvVariables.mockResolvedValue([]);
+    vi.mocked(listAlertChannels).mockResolvedValue([]);
+    vi.mocked(listEnvVariables).mockResolvedValue([]);
 
     render(<Playground />);
     expect(screen.getByRole('button', { name: /save/i })).toBeInTheDocument();

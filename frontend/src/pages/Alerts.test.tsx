@@ -1,16 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '../test/test-utils';
+import { getAlertsConfig, listAlertChannels, saveAlertsConfig, deleteAlertChannel, testEmail, testWebhook } from '../services/api';
 import Alerts from './Alerts';
 
 // Mock API
-vi.mock('../services/api', () => ({
-  getAlertsConfig: vi.fn(),
-  listAlertChannels: vi.fn(),
-  saveAlertsConfig: vi.fn(),
-  deleteAlertChannel: vi.fn(),
-  testEmail: vi.fn(),
-  testWebhook: vi.fn(),
-}));
+vi.mock('../services/api');
 
 describe('Alerts', () => {
   beforeEach(() => {
@@ -18,18 +12,16 @@ describe('Alerts', () => {
   });
 
   it('shows loading state', () => {
-    const { listAlertChannels, getAlertsConfig } = require('../services/api');
-    listAlertChannels.mockReturnValue(new Promise(() => {}));
-    getAlertsConfig.mockResolvedValue({ escalation: { consecutiveFailures: 1 }, reminders: { maxReminders: 3, intervalMinutes: 15 }, channels: [] });
+    vi.mocked(listAlertChannels).mockReturnValue(new Promise(() => {}));
+    vi.mocked(getAlertsConfig).mockResolvedValue({ escalation: { consecutiveFailures: 1 }, reminders: { maxReminders: 3, intervalMinutes: 15 }, channels: [] });
 
     render(<Alerts />);
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 
   it('shows heading and save button', async () => {
-    const { listAlertChannels, getAlertsConfig } = require('../services/api');
-    listAlertChannels.mockResolvedValue([]);
-    getAlertsConfig.mockResolvedValue({ escalation: { consecutiveFailures: 1 }, reminders: { maxReminders: 3, intervalMinutes: 15 }, channels: [] });
+    vi.mocked(listAlertChannels).mockResolvedValue([]);
+    vi.mocked(getAlertsConfig).mockResolvedValue({ escalation: { consecutiveFailures: 1 }, reminders: { maxReminders: 3, intervalMinutes: 15 }, channels: [] });
 
     render(<Alerts />);
     await waitFor(() => {
@@ -39,9 +31,8 @@ describe('Alerts', () => {
   });
 
   it('shows alert configuration sections', async () => {
-    const { listAlertChannels, getAlertsConfig } = require('../services/api');
-    listAlertChannels.mockResolvedValue([]);
-    getAlertsConfig.mockResolvedValue({ escalation: { consecutiveFailures: 1 }, reminders: { maxReminders: 3, intervalMinutes: 15 }, channels: [] });
+    vi.mocked(listAlertChannels).mockResolvedValue([]);
+    vi.mocked(getAlertsConfig).mockResolvedValue({ escalation: { consecutiveFailures: 1 }, reminders: { maxReminders: 3, intervalMinutes: 15 }, channels: [] });
 
     render(<Alerts />);
     await waitFor(() => {
@@ -52,9 +43,8 @@ describe('Alerts', () => {
   });
 
   it('shows empty channels message when no channels configured', async () => {
-    const { listAlertChannels, getAlertsConfig } = require('../services/api');
-    listAlertChannels.mockResolvedValue([]);
-    getAlertsConfig.mockResolvedValue({ escalation: { consecutiveFailures: 1 }, reminders: { maxReminders: 3, intervalMinutes: 15 }, channels: [] });
+    vi.mocked(listAlertChannels).mockResolvedValue([]);
+    vi.mocked(getAlertsConfig).mockResolvedValue({ escalation: { consecutiveFailures: 1 }, reminders: { maxReminders: 3, intervalMinutes: 15 }, channels: [] });
 
     render(<Alerts />);
     await waitFor(() => {

@@ -1,12 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '../test/test-utils';
+import { getHeartbeat, getHeartbeatPingDetail } from '../services/api';
 import HeartbeatEventDetail from './HeartbeatEventDetail';
 
 // Mock API
-vi.mock('../services/api', () => ({
-  getHeartbeat: vi.fn(),
-  getHeartbeatPingDetail: vi.fn(),
-}));
+vi.mock('../services/api');
 
 // Mock useParams
 vi.mock('react-router-dom', async () => {
@@ -24,21 +22,19 @@ describe('HeartbeatEventDetail', () => {
   });
 
   it('shows loading state', () => {
-    const { getHeartbeat, getHeartbeatPingDetail } = require('../services/api');
-    getHeartbeat.mockResolvedValue({ hashId: 'hb123', name: 'Test Heartbeat' });
-    getHeartbeatPingDetail.mockReturnValue(new Promise(() => {}));
+    vi.mocked(getHeartbeat).mockResolvedValue({ hashId: 'hb123', name: 'Test Heartbeat' });
+    vi.mocked(getHeartbeatPingDetail).mockReturnValue(new Promise(() => {}));
 
     render(<HeartbeatEventDetail />);
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 
   it('displays ping details', async () => {
-    const { getHeartbeat, getHeartbeatPingDetail } = require('../services/api');
-    getHeartbeat.mockResolvedValue({
+    vi.mocked(getHeartbeat).mockResolvedValue({
       hashId: 'hb123',
       name: 'Test Heartbeat',
     });
-    getHeartbeatPingDetail.mockResolvedValue({
+    vi.mocked(getHeartbeatPingDetail).mockResolvedValue({
       hashId: 'ping456',
       pingedAt: new Date().toISOString(),
       method: 'POST',
@@ -56,12 +52,11 @@ describe('HeartbeatEventDetail', () => {
   });
 
   it('shows request details section', async () => {
-    const { getHeartbeat, getHeartbeatPingDetail } = require('../services/api');
-    getHeartbeat.mockResolvedValue({
+    vi.mocked(getHeartbeat).mockResolvedValue({
       hashId: 'hb123',
       name: 'Test Heartbeat',
     });
-    getHeartbeatPingDetail.mockResolvedValue({
+    vi.mocked(getHeartbeatPingDetail).mockResolvedValue({
       hashId: 'ping456',
       pingedAt: new Date().toISOString(),
       method: 'POST',

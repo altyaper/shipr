@@ -1,12 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '../test/test-utils';
+import { listHeartbeats } from '../services/api';
 import HeartbeatsList from './HeartbeatsList';
 
 // Mock API
-vi.mock('../services/api', () => ({
-  listHeartbeats: vi.fn(),
-  deleteHeartbeat: vi.fn(),
-}));
+vi.mock('../services/api');
 
 // Mock useNavigate
 vi.mock('react-router-dom', async () => {
@@ -23,8 +21,7 @@ describe('HeartbeatsList', () => {
   });
 
   it('shows heading', async () => {
-    const { listHeartbeats } = require('../services/api');
-    listHeartbeats.mockResolvedValue([]);
+    vi.mocked(listHeartbeats).mockResolvedValue([]);
 
     render(<HeartbeatsList />);
     await waitFor(() => {
@@ -33,16 +30,14 @@ describe('HeartbeatsList', () => {
   });
 
   it('shows loading state', () => {
-    const { listHeartbeats } = require('../services/api');
-    listHeartbeats.mockReturnValue(new Promise(() => {}));
+    vi.mocked(listHeartbeats).mockReturnValue(new Promise(() => {}));
 
     render(<HeartbeatsList />);
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 
   it('shows empty state when no heartbeats', async () => {
-    const { listHeartbeats } = require('../services/api');
-    listHeartbeats.mockResolvedValue([]);
+    vi.mocked(listHeartbeats).mockResolvedValue([]);
 
     render(<HeartbeatsList />);
     await waitFor(() => {
@@ -51,8 +46,7 @@ describe('HeartbeatsList', () => {
   });
 
   it('shows filter chips when heartbeats exist', async () => {
-    const { listHeartbeats } = require('../services/api');
-    listHeartbeats.mockResolvedValue([
+    vi.mocked(listHeartbeats).mockResolvedValue([
       {
         hashId: 'hb1',
         name: 'Test Heartbeat',

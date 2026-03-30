@@ -9,7 +9,7 @@ lerna-debug.log*
 
 node_modules
 dist
-data/projects
+**/data/projects
 .env
 .env.*
 dist-ssr

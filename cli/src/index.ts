@@ -2,11 +2,15 @@
 import { Command } from "commander";
 import { loginCommand } from "./commands/login";
 import { runCommand } from "./commands/run";
+import { deployCommand } from "./commands/deploy";
 import {
   checksListCommand,
   checksGetCommand,
   checksStatsCommand,
 } from "./commands/checks";
+
+// Re-export config helpers for use in shipr.config.ts and *.check.ts files
+export { defineConfig, defineCheck } from "./types";
 
 const program = new Command();
 
@@ -59,5 +63,13 @@ checks
   .argument("<hashId>", "Check hash ID")
   .option("-p, --period <period>", "Time period (1h, 3h, 24h, 7d, 30d)", "24h")
   .action(checksStatsCommand);
+
+program
+  .command("deploy")
+  .description("Deploy checks from local config to the server")
+  .option("-p, --preview", "Show what would change without deploying")
+  .option("-f, --force", "Skip confirmation prompt")
+  .option("--config <path>", "Path to shipr.config.ts")
+  .action(deployCommand);
 
 program.parse();

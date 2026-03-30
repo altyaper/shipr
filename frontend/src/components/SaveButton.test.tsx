@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { screen, waitFor, fireEvent } from "@testing-library/react";
 import { render } from "../test/test-utils";
 import { createRef } from "react";
 import SaveButton, { type SaveButtonHandle } from "./SaveButton";
@@ -27,23 +26,21 @@ describe("SaveButton", () => {
     expect(screen.getByRole("button", { name: /saved!/i })).toBeInTheDocument();
   });
 
-  it("calls onSave with savedName directly when savedName exists", async () => {
-    const user = userEvent.setup();
+  it("calls onSave with savedName directly when savedName exists", () => {
     const onSave = vi.fn();
     render(<SaveButton onSave={onSave} loading={false} savedName="My Check" justSaved={false} />);
 
-    await user.click(screen.getByRole("button"));
+    screen.getByRole("button").click();
 
     expect(onSave).toHaveBeenCalledWith("My Check");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("opens dialog when no savedName and user clicks button", async () => {
-    const user = userEvent.setup();
     const onSave = vi.fn();
     render(<SaveButton onSave={onSave} loading={false} savedName={null} justSaved={false} />);
 
-    await user.click(screen.getByRole("button", { name: /save check/i }));
+    screen.getByRole("button", { name: /save check/i }).click();
 
     await waitFor(() => {
       expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -52,11 +49,10 @@ describe("SaveButton", () => {
   });
 
   it("dialog Save button is disabled when name is empty", async () => {
-    const user = userEvent.setup();
     const onSave = vi.fn();
     render(<SaveButton onSave={onSave} loading={false} savedName={null} justSaved={false} />);
 
-    await user.click(screen.getByRole("button", { name: /save check/i }));
+    screen.getByRole("button", { name: /save check/i }).click();
 
     await waitFor(() => {
       expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -67,19 +63,18 @@ describe("SaveButton", () => {
   });
 
   it("calls onSave with trimmed name when Save is clicked in dialog", async () => {
-    const user = userEvent.setup();
     const onSave = vi.fn();
     render(<SaveButton onSave={onSave} loading={false} savedName={null} justSaved={false} />);
 
-    await user.click(screen.getByRole("button", { name: /save check/i }));
+    screen.getByRole("button", { name: /save check/i }).click();
 
     await waitFor(() => {
       expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
 
     const input = screen.getByLabelText("Check Name");
-    await user.type(input, "  New Check  ");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(input, { target: { value: "  New Check  " } });
+    screen.getByRole("button", { name: "Save" }).click();
 
     expect(onSave).toHaveBeenCalledWith("New Check");
     await waitFor(() => {
@@ -88,17 +83,16 @@ describe("SaveButton", () => {
   });
 
   it("closes dialog when Cancel is clicked", async () => {
-    const user = userEvent.setup();
     const onSave = vi.fn();
     render(<SaveButton onSave={onSave} loading={false} savedName={null} justSaved={false} />);
 
-    await user.click(screen.getByRole("button", { name: /save check/i }));
+    screen.getByRole("button", { name: /save check/i }).click();
 
     await waitFor(() => {
       expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    screen.getByRole("button", { name: "Cancel" }).click();
 
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

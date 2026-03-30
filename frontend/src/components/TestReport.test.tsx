@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { screen, waitFor } from "@testing-library/react";
 import { render } from "../test/test-utils";
 import TestReport from "./TestReport";
 import type { PlaywrightTestReport } from "../services/websocket";
@@ -149,7 +148,6 @@ describe("TestReport", () => {
   });
 
   it("opens preview dialog when screenshot is clicked", async () => {
-    const user = userEvent.setup();
     const report: PlaywrightTestReport = {
       suites: [],
       screenshots: [
@@ -163,9 +161,11 @@ describe("TestReport", () => {
     render(<TestReport report={report} />);
 
     const screenshot = screen.getByAltText("test.png");
-    await user.click(screenshot);
+    screenshot.click();
 
-    expect(screen.getByAltText("Screenshot preview")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByAltText("Screenshot preview")).toBeInTheDocument();
+    });
   });
 
   it("displays error messages for failed tests", () => {

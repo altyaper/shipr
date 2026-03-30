@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
 import { screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { render } from "../test/test-utils";
 import RunButton from "./RunButton";
 
@@ -19,12 +18,11 @@ describe("RunButton", () => {
     expect(screen.getByRole("button", { name: /scheduling/i })).toBeInTheDocument();
   });
 
-  it("calls onClick when clicked", async () => {
-    const user = userEvent.setup();
+  it("calls onClick when clicked", () => {
     const onClick = vi.fn();
     render(<RunButton onClick={onClick} loading={false} />);
 
-    await user.click(screen.getByRole("button"));
+    screen.getByRole("button").click();
 
     expect(onClick).toHaveBeenCalledOnce();
   });

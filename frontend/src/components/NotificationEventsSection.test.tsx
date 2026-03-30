@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { screen, waitFor } from "@testing-library/react";
 import { render } from "../test/test-utils";
 import NotificationEventsSection, { DEFAULT_NOTIFICATION_EVENTS } from "./NotificationEventsSection";
 
@@ -27,50 +26,53 @@ describe("NotificationEventsSection", () => {
   });
 
   it("calls onChange with toggled failure when failure checkbox is clicked", async () => {
-    const user = userEvent.setup();
     const onChange = vi.fn();
     const value = { recovery: false, degradation: false, failure: false };
     render(<NotificationEventsSection value={value} onChange={onChange} />);
 
     const failureCheckbox = screen.getByRole("checkbox", { name: /a check fails/i });
-    await user.click(failureCheckbox);
+    failureCheckbox.click();
 
-    expect(onChange).toHaveBeenCalledWith({
-      recovery: false,
-      degradation: false,
-      failure: true,
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalledWith({
+        recovery: false,
+        degradation: false,
+        failure: true,
+      });
     });
   });
 
   it("calls onChange with toggled degradation when degradation checkbox is clicked", async () => {
-    const user = userEvent.setup();
     const onChange = vi.fn();
     const value = { recovery: true, degradation: false, failure: true };
     render(<NotificationEventsSection value={value} onChange={onChange} />);
 
     const degradationCheckbox = screen.getByRole("checkbox", { name: /a check degrades/i });
-    await user.click(degradationCheckbox);
+    degradationCheckbox.click();
 
-    expect(onChange).toHaveBeenCalledWith({
-      recovery: true,
-      degradation: true,
-      failure: true,
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalledWith({
+        recovery: true,
+        degradation: true,
+        failure: true,
+      });
     });
   });
 
   it("calls onChange with toggled recovery when recovery checkbox is clicked", async () => {
-    const user = userEvent.setup();
     const onChange = vi.fn();
     const value = { recovery: true, degradation: false, failure: false };
     render(<NotificationEventsSection value={value} onChange={onChange} />);
 
     const recoveryCheckbox = screen.getByRole("checkbox", { name: /a check recovers/i });
-    await user.click(recoveryCheckbox);
+    recoveryCheckbox.click();
 
-    expect(onChange).toHaveBeenCalledWith({
-      recovery: false,
-      degradation: false,
-      failure: false,
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalledWith({
+        recovery: false,
+        degradation: false,
+        failure: false,
+      });
     });
   });
 

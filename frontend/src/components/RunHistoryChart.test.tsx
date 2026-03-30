@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
 import { screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { render } from "../test/test-utils";
 import RunHistoryChart from "./RunHistoryChart";
 
@@ -31,8 +30,7 @@ describe("RunHistoryChart", () => {
     expect(runBars.length).toBe(3);
   });
 
-  it("stops event propagation on click", async () => {
-    const user = userEvent.setup();
+  it("stops event propagation on click", () => {
     const parentClickHandler = vi.fn();
     const runs = [
       { id: 1, status: "healthy", durationMs: 1000, createdAt: "2024-01-01T00:00:00Z" },
@@ -46,15 +44,14 @@ describe("RunHistoryChart", () => {
 
     const chart = container.querySelector("[class*='MuiBox-root']");
     if (chart) {
-      await user.click(chart as HTMLElement);
+      (chart as HTMLElement).click();
     }
 
     // If stopPropagation works, parent handler should not be called
     expect(parentClickHandler).not.toHaveBeenCalled();
   });
 
-  it("shows tooltip on hover", async () => {
-    const user = userEvent.setup();
+  it("renders bars with correct styling", () => {
     const runs = [
       { id: 1, status: "healthy", durationMs: 1234, createdAt: "2024-01-01T12:00:00Z" },
     ];

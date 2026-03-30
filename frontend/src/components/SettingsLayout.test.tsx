@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { screen, waitFor } from "@testing-library/react";
 import { render } from "../test/test-utils";
 import { Route, Routes } from "react-router-dom";
 import SettingsLayout from "./SettingsLayout";
@@ -53,7 +52,6 @@ describe("SettingsLayout", () => {
   });
 
   it("navigates to General when clicked", async () => {
-    const user = userEvent.setup();
     render(
       <Routes>
         <Route path="/app/settings" element={<SettingsLayout />}>
@@ -64,13 +62,14 @@ describe("SettingsLayout", () => {
       { initialEntries: ["/app/settings/api-keys"] }
     );
 
-    await user.click(screen.getByText("General"));
+    screen.getByText("General").click();
 
-    expect(screen.getByText("General Page")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("General Page")).toBeInTheDocument();
+    });
   });
 
   it("navigates to API Keys when clicked", async () => {
-    const user = userEvent.setup();
     render(
       <Routes>
         <Route path="/app/settings" element={<SettingsLayout />}>
@@ -81,8 +80,10 @@ describe("SettingsLayout", () => {
       { initialEntries: ["/app/settings/general"] }
     );
 
-    await user.click(screen.getByText("API Keys"));
+    screen.getByText("API Keys").click();
 
-    expect(screen.getByText("API Keys Page")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("API Keys Page")).toBeInTheDocument();
+    });
   });
 });

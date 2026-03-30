@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { screen, fireEvent } from "@testing-library/react";
 import { render } from "../test/test-utils";
 import LogsPanel from "./LogsPanel";
 
@@ -39,19 +38,24 @@ describe("LogsPanel", () => {
     expect(screen.getByText(/Click "Schedule now" to execute your Playwright script/i)).toBeInTheDocument();
   });
 
-  it("can collapse and expand", async () => {
-    const user = userEvent.setup();
+  it("can collapse and expand", () => {
     render(<LogsPanel logs="Some logs" status={null} />);
 
     expect(screen.getByText("Some logs")).toBeInTheDocument();
 
-    // Click to collapse
-    await user.click(screen.getByText("Execution Logs"));
+    // Click to collapse - click on the header that has onClick handler
+    const header = screen.getByText("Execution Logs").parentElement?.parentElement;
+    if (header) {
+      fireEvent.click(header);
+    }
 
+    // After collapse, logs should be hidden
     expect(screen.queryByText("Some logs")).not.toBeInTheDocument();
 
     // Click to expand again
-    await user.click(screen.getByText("Execution Logs"));
+    if (header) {
+      fireEvent.click(header);
+    }
 
     expect(screen.getByText("Some logs")).toBeInTheDocument();
   });

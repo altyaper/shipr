@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, fireEvent } from "@testing-library/react";
 import { render } from "../test/test-utils";
 import EnvironmentSelector from "./EnvironmentSelector";
 
@@ -8,7 +8,7 @@ describe("EnvironmentSelector", () => {
     const onChange = vi.fn();
     render(<EnvironmentSelector value="development" onChange={onChange} />);
 
-    expect(screen.getByText("Environment")).toBeInTheDocument();
+    expect(screen.getAllByText("Environment")[0]).toBeInTheDocument();
   });
 
   it("displays the current value", () => {
@@ -22,7 +22,8 @@ describe("EnvironmentSelector", () => {
     const onChange = vi.fn();
     render(<EnvironmentSelector value="development" onChange={onChange} />);
 
-    screen.getByRole("combobox").click();
+    const select = screen.getByRole("combobox");
+    fireEvent.mouseDown(select);
 
     await waitFor(() => {
       expect(screen.getByRole("option", { name: "Development" })).toBeInTheDocument();
@@ -35,7 +36,8 @@ describe("EnvironmentSelector", () => {
     const onChange = vi.fn();
     render(<EnvironmentSelector value="development" onChange={onChange} />);
 
-    screen.getByRole("combobox").click();
+    const select = screen.getByRole("combobox");
+    fireEvent.mouseDown(select);
 
     await waitFor(() => {
       expect(screen.getByRole("option", { name: "Staging" })).toBeInTheDocument();

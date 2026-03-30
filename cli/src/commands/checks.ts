@@ -62,19 +62,21 @@ export async function checksListCommand(options: {
     // Table header
     console.log(
       chalk.bold(
-        pad("NAME", 30) + pad("STATUS", 12) + pad("ENV", 14) + pad("SCHEDULE", 12) + "ID"
+        pad("NAME", 30) + pad("STATUS", 12) + pad("MODE", 10) + pad("ENV", 14) + pad("SCHEDULE", 12) + "ID"
       )
     );
-    console.log(chalk.dim("─".repeat(90)));
+    console.log(chalk.dim("─".repeat(100)));
 
     for (const c of checks) {
       const status = c.previousRunStatus || "—";
       const statusColor =
         status === "healthy" ? chalk.green : status === "degraded" ? chalk.yellow : status === "failed" ? chalk.red : chalk.dim;
+      const mode = c.executionMode === "project" ? c.suite || "project" : "script";
 
       console.log(
         pad(truncate(c.name, 28), 30) +
           statusColor(pad(status, 12)) +
+          pad(mode, 10) +
           pad(c.environment || "—", 14) +
           pad(c.scheduleInterval || "—", 12) +
           chalk.dim(c.hashId)
@@ -106,6 +108,8 @@ export async function checksGetCommand(
     console.log(chalk.bold.underline(check.name));
     console.log();
     printField("ID", check.hashId);
+    printField("Mode", check.executionMode === "project" ? "project" : "script");
+    if (check.suite) printField("Suite", check.suite);
     printField("Environment", check.environment);
     printField("Status", colorStatus(check.previousRunStatus));
     printField("Schedule", check.scheduleInterval || "manual");

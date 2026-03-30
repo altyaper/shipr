@@ -17,7 +17,13 @@ const POLL_INTERVAL_MS = 2000;
 
 export async function runCommand(
   scriptPath: string | undefined,
-  options: { environment: string; env?: string[]; check?: string; suite?: string }
+  options: {
+    environment: string;
+    env?: string[];
+    check?: string;
+    suite?: string;
+    verbose?: boolean;
+  }
 ): Promise<void> {
   const config = loadConfig();
   if (!config) {
@@ -41,12 +47,13 @@ export async function runCommand(
   }
 
   const ora = (await import("ora")).default;
+  const verbose = options.verbose ?? false;
 
   // Determine mode: suite-based or script-based
   if (options.suite) {
-    await runProjectCheck(config, options.suite, options.environment, envVars, options.check, ora);
+    await runProjectCheck(config, options.suite, options.environment, envVars, options.check, ora, verbose);
   } else if (scriptPath) {
-    await runScriptCheck(config, scriptPath, options.environment, envVars, options.check, ora);
+    await runScriptCheck(config, scriptPath, options.environment, envVars, options.check, ora, verbose);
   } else {
     console.error(chalk.red("Provide a <script> path or use --suite <name>."));
     process.exit(1);
@@ -59,7 +66,8 @@ async function runScriptCheck(
   environment: string,
   envVars: Record<string, string>,
   checkHashId: string | undefined,
-  ora: any
+  ora: any,
+  verbose: boolean
 ): Promise<void> {
   if (!fs.existsSync(scriptPath)) {
     console.error(chalk.red(`File not found: ${scriptPath}`));
@@ -72,7 +80,7 @@ async function runScriptCheck(
   if (checkHashId) body.checkHashId = checkHashId;
 
   const spinner = ora("Submitting check...").start();
-  await submitAndPoll(config, "/api/run-check", body, spinner);
+  await submitAndPoll(config, "/api/run-check", body, spinner, verbose);
 }
 
 async function runProjectCheck(
@@ -81,21 +89,23 @@ async function runProjectCheck(
   environment: string,
   envVars: Record<string, string>,
   checkHashId: string | undefined,
-  ora: any
+  ora: any,
+  verbose: boolean
 ): Promise<void> {
   const body: Record<string, unknown> = { suite, environment };
   if (Object.keys(envVars).length > 0) body.envVars = envVars;
   if (checkHashId) body.checkHashId = checkHashId;
 
   const spinner = ora(`Submitting project check (suite: ${suite})...`).start();
-  await submitAndPoll(config, "/api/run-project", body, spinner);
+  await submitAndPoll(config, "/api/run-project", body, spinner, verbose);
 }
 
 async function submitAndPoll(
   config: { apiKey: string; serverUrl: string },
   endpoint: string,
   body: Record<string, unknown>,
-  spinner: any
+  spinner: any,
+  verbose: boolean
 ): Promise<void> {
   try {
     const submitRes = await fetch(`${config.serverUrl}${endpoint}`, {
@@ -114,10 +124,18 @@ async function submitAndPoll(
     }
 
     const { jobId } = (await submitRes.json()) as { jobId: string };
-    spinner.text = `Job ${jobId} submitted. Polling for results...`;
 
-    // Poll for results
+    if (verbose) {
+      spinner.succeed(`Job ${jobId} submitted.`);
+      console.log(chalk.dim("\n--- Live output ---\n"));
+    } else {
+      spinner.text = `Job ${jobId} submitted. Polling for results...`;
+    }
+
+    // Poll for results, streaming logs in verbose mode
     let job: JobResponse | null = null;
+    let lastLogLength = 0;
+
     while (true) {
       await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
 
@@ -126,22 +144,49 @@ async function submitAndPoll(
       });
 
       if (!pollRes.ok) {
-        spinner.fail(chalk.red("Failed to poll job status."));
+        if (verbose) {
+          console.error(chalk.red("\nFailed to poll job status."));
+        } else {
+          spinner.fail(chalk.red("Failed to poll job status."));
+        }
         process.exit(1);
       }
 
       job = (await pollRes.json()) as JobResponse;
+
+      // Stream new log output in verbose mode
+      if (verbose && job.logs && job.logs.length > lastLogLength) {
+        const newOutput = job.logs.slice(lastLogLength);
+        process.stdout.write(newOutput);
+        lastLogLength = job.logs.length;
+      }
+
       if (job.status !== "queued" && job.status !== "running") {
         break;
       }
-      spinner.text = `Status: ${job.status}...`;
+
+      if (!verbose) {
+        spinner.text = `Status: ${job.status}...`;
+      }
+    }
+
+    if (verbose) {
+      console.log(); // newline after streamed output
     }
 
     // Print results
     if (job!.status === "healthy" || job!.status === "completed") {
-      spinner.succeed(chalk.green(`Check passed — status: ${job!.status}`));
+      if (verbose) {
+        console.log(chalk.green(`\n✔ Check passed — status: ${job!.status}`));
+      } else {
+        spinner.succeed(chalk.green(`Check passed — status: ${job!.status}`));
+      }
     } else {
-      spinner.fail(chalk.red(`Check finished — status: ${job!.status}`));
+      if (verbose) {
+        console.log(chalk.red(`\n✖ Check finished — status: ${job!.status}`));
+      } else {
+        spinner.fail(chalk.red(`Check finished — status: ${job!.status}`));
+      }
     }
 
     if (job!.report) {
@@ -163,7 +208,8 @@ async function submitAndPoll(
       console.error(chalk.red(`\nError: ${job!.error}`));
     }
 
-    if (job!.logs) {
+    // In non-verbose mode, still show logs at the end
+    if (!verbose && job!.logs) {
       console.log(chalk.dim("\n--- Logs ---"));
       console.log(job!.logs);
     }

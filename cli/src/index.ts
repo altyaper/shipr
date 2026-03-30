@@ -35,6 +35,7 @@ program
     "Environment variables to pass to the check (repeatable)"
   )
   .option("-c, --check <checkHashId>", "Associate run with a saved check")
+  .option("-v, --verbose", "Stream live output from the running check")
   .action(runCommand);
 
 const checks = program

@@ -1,11 +1,12 @@
 import dotenv from "dotenv";
+import path from "path";
 
-dotenv.config();
+dotenv.config({ path: path.resolve(__dirname, "..", "..", ".env") });
 import http from "http";
 import express from "express";
 import cors from "cors";
 import { sessionMiddleware } from "./config/session";
-import passport from "./config/passport";
+import passport, { initGoogleStrategy } from "./config/passport";
 import checksRouter from "./routes/checks";
 import alertChannelsRouter from "./routes/alertChannels";
 import envVariablesRouter from "./routes/envVariables";
@@ -22,6 +23,8 @@ import { ExpressAdapter } from "@bull-board/express";
 import { playwrightQueue } from "./queue/jobQueue";
 import { startSchedulers, stopSchedulers } from "./services/scheduler";
 import { startHeartbeatMonitor, stopHeartbeatMonitor } from "./services/heartbeatMonitor";
+
+initGoogleStrategy();
 
 const app = express();
 const httpServer = http.createServer(app);

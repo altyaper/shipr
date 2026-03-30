@@ -32,11 +32,16 @@ passport.use(
   ),
 );
 
-const googleClientId = process.env.GOOGLE_CLIENT_ID;
-const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+export function initGoogleStrategy() {
+  const googleClientId = process.env.GOOGLE_CLIENT_ID;
+  const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
 
-if (googleClientId && googleClientSecret) {
-  const APP_URL = process.env.APP_URL || "http://localhost:3001";
+  if (!googleClientId || !googleClientSecret) {
+    console.warn("[passport] GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET not set — Google OAuth disabled");
+    return;
+  }
+
+  const APP_URL = process.env.APP_URL || "http://localhost:3000";
 
   passport.use(
     new GoogleStrategy(
@@ -84,6 +89,8 @@ if (googleClientId && googleClientSecret) {
       },
     ),
   );
+
+  console.log("[passport] Google OAuth strategy registered");
 }
 
 passport.serializeUser((user: any, done) => {

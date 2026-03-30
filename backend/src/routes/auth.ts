@@ -369,9 +369,9 @@ router.get(
 // GET /api/auth/google/callback — handle Google OAuth callback
 router.get(
   "/google/callback",
-  passport.authenticate("google", { failureRedirect: "/auth/login" }),
+  passport.authenticate("google", { failureRedirect: `${APP_URL}/auth/login` }),
   (_req: Request, res: Response) => {
-    res.redirect("/app");
+    res.redirect(`${APP_URL}/app`);
   },
 );
 

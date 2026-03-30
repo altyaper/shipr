@@ -360,4 +360,19 @@ router.post("/reset-password", async (req: Request, res: Response) => {
   }
 });
 
+// GET /api/auth/google — initiate Google OAuth flow
+router.get(
+  "/google",
+  passport.authenticate("google", { scope: ["profile", "email"] }),
+);
+
+// GET /api/auth/google/callback — handle Google OAuth callback
+router.get(
+  "/google/callback",
+  passport.authenticate("google", { failureRedirect: "/auth/login" }),
+  (_req: Request, res: Response) => {
+    res.redirect("/app");
+  },
+);
+
 export default router;

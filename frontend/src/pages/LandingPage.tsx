@@ -7,18 +7,7 @@ import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
 import Paper from "@mui/material/Paper";
 import Divider from "@mui/material/Divider";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import BoltIcon from "@mui/icons-material/Bolt";
-import CodeIcon from "@mui/icons-material/Code";
-import PublicIcon from "@mui/icons-material/Public";
-import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
-import FavoriteIcon from "@mui/icons-material/Favorite";
-import TerminalIcon from "@mui/icons-material/Terminal";
-import VisibilityIcon from "@mui/icons-material/Visibility";
-import SpeedIcon from "@mui/icons-material/Speed";
-import ShieldIcon from "@mui/icons-material/Shield";
-import WebhookIcon from "@mui/icons-material/Webhook";
-import EventNoteIcon from "@mui/icons-material/EventNote";
+import { CircleCheck, Code, BellRing, Heart, Terminal, Eye, Gauge, Shield, Webhook, CalendarDays } from "lucide-react";
 
 // ── Placeholder component for images ──────────────────────────────────
 function ImagePlaceholder({
@@ -338,9 +327,7 @@ export default function LandingPage() {
                   "Track performance degradation over time",
                 ].map((item) => (
                   <Stack key={item} direction="row" spacing={1} alignItems="center">
-                    <CheckCircleOutlineIcon
-                      sx={{ color: "success.main", fontSize: 18 }}
-                    />
+                    <CircleCheck size={18} color="#3fb950" />
                     <Typography variant="body2" color="text.secondary">
                       {item}
                     </Typography>
@@ -392,9 +379,7 @@ export default function LandingPage() {
                   "Status tracking: up · late · down",
                 ].map((item) => (
                   <Stack key={item} direction="row" spacing={1} alignItems="center">
-                    <CheckCircleOutlineIcon
-                      sx={{ color: "#58a6ff", fontSize: 18 }}
-                    />
+                    <CircleCheck size={18} color="#58a6ff" />
                     <Typography variant="body2" color="text.secondary">
                       {item}
                     </Typography>
@@ -446,9 +431,7 @@ export default function LandingPage() {
                   "Reminder intervals with max caps",
                 ].map((item) => (
                   <Stack key={item} direction="row" spacing={1} alignItems="center">
-                    <CheckCircleOutlineIcon
-                      sx={{ color: "#d29922", fontSize: 18 }}
-                    />
+                    <CircleCheck size={18} color="#d29922" />
                     <Typography variant="body2" color="text.secondary">
                       {item}
                     </Typography>
@@ -487,55 +470,55 @@ export default function LandingPage() {
         <Grid container spacing={3}>
           {[
             {
-              icon: <CodeIcon />,
+              icon: <Code size={24} />,
               title: "Code-First Monitoring",
               description:
                 "Define checks as Playwright scripts in TypeScript. Version them, review them, reuse them — your monitors are real code.",
             },
             {
-              icon: <SpeedIcon />,
+              icon: <Gauge size={24} />,
               title: "Performance Tracking",
               description:
                 "Track load times, network errors, and console warnings across every run. Spot regressions before they snowball.",
             },
             {
-              icon: <FavoriteIcon />,
+              icon: <Heart size={24} />,
               title: "Heartbeat Monitoring",
               description:
                 "Simple HTTP pings for cron jobs, data pipelines, and background workers. If it stops calling, you'll know.",
             },
             {
-              icon: <NotificationsActiveIcon />,
+              icon: <BellRing size={24} />,
               title: "Smart Alerting",
               description:
                 "Set failure thresholds and reminder intervals. Get notified via email or webhooks without alert fatigue.",
             },
             {
-              icon: <TerminalIcon />,
+              icon: <Terminal size={24} />,
               title: "Full TypeScript Editor",
               description:
                 "Monaco-powered editor with Playwright type definitions, autocomplete, and syntax highlighting built in.",
             },
             {
-              icon: <VisibilityIcon />,
+              icon: <Eye size={24} />,
               title: "Detailed Test Reports",
               description:
                 "Every check run produces a full report with screenshots, step timings, and error traces you can share with your team.",
             },
             {
-              icon: <ShieldIcon />,
+              icon: <Shield size={24} />,
               title: "Environment Variables",
               description:
                 "Store secrets and config encrypted. Reference them in your scripts without hard-coding credentials.",
             },
             {
-              icon: <WebhookIcon />,
+              icon: <Webhook size={24} />,
               title: "Webhook Integrations",
               description:
                 "Pipe failure events to Slack, PagerDuty, or any HTTP endpoint. Build custom workflows around your alerts.",
             },
             {
-              icon: <EventNoteIcon />,
+              icon: <CalendarDays size={24} />,
               title: "Unified Event Log",
               description:
                 "All check failures and heartbeat incidents flow into a single timeline. Group errors, spot patterns, act fast.",

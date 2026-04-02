@@ -3,9 +3,7 @@ import Typography from "@mui/material/Typography";
 import FormGroup from "@mui/material/FormGroup";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Checkbox from "@mui/material/Checkbox";
-import CancelIcon from "@mui/icons-material/Cancel";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import { XCircle, AlertTriangle, CheckCircle } from "lucide-react";
 import type { NotificationEvents } from "../services/api";
 
 export const DEFAULT_NOTIFICATION_EVENTS: NotificationEvents = {
@@ -43,7 +41,7 @@ export default function NotificationEventsSection({ value, onChange }: Notificat
           }
           label={
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              <CancelIcon sx={{ fontSize: 18, color: "#e53e3e" }} />
+              <XCircle size={18} color="#e53e3e" />
               <span>A check fails</span>
             </Box>
           }
@@ -58,7 +56,7 @@ export default function NotificationEventsSection({ value, onChange }: Notificat
           }
           label={
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              <WarningAmberIcon sx={{ fontSize: 18, color: "#d29922" }} />
+              <AlertTriangle size={18} color="#d29922" />
               <span>A check degrades</span>
             </Box>
           }
@@ -73,7 +71,7 @@ export default function NotificationEventsSection({ value, onChange }: Notificat
           }
           label={
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              <CheckCircleIcon sx={{ fontSize: 18, color: "#38a169" }} />
+              <CheckCircle size={18} color="#38a169" />
               <span>A check recovers</span>
             </Box>
           }

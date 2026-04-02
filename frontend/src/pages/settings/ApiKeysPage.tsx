@@ -17,9 +17,7 @@ import DialogTitle from "@mui/material/DialogTitle";
 import DialogContent from "@mui/material/DialogContent";
 import DialogActions from "@mui/material/DialogActions";
 import Alert from "@mui/material/Alert";
-import DeleteIcon from "@mui/icons-material/Delete";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import AddIcon from "@mui/icons-material/Add";
+import { Trash2, Copy, Plus } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listApiKeys, createApiKey, deleteApiKey } from "../../services/api";
 
@@ -101,7 +99,7 @@ export default function ApiKeysPage() {
         </Typography>
         <Button
           variant="contained"
-          startIcon={<AddIcon />}
+          startIcon={<Plus />}
           onClick={() => setCreateOpen(true)}
         >
           Create API Key
@@ -149,7 +147,7 @@ export default function ApiKeysPage() {
                           onClick={() => setDeleteTarget({ hashId: k.hashId, name: k.name })}
                           sx={{ color: "text.secondary", "&:hover": { color: "error.main" } }}
                         >
-                          <DeleteIcon fontSize="small" />
+                          <Trash2 fontSize="small" />
                         </IconButton>
                       </Tooltip>
                     </TableCell>
@@ -187,7 +185,7 @@ export default function ApiKeysPage() {
               onClick={handleCopySnippet}
               sx={{ position: "absolute", top: 8, right: 8, color: "text.secondary" }}
             >
-              <ContentCopyIcon fontSize="small" />
+              <Copy fontSize="small" />
             </IconButton>
           </Tooltip>
 {`curl -H "Authorization: Bearer my_token" http://localhost:3000/api/checks`}
@@ -233,7 +231,7 @@ export default function ApiKeysPage() {
                 <Box sx={{ flex: 1 }}>{createdKey}</Box>
                 <Tooltip title={copied ? "Copied!" : "Copy"}>
                   <IconButton size="small" onClick={handleCopy}>
-                    <ContentCopyIcon fontSize="small" />
+                    <Copy fontSize="small" />
                   </IconButton>
                 </Tooltip>
               </Box>

@@ -18,7 +18,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Chip from "@mui/material/Chip";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import { Copy } from "lucide-react";
 import {
   createHeartbeat,
   getHeartbeat,
@@ -223,7 +223,7 @@ export default function HeartbeatForm() {
           </Box>
           <Tooltip title={copied ? "Copied!" : "Copy"}>
             <IconButton size="small" onClick={handleCopy} sx={{ color: "text.secondary" }}>
-              <ContentCopyIcon fontSize="small" />
+              <Copy fontSize="small" />
             </IconButton>
           </Tooltip>
         </Box>

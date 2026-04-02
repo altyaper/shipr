@@ -2,8 +2,7 @@ import { useNavigate } from "react-router-dom";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Paper from "@mui/material/Paper";
-import EmailIcon from "@mui/icons-material/Email";
-import HttpIcon from "@mui/icons-material/Http";
+import { Mail, Globe } from "lucide-react";
 
 export default function NewAlertChannel() {
   const navigate = useNavigate();
@@ -37,7 +36,7 @@ export default function NewAlertChannel() {
             gap: 1.5,
           }}
         >
-          <EmailIcon sx={{ fontSize: 40, color: "primary.main" }} />
+          <Mail size={40} color="#58a6ff" />
           <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
             Email
           </Typography>
@@ -65,7 +64,7 @@ export default function NewAlertChannel() {
             gap: 1.5,
           }}
         >
-          <HttpIcon sx={{ fontSize: 40, color: "primary.main" }} />
+          <Globe size={40} color="#58a6ff" />
           <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
             Webhook
           </Typography>

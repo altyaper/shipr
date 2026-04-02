@@ -20,9 +20,7 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import Radio from "@mui/material/Radio";
 import Autocomplete from "@mui/material/Autocomplete";
 import Chip from "@mui/material/Chip";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import AssessmentIcon from "@mui/icons-material/Assessment";
-import SettingsIcon from "@mui/icons-material/Settings";
+import { ChevronDown, BarChart3, Settings } from "lucide-react";
 import ScriptEditor, { DEFAULT_SCRIPT } from "../components/ScriptEditor";
 import RunButton from "../components/RunButton";
 import SaveButton, { type SaveButtonHandle } from "../components/SaveButton";
@@ -227,7 +225,7 @@ export default function Playground() {
           }}
         >
           <AccordionSummary
-            expandIcon={<ExpandMoreIcon sx={{ color: "text.secondary", fontSize: 18 }} />}
+            expandIcon={<ChevronDown size={18} color="#848d97" />}
             sx={{ minHeight: 36, px: 0, "& .MuiAccordionSummary-content": { my: 0.5 } }}
           >
             <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: 13 }}>
@@ -268,7 +266,7 @@ export default function Playground() {
           }}
         >
           <AccordionSummary
-            expandIcon={<ExpandMoreIcon sx={{ color: "text.secondary", fontSize: 18 }} />}
+            expandIcon={<ChevronDown size={18} color="#848d97" />}
             sx={{ minHeight: 36, px: 0, "& .MuiAccordionSummary-content": { my: 0.5 } }}
           >
             <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: 13 }}>
@@ -377,7 +375,7 @@ export default function Playground() {
           }}
         >
           <AccordionSummary
-            expandIcon={<ExpandMoreIcon sx={{ color: "text.secondary", fontSize: 18 }} />}
+            expandIcon={<ChevronDown size={18} color="#848d97" />}
             sx={{ minHeight: 36, px: 0, "& .MuiAccordionSummary-content": { my: 0.5 } }}
           >
             <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: 13 }}>
@@ -451,7 +449,7 @@ export default function Playground() {
                   borderRadius: 1,
                 }}
               >
-                <AssessmentIcon fontSize="small" />
+                <BarChart3 fontSize="small" />
               </IconButton>
             </Tooltip>
             <Tooltip title="Settings" placement="right">
@@ -464,7 +462,7 @@ export default function Playground() {
                 }}
                 onClick={(e) => setSettingsAnchor(settingsAnchor ? null : e.currentTarget)}
               >
-                <SettingsIcon fontSize="small" />
+                <Settings fontSize="small" />
               </IconButton>
             </Tooltip>
           </Box>

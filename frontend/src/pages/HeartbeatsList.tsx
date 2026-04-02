@@ -21,13 +21,7 @@ import MenuItem from "@mui/material/MenuItem";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import InputBase from "@mui/material/InputBase";
-import AddIcon from "@mui/icons-material/Add";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
-import DeleteIcon from "@mui/icons-material/Delete";
-import EditIcon from "@mui/icons-material/Edit";
-import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
-import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
-import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
+import { Plus, MoreVertical, Trash2, Pencil, Circle, Heart, List } from "lucide-react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { listHeartbeats, deleteHeartbeat, type Heartbeat, type HeartbeatStatus } from "../services/api";
@@ -127,14 +121,14 @@ export default function HeartbeatsList() {
               }}
             />
             <Chip
-              icon={<FormatListBulletedIcon />}
+              icon={<List size={16} />}
               label={`All ${counts.total}`}
               variant={filter === "all" ? "filled" : "outlined"}
               onClick={() => setFilter("all")}
               sx={{ fontWeight: 600, ...(filter === "all" && { bgcolor: "action.selected" }) }}
             />
             <Chip
-              icon={<FiberManualRecordIcon sx={{ fontSize: 12, color: STATUS_COLORS.up }} />}
+              icon={<Circle size={12} color={STATUS_COLORS.up} />}
               label={`Up ${counts.up}`}
               color="success"
               variant={filter === "up" ? "filled" : "outlined"}
@@ -142,7 +136,7 @@ export default function HeartbeatsList() {
               sx={{ fontWeight: 600 }}
             />
             <Chip
-              icon={<FiberManualRecordIcon sx={{ fontSize: 12, color: STATUS_COLORS.late }} />}
+              icon={<Circle size={12} color={STATUS_COLORS.late} />}
               label={`Late ${counts.late}`}
               color="warning"
               variant={filter === "late" ? "filled" : "outlined"}
@@ -150,7 +144,7 @@ export default function HeartbeatsList() {
               sx={{ fontWeight: 600 }}
             />
             <Chip
-              icon={<FiberManualRecordIcon sx={{ fontSize: 12, color: STATUS_COLORS.down }} />}
+              icon={<Circle size={12} color={STATUS_COLORS.down} />}
               label={`Down ${counts.down}`}
               color="error"
               variant={filter === "down" ? "filled" : "outlined"}
@@ -162,7 +156,9 @@ export default function HeartbeatsList() {
 
         {heartbeats && heartbeats.length === 0 && (
           <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", py: 10 }}>
-            <FavoriteBorderIcon sx={{ fontSize: 48, color: "text.disabled", mb: 2 }} />
+            <Box sx={{ mb: 2 }}>
+              <Heart size={48} color="#848d97" />
+            </Box>
             <Typography variant="h6" sx={{ fontWeight: 600, color: "text.secondary", mb: 1 }}>
               No heartbeats yet
             </Typography>
@@ -172,7 +168,7 @@ export default function HeartbeatsList() {
             <Button
               variant="contained"
               color="success"
-              startIcon={<AddIcon />}
+              startIcon={<Plus size={20} />}
               onClick={() => navigate("/app/heartbeats/new")}
               sx={{ textTransform: "none", fontWeight: 600 }}
             >
@@ -246,7 +242,7 @@ export default function HeartbeatsList() {
                         }}
                         sx={{ color: "text.secondary", "&:hover": { color: "text.primary" } }}
                       >
-                        <MoreVertIcon fontSize="small" />
+                        <MoreVertical size={18} />
                       </IconButton>
                     </TableCell>
                   </TableRow>
@@ -268,7 +264,7 @@ export default function HeartbeatsList() {
             setMenuHeartbeatId(null);
             if (id) navigate(`/app/heartbeats/${id}/edit`);
           }}>
-            <ListItemIcon><EditIcon fontSize="small" sx={{ color: "text.secondary" }} /></ListItemIcon>
+            <ListItemIcon><Pencil size={18} color="#848d97" /></ListItemIcon>
             <ListItemText>Edit</ListItemText>
           </MenuItem>
           <MenuItem onClick={() => {
@@ -277,7 +273,7 @@ export default function HeartbeatsList() {
             setMenuHeartbeatId(null);
             setDeleteTarget(target);
           }}>
-            <ListItemIcon><DeleteIcon fontSize="small" sx={{ color: "error.main" }} /></ListItemIcon>
+            <ListItemIcon><Trash2 size={18} color="#f85149" /></ListItemIcon>
             <ListItemText sx={{ color: "error.main" }}>Delete</ListItemText>
           </MenuItem>
         </Menu>

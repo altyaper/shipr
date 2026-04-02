@@ -4,7 +4,7 @@ import Typography from "@mui/material/Typography";
 import Paper from "@mui/material/Paper";
 import LinearProgress from "@mui/material/LinearProgress";
 import MuiTooltip from "@mui/material/Tooltip";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import { Info } from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -241,7 +241,7 @@ export default function CheckRunsChart({
           arrow
           placement="right"
         >
-          <InfoOutlinedIcon sx={{ fontSize: 15, color: "text.disabled", cursor: "help" }} />
+          <Info size={15} color="#848d97" style={{ cursor: "help" }} />
         </MuiTooltip>
       </Box>
 

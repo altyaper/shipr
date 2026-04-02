@@ -1,6 +1,24 @@
 import { useState, useMemo, useCallback, useRef } from "react";
+import Autocomplete from "@mui/material/Autocomplete";
 import Box from "@mui/material/Box";
-import Typography from "@mui/material/Typography";
+import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
+import CircularProgress from "@mui/material/CircularProgress";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
+import Divider from "@mui/material/Divider";
+import IconButton from "@mui/material/IconButton";
+import InputBase from "@mui/material/InputBase";
+import LinearProgress from "@mui/material/LinearProgress";
+import List from "@mui/material/List";
+import ListItem from "@mui/material/ListItem";
+import ListItemButton from "@mui/material/ListItemButton";
+import ListItemIcon from "@mui/material/ListItemIcon";
+import ListItemText from "@mui/material/ListItemText";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -8,53 +26,52 @@ import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
-import Chip from "@mui/material/Chip";
-import Autocomplete from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
-import Button from "@mui/material/Button";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
-import CircularProgress from "@mui/material/CircularProgress";
-import LinearProgress from "@mui/material/LinearProgress";
-import InputBase from "@mui/material/InputBase";
-import IconButton from "@mui/material/IconButton";
-import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
-import ListItemIcon from "@mui/material/ListItemIcon";
-import ListItemText from "@mui/material/ListItemText";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import CancelIcon from "@mui/icons-material/Cancel";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
-import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
-import PlayArrowIcon from "@mui/icons-material/PlayArrow";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import DeleteIcon from "@mui/icons-material/Delete";
-import EditIcon from "@mui/icons-material/Edit";
-import AddIcon from "@mui/icons-material/Add";
-import PlaylistAddCheckIcon from "@mui/icons-material/PlaylistAddCheck";
-import FolderIcon from "@mui/icons-material/Folder";
-import FolderOpenIcon from "@mui/icons-material/FolderOpen";
-import DriveFileMoveIcon from "@mui/icons-material/DriveFileMove";
-import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutline";
-import CreateNewFolderIcon from "@mui/icons-material/CreateNewFolder";
-import LanguageIcon from "@mui/icons-material/Language";
-import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
-import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import PauseCircleOutlineIcon from "@mui/icons-material/PauseCircleOutline";
-import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutline";
-import { listChecks, deleteCheck, getCheck, runCheck, getJobStatus, saveCheck, listCheckGroups, createCheckGroup, deleteCheckGroup, moveCheckToGroup, setCheckActive, type CheckSummary, type CheckRun, type CheckGroup } from "../services/api";
-import List from "@mui/material/List";
-import ListItem from "@mui/material/ListItem";
-import ListItemButton from "@mui/material/ListItemButton";
-import Divider from "@mui/material/Divider";
-import RunHistoryChart from "../components/RunHistoryChart";
-import { timeAgo } from "../utils/dateUtils";
 import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle,
+  CircleCheck,
+  CircleMinus,
+  CloudUpload,
+  Copy,
+  Folder,
+  FolderInput,
+  FolderOpen,
+  FolderPlus,
+  Globe,
+  List as ListIcon,
+  ListPlus,
+  MoreVertical,
+  PauseCircle,
+  Pencil,
+  Play,
+  PlayCircle,
+  Plus,
+  Trash2,
+  XCircle,
+} from "lucide-react";
+import RunHistoryChart from "../components/RunHistoryChart";
+import {
+  createCheckGroup,
+  deleteCheck,
+  deleteCheckGroup,
+  getCheck,
+  getJobStatus,
+  listCheckGroups,
+  listChecks,
+  moveCheckToGroup,
+  runCheck,
+  saveCheck,
+  setCheckActive,
+  type CheckGroup,
+  type CheckRun,
+  type CheckSummary,
+} from "../services/api";
+import { timeAgo } from "../utils/dateUtils";
 
 type StatusFilter = "all" | "healthy" | "degraded" | "failed";
 
@@ -321,7 +338,7 @@ export default function ChecksList() {
               />
             )}
             <Chip
-              icon={<FormatListBulletedIcon />}
+              icon={<ListIcon size={16} />}
               label={`All ${counts.total}`}
               variant={filter === "all" ? "filled" : "outlined"}
               onClick={() => setFilter("all")}
@@ -331,7 +348,7 @@ export default function ChecksList() {
               }}
             />
             <Chip
-              icon={<CheckCircleOutlineIcon />}
+              icon={<CircleCheck size={16} />}
               label={`Passing ${counts.passing}`}
               color="success"
               variant={filter === "healthy" ? "filled" : "outlined"}
@@ -339,7 +356,7 @@ export default function ChecksList() {
               sx={{ fontWeight: 600 }}
             />
             <Chip
-              icon={<WarningAmberIcon />}
+              icon={<AlertTriangle size={16} />}
               label={`Degraded ${counts.degraded}`}
               color="warning"
               variant={filter === "degraded" ? "filled" : "outlined"}
@@ -347,7 +364,7 @@ export default function ChecksList() {
               sx={{ fontWeight: 600 }}
             />
             <Chip
-              icon={<ErrorOutlineIcon />}
+              icon={<AlertCircle size={16} />}
               label={`Failing ${counts.failing}`}
               color="error"
               variant={filter === "failed" ? "filled" : "outlined"}
@@ -359,7 +376,9 @@ export default function ChecksList() {
 
         {checks && checks.length === 0 && (
           <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", py: 10 }}>
-            <PlaylistAddCheckIcon sx={{ fontSize: 48, color: "text.disabled", mb: 2 }} />
+            <Box sx={{ mb: 2 }}>
+              <ListPlus size={48} color="#848d97" />
+            </Box>
             <Typography variant="h6" sx={{ fontWeight: 600, color: "text.secondary", mb: 1 }}>
               No checks yet
             </Typography>
@@ -369,7 +388,7 @@ export default function ChecksList() {
             <Button
               variant="contained"
               color="success"
-              startIcon={<AddIcon />}
+              startIcon={<Plus size={20} />}
               onClick={() => { window.location.href = "/app/playground"; }}
               sx={{ textTransform: "none", fontWeight: 600 }}
             >
@@ -406,11 +425,11 @@ export default function ChecksList() {
                   {runningChecks.has(check.hashId) ? (
                     <CircularProgress size={18} thickness={5} sx={{ color: "warning.main", flexShrink: 0 }} />
                   ) : check.previousRunStatus === "healthy" || check.previousRunStatus === "completed" ? (
-                    <CheckCircleIcon sx={{ fontSize: 18, color: "success.main", flexShrink: 0 }} />
+                    <Box sx={{ flexShrink: 0 }}><CheckCircle size={18} color="#3fb950" /></Box>
                   ) : check.previousRunStatus === "degraded" ? (
-                    <WarningAmberIcon sx={{ fontSize: 18, color: "#d29922", flexShrink: 0 }} />
+                    <Box sx={{ flexShrink: 0 }}><AlertTriangle size={18} color="#d29922" /></Box>
                   ) : check.previousRunStatus === "failed" ? (
-                    <CancelIcon sx={{ fontSize: 18, color: "error.main", flexShrink: 0 }} />
+                    <Box sx={{ flexShrink: 0 }}><XCircle size={18} color="#f85149" /></Box>
                   ) : (
                     <Box sx={{ width: 18, height: 18, flexShrink: 0 }} />
                   )}
@@ -431,9 +450,9 @@ export default function ChecksList() {
                 <Tooltip title={check.hasScript ? "Browser" : "CI"}>
                   <Box sx={{ display: "flex", alignItems: "center" }}>
                     {check.hasScript ? (
-                      <LanguageIcon sx={{ fontSize: 18, color: "#58a6ff" }} />
+                      <Globe size={18} color="#58a6ff" />
                     ) : (
-                      <CloudUploadOutlinedIcon sx={{ fontSize: 18, color: "#a78bfa" }} />
+                      <CloudUpload size={18} color="#a78bfa" />
                     )}
                   </Box>
                 </Tooltip>
@@ -502,7 +521,7 @@ export default function ChecksList() {
                   onClick={(e) => { e.stopPropagation(); setMenuAnchor(e.currentTarget); setMenuCheckId(check.hashId); }}
                   sx={{ color: "text.secondary", "&:hover": { color: "text.primary" } }}
                 >
-                  <MoreVertIcon fontSize="small" />
+                  <MoreVertical size={18} />
                 </IconButton>
               </TableCell>
             </TableRow>
@@ -547,9 +566,9 @@ export default function ChecksList() {
                         <TableCell colSpan={7}>
                           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                             {isExpanded ? (
-                              <FolderOpenIcon sx={{ fontSize: 20, color: "#d29922" }} />
+                              <FolderOpen size={20} color="#d29922" />
                             ) : (
-                              <FolderIcon sx={{ fontSize: 20, color: "#d29922" }} />
+                              <Folder size={20} color="#d29922" />
                             )}
                             <Typography variant="body2" sx={{ fontWeight: 600 }}>
                               {group.name}
@@ -566,7 +585,7 @@ export default function ChecksList() {
                             }}
                             sx={{ color: "text.secondary", "&:hover": { color: "error.main" } }}
                           >
-                            <DeleteIcon fontSize="small" />
+                            <Trash2 size={18} />
                           </IconButton>
                         </TableCell>
                       </TableRow>,
@@ -597,7 +616,7 @@ export default function ChecksList() {
               if (id) scheduleCheck(id);
             }}
           >
-            <ListItemIcon><PlayArrowIcon fontSize="small" sx={{ color: "success.main" }} /></ListItemIcon>
+            <ListItemIcon><Play size={18} color="#3fb950" /></ListItemIcon>
             <ListItemText>Schedule now</ListItemText>
           </MenuItem>
           <MenuItem onClick={() => {
@@ -606,7 +625,7 @@ export default function ChecksList() {
             setMenuCheckId(null);
             if (id) window.location.href = `/app/checks/${id}/edit`;
           }}>
-            <ListItemIcon><EditIcon fontSize="small" sx={{ color: "text.secondary" }} /></ListItemIcon>
+            <ListItemIcon><Pencil size={18} color="#848d97" /></ListItemIcon>
             <ListItemText>Edit check</ListItemText>
           </MenuItem>
           <MenuItem onClick={() => {
@@ -615,7 +634,7 @@ export default function ChecksList() {
             setMenuCheckId(null);
             if (id) duplicateMutation.mutate(id);
           }}>
-            <ListItemIcon><ContentCopyIcon fontSize="small" sx={{ color: "text.secondary" }} /></ListItemIcon>
+            <ListItemIcon><Copy size={18} color="#848d97" /></ListItemIcon>
             <ListItemText>Duplicate</ListItemText>
           </MenuItem>
           <MenuItem onClick={() => {
@@ -624,7 +643,7 @@ export default function ChecksList() {
             setMenuCheckId(null);
             if (id) setGroupDialogCheckId(id);
           }}>
-            <ListItemIcon><DriveFileMoveIcon fontSize="small" sx={{ color: "text.secondary" }} /></ListItemIcon>
+            <ListItemIcon><FolderInput size={18} color="#848d97" /></ListItemIcon>
             <ListItemText>Move to Group</ListItemText>
           </MenuItem>
           {menuCheckId && checks?.find((c) => c.hashId === menuCheckId)?.groupHashId != null && (
@@ -634,7 +653,7 @@ export default function ChecksList() {
               setMenuCheckId(null);
               if (id) moveToGroupMutation.mutate({ checkHashId: id, groupHashId: null });
             }}>
-              <ListItemIcon><RemoveCircleOutlineIcon fontSize="small" sx={{ color: "text.secondary" }} /></ListItemIcon>
+              <ListItemIcon><CircleMinus size={18} color="#848d97" /></ListItemIcon>
               <ListItemText>Remove from Group</ListItemText>
             </MenuItem>
           )}
@@ -650,8 +669,8 @@ export default function ChecksList() {
               }}>
                 <ListItemIcon>
                   {isActive
-                    ? <PauseCircleOutlineIcon fontSize="small" sx={{ color: "text.secondary" }} />
-                    : <PlayCircleOutlineIcon fontSize="small" sx={{ color: "success.main" }} />}
+                    ? <PauseCircle size={18} color="#848d97" />
+                    : <PlayCircle size={18} color="#3fb950" />}
                 </ListItemIcon>
                 <ListItemText>{isActive ? "Deactivate" : "Activate"}</ListItemText>
               </MenuItem>
@@ -663,7 +682,7 @@ export default function ChecksList() {
             setMenuCheckId(null);
             setDeleteTarget(target);
           }}>
-            <ListItemIcon><DeleteIcon fontSize="small" sx={{ color: "error.main" }} /></ListItemIcon>
+            <ListItemIcon><Trash2 size={18} color="#f85149" /></ListItemIcon>
             <ListItemText sx={{ color: "error.main" }}>Delete check</ListItemText>
           </MenuItem>
         </Menu>
@@ -719,7 +738,7 @@ export default function ChecksList() {
                       }}
                       sx={{ borderRadius: 1 }}
                     >
-                      <ListItemIcon><FolderIcon sx={{ color: "#d29922" }} /></ListItemIcon>
+                      <ListItemIcon><Folder size={20} color="#d29922" /></ListItemIcon>
                       <ListItemText primary={group.name} />
                     </ListItemButton>
                   </ListItem>
@@ -728,7 +747,7 @@ export default function ChecksList() {
             )}
             <Divider sx={{ my: 1 }} />
             <Box sx={{ display: "flex", gap: 1, alignItems: "center", mt: 1 }}>
-              <CreateNewFolderIcon sx={{ color: "text.secondary" }} />
+              <FolderPlus size={20} color="#848d97" />
               <TextField
                 size="small"
                 placeholder="New group name"

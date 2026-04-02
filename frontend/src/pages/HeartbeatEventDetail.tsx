@@ -12,8 +12,7 @@ import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import { Copy, ArrowLeft } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import { getHeartbeat, getHeartbeatPingDetail, type HeartbeatStatus } from "../services/api";
@@ -86,7 +85,7 @@ export default function HeartbeatEventDetail() {
                 onClick={() => navigate(`/app/heartbeats/${hashId}`)}
                 sx={{ color: "text.secondary", "&:hover": { color: "text.primary" } }}
               >
-                <ArrowBackIcon fontSize="small" />
+                <ArrowLeft fontSize="small" />
               </IconButton>
               <Typography variant="h5" sx={{ fontWeight: 700 }}>
                 {heartbeat?.name ?? "Heartbeat"}
@@ -132,7 +131,7 @@ export default function HeartbeatEventDetail() {
                 </Box>
                 <Tooltip title={copied ? "Copied!" : "Copy"}>
                   <IconButton size="small" onClick={handleCopy} sx={{ color: "text.secondary" }}>
-                    <ContentCopyIcon fontSize="small" />
+                    <Copy fontSize="small" />
                   </IconButton>
                 </Tooltip>
               </Box>

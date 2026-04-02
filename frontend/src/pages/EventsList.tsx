@@ -6,13 +6,7 @@ import Chip from "@mui/material/Chip";
 import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
 import CircularProgress from "@mui/material/CircularProgress";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import CancelIcon from "@mui/icons-material/Cancel";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
-import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
-import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
+import { CheckCircle, XCircle, AlertTriangle, CircleCheck, AlertCircle, List, Calendar } from "lucide-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { listEvents, type CheckEvent } from "../services/api";
 import { formatDuration, timeAgo } from "../utils/dateUtils";
@@ -141,16 +135,16 @@ function EventCard({ event, eventType }: { event: CheckEvent; eventType: EventTy
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: showLogs ? 1.5 : 0 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
           {cfg.icon === "check" && (
-            <CheckCircleIcon sx={{ fontSize: 18, color: "success.main", flexShrink: 0 }} />
+            <Box sx={{ flexShrink: 0 }}><CheckCircle size={18} color="#3fb950" /></Box>
           )}
           {cfg.icon === "check-muted" && (
-            <CheckCircleIcon sx={{ fontSize: 18, color: "text.disabled", flexShrink: 0 }} />
+            <Box sx={{ flexShrink: 0 }}><CheckCircle size={18} color="#848d97" /></Box>
           )}
           {cfg.icon === "warning" && (
-            <WarningAmberIcon sx={{ fontSize: 18, color: "#d29922", flexShrink: 0 }} />
+            <Box sx={{ flexShrink: 0 }}><AlertTriangle size={18} color="#d29922" /></Box>
           )}
           {cfg.icon === "cancel" && (
-            <CancelIcon sx={{ fontSize: 18, color: "error.main", flexShrink: 0 }} />
+            <Box sx={{ flexShrink: 0 }}><XCircle size={18} color="#f85149" /></Box>
           )}
           <Typography
             variant="body2"
@@ -269,7 +263,7 @@ function EventFilters({
   return (
     <Box sx={{ display: "flex", gap: 1.5, mb: 2 }}>
       <Chip
-        icon={<FormatListBulletedIcon />}
+        icon={<List size={16} />}
         label={`All ${counts.total}`}
         variant={filter === "all" ? "filled" : "outlined"}
         onClick={() => onFilterChange("all")}
@@ -279,7 +273,7 @@ function EventFilters({
         }}
       />
       <Chip
-        icon={<ErrorOutlineIcon />}
+        icon={<AlertCircle size={16} />}
         label={`Failures ${counts.failures}`}
         color="error"
         variant={filter === "failures" ? "filled" : "outlined"}
@@ -287,7 +281,7 @@ function EventFilters({
         sx={{ fontWeight: 600 }}
       />
       <Chip
-        icon={<WarningAmberIcon />}
+        icon={<AlertTriangle size={16} />}
         label={`Degradations ${counts.degradations}`}
         color="warning"
         variant={filter === "degradations" ? "filled" : "outlined"}
@@ -295,7 +289,7 @@ function EventFilters({
         sx={{ fontWeight: 600 }}
       />
       <Chip
-        icon={<CheckCircleOutlineIcon />}
+        icon={<CircleCheck size={16} />}
         label={`Recoveries ${counts.recoveries}`}
         color="success"
         variant={filter === "recoveries" ? "filled" : "outlined"}
@@ -359,7 +353,7 @@ function EventTimeline({
                 left: -12,
               }}
             >
-              <CalendarTodayIcon sx={{ fontSize: 14, color: "text.primary" }} />
+              <Calendar size={14} color="#e6edf3" />
               <Typography
                 variant="body2"
                 sx={{ fontWeight: 600, fontSize: 14, color: "text.primary", lineHeight: 1 }}
@@ -396,9 +390,17 @@ function EventTimeline({
 
 function EmptyState() {
   return (
-    <Typography variant="body2" sx={{ color: "text.disabled" }}>
-      No events yet. Run a check to see results here.
-    </Typography>
+    <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", py: 10 }}>
+      <Box sx={{ mb: 2 }}>
+        <List size={48} color="#848d97" />
+      </Box>
+      <Typography variant="h6" sx={{ fontWeight: 600, color: "text.secondary", mb: 1 }}>
+        No events yet
+      </Typography>
+      <Typography variant="body2" sx={{ color: "text.disabled", mb: 3, textAlign: "center", maxWidth: 400 }}>
+        Events track check failures, degradations, and recoveries across all your monitors. Run a check to see results here.
+      </Typography>
+    </Box>
   );
 }
 

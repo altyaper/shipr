@@ -21,11 +21,7 @@ import DialogTitle from "@mui/material/DialogTitle";
 import DialogContent from "@mui/material/DialogContent";
 import DialogContentText from "@mui/material/DialogContentText";
 import DialogActions from "@mui/material/DialogActions";
-import AddIcon from "@mui/icons-material/Add";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import CheckIcon from "@mui/icons-material/Check";
-import CloseIcon from "@mui/icons-material/Close";
+import { Plus, Pencil, Trash2, Check, X } from "lucide-react";
 import {
   listEnvVariables,
   createEnvVariable,
@@ -219,7 +215,7 @@ export default function EnvironmentVariables() {
           <Button
             variant="contained"
             color="success"
-            startIcon={<AddIcon />}
+            startIcon={<Plus />}
             onClick={handleAddEnvVar}
             disabled={
               createMutation.isPending ||
@@ -312,7 +308,7 @@ export default function EnvironmentVariables() {
                                 onClick={() => handleSaveEdit(false)}
                                 disabled={updateMutation.isPending}
                               >
-                                <CheckIcon fontSize="small" />
+                                <Check fontSize="small" />
                               </IconButton>
                             </span>
                           </Tooltip>
@@ -321,7 +317,7 @@ export default function EnvironmentVariables() {
                               size="small"
                               onClick={() => setEditing(null)}
                             >
-                              <CloseIcon fontSize="small" />
+                              <X fontSize="small" />
                             </IconButton>
                           </Tooltip>
                         </>
@@ -334,7 +330,7 @@ export default function EnvironmentVariables() {
                                 handleStartEdit(v)
                               }
                             >
-                              <EditIcon fontSize="small" />
+                              <Pencil fontSize="small" />
                             </IconButton>
                           </Tooltip>
                           <Tooltip title="Delete">
@@ -344,7 +340,7 @@ export default function EnvironmentVariables() {
                                 onClick={() => handleDeleteClick(v)}
                                 disabled={deleteMutation.isPending}
                               >
-                                <DeleteIcon fontSize="small" />
+                                <Trash2 fontSize="small" />
                               </IconButton>
                             </span>
                           </Tooltip>
@@ -396,7 +392,7 @@ export default function EnvironmentVariables() {
           <Button
             variant="contained"
             color="success"
-            startIcon={<AddIcon />}
+            startIcon={<Plus />}
             onClick={handleAddSecret}
             disabled={
               createMutation.isPending ||
@@ -490,7 +486,7 @@ export default function EnvironmentVariables() {
                                 onClick={() => handleSaveEdit(true)}
                                 disabled={updateMutation.isPending}
                               >
-                                <CheckIcon fontSize="small" />
+                                <Check fontSize="small" />
                               </IconButton>
                             </span>
                           </Tooltip>
@@ -499,7 +495,7 @@ export default function EnvironmentVariables() {
                               size="small"
                               onClick={() => setEditing(null)}
                             >
-                              <CloseIcon fontSize="small" />
+                              <X fontSize="small" />
                             </IconButton>
                           </Tooltip>
                         </>
@@ -510,7 +506,7 @@ export default function EnvironmentVariables() {
                               size="small"
                               onClick={() => handleStartEdit(v)}
                             >
-                              <EditIcon fontSize="small" />
+                              <Pencil fontSize="small" />
                             </IconButton>
                           </Tooltip>
                           <Tooltip title="Delete">
@@ -520,7 +516,7 @@ export default function EnvironmentVariables() {
                                 onClick={() => handleDeleteClick(v)}
                                 disabled={deleteMutation.isPending}
                               >
-                                <DeleteIcon fontSize="small" />
+                                <Trash2 fontSize="small" />
                               </IconButton>
                             </span>
                           </Tooltip>

@@ -5,12 +5,7 @@ import Accordion from "@mui/material/Accordion";
 import AccordionSummary from "@mui/material/AccordionSummary";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import Dialog from "@mui/material/Dialog";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import CancelIcon from "@mui/icons-material/Cancel";
-import SkipNextIcon from "@mui/icons-material/SkipNext";
-import TimerOffIcon from "@mui/icons-material/TimerOff";
-import PhotoIcon from "@mui/icons-material/Photo";
+import { ChevronDown, CheckCircle, XCircle, SkipForward, TimerOff, Image } from "lucide-react";
 import type { PlaywrightTestReport, TestStep } from "../services/websocket";
 import { stripAnsi } from "../utils/stripAnsi";
 import { formatDuration } from "../utils/dateUtils";
@@ -24,13 +19,13 @@ type TestStatus = "passed" | "failed" | "timedOut" | "skipped";
 function statusIcon(status: TestStatus) {
   switch (status) {
     case "passed":
-      return <CheckCircleIcon sx={{ fontSize: 18, color: "success.main" }} />;
+      return <CheckCircle size={18} color="#3fb950" />;
     case "failed":
-      return <CancelIcon sx={{ fontSize: 18, color: "error.main" }} />;
+      return <XCircle size={18} color="#f85149" />;
     case "timedOut":
-      return <TimerOffIcon sx={{ fontSize: 18, color: "warning.main" }} />;
+      return <TimerOff size={18} color="#d29922" />;
     case "skipped":
-      return <SkipNextIcon sx={{ fontSize: 18, color: "text.disabled" }} />;
+      return <SkipForward size={18} color="#848d97" />;
   }
 }
 
@@ -219,7 +214,7 @@ export default function TestReport({ report }: TestReportProps) {
                     }}
                   >
                     <AccordionSummary
-                      expandIcon={<ExpandMoreIcon sx={{ fontSize: 18, color: "text.disabled" }} />}
+                      expandIcon={<ChevronDown size={18} color="#848d97" />}
                       sx={{
                         minHeight: 40,
                         px: 2,
@@ -279,7 +274,7 @@ export default function TestReport({ report }: TestReportProps) {
       {report.screenshots?.length > 0 && (
         <Box sx={{ px: 2, pt: 2, pb: 2 }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 1 }}>
-            <PhotoIcon sx={{ fontSize: 16, color: "text.disabled" }} />
+            <Image size={16} color="#848d97" />
             <Typography
               variant="overline"
               sx={{ fontSize: 10, color: "text.disabled", letterSpacing: 1 }}

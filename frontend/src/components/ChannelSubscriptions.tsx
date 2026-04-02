@@ -7,7 +7,7 @@ import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import TextField from "@mui/material/TextField";
 import InputAdornment from "@mui/material/InputAdornment";
-import SearchIcon from "@mui/icons-material/Search";
+import { Search } from "lucide-react";
 import CircularProgress from "@mui/material/CircularProgress";
 import {
   listChecks,
@@ -183,7 +183,7 @@ export default function ChannelSubscriptions({ channelHashId, localSelectedIds, 
               input: {
                 startAdornment: (
                   <InputAdornment position="start">
-                    <SearchIcon sx={{ fontSize: 18, color: "text.secondary" }} />
+                    <Search size={18} color="#848d97" />
                   </InputAdornment>
                 ),
               },

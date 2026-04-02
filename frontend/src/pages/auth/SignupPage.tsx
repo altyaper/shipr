@@ -7,9 +7,8 @@ import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import Link from "@mui/material/Link";
 import Alert from "@mui/material/Alert";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import IconButton from "@mui/material/IconButton";
-import MailOutlineIcon from "@mui/icons-material/MailOutline";
+import { ArrowLeft, Mail } from "lucide-react";
 import { authSignup, authResendConfirmation } from "../../services/api";
 
 type Step = "email" | "password" | "check-email";
@@ -99,7 +98,7 @@ export default function SignupPage() {
           <form onSubmit={handlePasswordSubmit}>
             <Box display="flex" alignItems="center" mb={2}>
               <IconButton size="small" onClick={() => setStep("email")} sx={{ mr: 1 }}>
-                <ArrowBackIcon fontSize="small" />
+                <ArrowLeft fontSize="small" />
               </IconButton>
               <Typography variant="body2" color="text.secondary">
                 {email}
@@ -123,7 +122,9 @@ export default function SignupPage() {
 
         {step === "check-email" && (
           <Box textAlign="center">
-            <MailOutlineIcon sx={{ fontSize: 48, color: "primary.main", mb: 2 }} />
+            <Box sx={{ mb: 2 }}>
+              <Mail size={48} color="#58a6ff" />
+            </Box>
             <Typography variant="body1" mb={2}>
               We sent a confirmation link to <strong>{email}</strong>
             </Typography>

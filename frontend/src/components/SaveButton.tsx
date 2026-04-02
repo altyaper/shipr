@@ -6,8 +6,7 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogActions from "@mui/material/DialogActions";
 import TextField from "@mui/material/TextField";
 import CircularProgress from "@mui/material/CircularProgress";
-import SaveIcon from "@mui/icons-material/Save";
-import CheckIcon from "@mui/icons-material/Check";
+import { Save, Check } from "lucide-react";
 
 export interface SaveButtonHandle {
   trigger: () => void;
@@ -51,13 +50,13 @@ const SaveButton = forwardRef<SaveButtonHandle, SaveButtonProps>(
     };
 
     let label = "Save Check";
-    let icon = <SaveIcon />;
+    let icon = <Save />;
     if (loading) {
       label = "Saving...";
       icon = <CircularProgress size={18} color="inherit" />;
     } else if (justSaved) {
       label = "Saved!";
-      icon = <CheckIcon />;
+      icon = <Check />;
     }
 
     return (

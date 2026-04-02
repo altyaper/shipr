@@ -1,7 +1,6 @@
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
-import PlayArrowIcon from "@mui/icons-material/PlayArrow";
-import StopIcon from "@mui/icons-material/Stop";
+import { Play } from "lucide-react";
 
 interface RunButtonProps {
   onClick: () => void;
@@ -18,7 +17,7 @@ export default function RunButton({ onClick, loading, disabled }: RunButtonProps
         loading ? (
           <CircularProgress size={18} color="inherit" />
         ) : (
-          <PlayArrowIcon />
+          <Play />
         )
       }
       onClick={onClick}

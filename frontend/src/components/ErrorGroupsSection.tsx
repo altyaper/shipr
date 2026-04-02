@@ -11,9 +11,7 @@ import TableRow from "@mui/material/TableRow";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import LinearProgress from "@mui/material/LinearProgress";
-import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
+import { Archive, Trash2, AlertCircle } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getTestErrorGroupsList,
@@ -63,7 +61,7 @@ export default function ErrorGroupsSection({ checkHashId, onSelectGroup }: Error
       sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider", p: 2.5 }}
     >
       <Box sx={{ mb: 2, display: "flex", alignItems: "center", gap: 1 }}>
-        <ErrorOutlineIcon sx={{ fontSize: 18, color: "error.main" }} />
+        <AlertCircle size={18} color="#f85149" />
         <Typography variant="body1" sx={{ fontWeight: 600 }}>
           Error Groups
         </Typography>
@@ -186,12 +184,12 @@ function ErrorGroupRow({
       <TableCell align="right" sx={{ borderColor: "divider", whiteSpace: "nowrap" }}>
         <Tooltip title="Archive">
           <IconButton size="small" onClick={(e) => { e.stopPropagation(); onArchive(); }} sx={{ color: "text.secondary" }}>
-            <ArchiveOutlinedIcon sx={{ fontSize: 18 }} />
+            <Archive size={18} />
           </IconButton>
         </Tooltip>
         <Tooltip title="Delete">
           <IconButton size="small" onClick={(e) => { e.stopPropagation(); onDelete(); }} sx={{ color: "text.secondary" }}>
-            <DeleteOutlineIcon sx={{ fontSize: 18 }} />
+            <Trash2 size={18} />
           </IconButton>
         </Tooltip>
       </TableCell>

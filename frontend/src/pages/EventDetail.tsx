@@ -18,19 +18,7 @@ import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
-import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import ScienceIcon from "@mui/icons-material/Science";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import CancelIcon from "@mui/icons-material/Cancel";
-import SkipNextIcon from "@mui/icons-material/SkipNext";
-import TimerOffIcon from "@mui/icons-material/TimerOff";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import { ArrowLeft, ArrowUp, ArrowDown, ChevronDown, ChevronUp, Info, AlertTriangle, FlaskConical, CheckCircle, XCircle, SkipForward, TimerOff, ChevronRight } from "lucide-react";
 import Editor, { type BeforeMount } from "@monaco-editor/react";
 import { useQuery } from "@tanstack/react-query";
 import { getEvent, getCheck, type NavigationEntry, type TestStep, type TestResult } from "../services/api";
@@ -127,15 +115,9 @@ function StepRow({ step, depth }: { step: TestStep; depth: number }) {
         }}
       >
         {hasChildren ? (
-          <ChevronRightIcon
-            sx={{
-              fontSize: 14,
-              color: "text.disabled",
-              transition: "transform 0.15s",
-              transform: open ? "rotate(90deg)" : "rotate(0deg)",
-              flexShrink: 0,
-            }}
-          />
+          <Box sx={{ flexShrink: 0, transition: "transform 0.15s", transform: open ? "rotate(90deg)" : "rotate(0deg)" }}>
+            <ChevronRight size={14} color="#848d97" />
+          </Box>
         ) : (
           <Box
             sx={{
@@ -201,20 +183,14 @@ function TestRow({ test, testKey }: { test: { title: string; status: string; ret
         sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 3, py: 1.5, ...(!isSkipped && { cursor: "pointer", "&:hover": { bgcolor: "rgba(255,255,255,0.03)" } }) }}
       >
         {!isSkipped && (
-          <ChevronRightIcon
-            sx={{
-              fontSize: 16,
-              color: "text.disabled",
-              transition: "transform 0.15s",
-              transform: open ? "rotate(90deg)" : "rotate(0deg)",
-              flexShrink: 0,
-            }}
-          />
+          <Box sx={{ flexShrink: 0, transition: "transform 0.15s", transform: open ? "rotate(90deg)" : "rotate(0deg)" }}>
+            <ChevronRight size={16} color="#848d97" />
+          </Box>
         )}
-        {test.status === "passed" && <CheckCircleIcon sx={{ fontSize: 18, color: "success.main" }} />}
-        {test.status === "failed" && <CancelIcon sx={{ fontSize: 18, color: "error.main" }} />}
-        {test.status === "skipped" && <SkipNextIcon sx={{ fontSize: 18, color: "text.disabled" }} />}
-        {test.status === "timedOut" && <TimerOffIcon sx={{ fontSize: 18, color: "warning.main" }} />}
+        {test.status === "passed" && <CheckCircle size={18} color="#3fb950" />}
+        {test.status === "failed" && <XCircle size={18} color="#f85149" />}
+        {test.status === "skipped" && <SkipForward size={18} color="#848d97" />}
+        {test.status === "timedOut" && <TimerOff size={18} color="#d29922" />}
         <Typography variant="body2" sx={{ flex: 1, fontWeight: 600, fontFamily: "monospace", fontSize: 13 }}>
           {test.title}
         </Typography>
@@ -228,14 +204,14 @@ function TestRow({ test, testKey }: { test: { title: string; status: string; ret
             fontFamily: "monospace",
             bgcolor:
               test.status === "passed" ? "rgba(63,185,80,0.15)"
-              : test.status === "failed" ? "rgba(248,81,73,0.15)"
-              : test.status === "timedOut" ? "rgba(210,153,34,0.15)"
-              : "rgba(255,255,255,0.06)",
+                : test.status === "failed" ? "rgba(248,81,73,0.15)"
+                  : test.status === "timedOut" ? "rgba(210,153,34,0.15)"
+                    : "rgba(255,255,255,0.06)",
             color:
               test.status === "passed" ? "#3fb950"
-              : test.status === "failed" ? "#f85149"
-              : test.status === "timedOut" ? "#d29922"
-              : "text.secondary",
+                : test.status === "failed" ? "#f85149"
+                  : test.status === "timedOut" ? "#d29922"
+                    : "text.secondary",
           }}
         />
         {currentResult && (
@@ -273,7 +249,7 @@ function TestRow({ test, testKey }: { test: { title: string; status: string; ret
                   sx={{
                     color: r.status === "passed" ? "#3fb950 !important"
                       : r.status === "failed" ? "#f85149 !important"
-                      : undefined,
+                        : undefined,
                   }}
                 />
               ))}
@@ -317,14 +293,9 @@ function SuiteRow({ suite, suiteIndex }: { suite: { title: string; specs: Array<
         onClick={() => setOpen((o) => !o)}
         sx={{ display: "flex", alignItems: "center", gap: 1, px: 3, py: 1.5, bgcolor: "#161b22", borderBottom: 1, borderColor: "divider", cursor: "pointer", "&:hover": { bgcolor: "rgba(255,255,255,0.05)" } }}
       >
-        <ChevronRightIcon
-          sx={{
-            fontSize: 16,
-            color: "text.disabled",
-            transition: "transform 0.15s",
-            transform: open ? "rotate(90deg)" : "rotate(0deg)",
-            flexShrink: 0,
-          }}
+        <ChevronRight
+          size={16}
+          color="text.disabled"
         />
         <Typography variant="body2" sx={{ fontWeight: 600, fontFamily: "monospace", fontSize: 13 }}>
           {suite.title}
@@ -513,7 +484,7 @@ export default function EventDetail() {
         <Button
           size="small"
           href="/app/events"
-          startIcon={<ArrowBackIcon />}
+          startIcon={<ArrowLeft size={18} />}
           sx={{ textTransform: "none", color: "text.secondary", mb: 2, "&:hover": { color: "text.primary" } }}
         >
           Back to Events
@@ -567,7 +538,7 @@ export default function EventDetail() {
                       Check Duration
                     </Typography>
                     <Tooltip title="Total elapsed time from browser launch to session teardown, covering navigation, rendering, and any waits." arrow placement="top">
-                      <InfoOutlinedIcon sx={{ fontSize: 13, color: "text.disabled" }} />
+                      <Info size={13} color="#848d97" />
                     </Tooltip>
                   </Box>
                   <Typography variant="h4" sx={{ fontWeight: 700, fontFamily: "monospace", lineHeight: 1.2 }}>
@@ -580,7 +551,7 @@ export default function EventDetail() {
                       Console Errors
                     </Typography>
                     <Tooltip title="Number of error-level messages logged to the browser console during the check, such as uncaught exceptions or failed assertions." arrow placement="top">
-                      <InfoOutlinedIcon sx={{ fontSize: 13, color: "text.disabled" }} />
+                      <Info size={13} color="#848d97" />
                     </Tooltip>
                   </Box>
                   <Typography
@@ -601,7 +572,7 @@ export default function EventDetail() {
                       Network Errors
                     </Typography>
                     <Tooltip title="Count of HTTP requests that returned a 4xx/5xx status code or failed to complete, such as timeouts or DNS errors." arrow placement="top">
-                      <InfoOutlinedIcon sx={{ fontSize: 13, color: "text.disabled" }} />
+                      <Info size={13} color="#848d97" />
                     </Tooltip>
                   </Box>
                   <Typography
@@ -622,7 +593,7 @@ export default function EventDetail() {
                       Pages
                     </Typography>
                     <Tooltip title="Number of page navigations (document-type requests) recorded during the check." arrow placement="top">
-                      <InfoOutlinedIcon sx={{ fontSize: 13, color: "text.disabled" }} />
+                      <Info size={13} color="#848d97" />
                     </Tooltip>
                   </Box>
                   <Typography variant="h4" sx={{ fontWeight: 700, fontFamily: "monospace", lineHeight: 1.2 }}>
@@ -640,7 +611,7 @@ export default function EventDetail() {
                 sx={{ bgcolor: "#0d1117", border: 1, borderColor: "divider", mb: 3 }}
               >
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 3, py: 2, borderBottom: 1, borderColor: "divider" }}>
-                  <WarningAmberIcon sx={{ fontSize: 20, color: "#d29922" }} />
+                  <AlertTriangle size={20} color="#d29922" />
                   <Typography variant="h6" sx={{ fontWeight: 600, fontSize: 16, color: "#d29922" }}>
                     Degradation Detected
                   </Typography>
@@ -1014,8 +985,8 @@ export default function EventDetail() {
                                         {col.label}
                                         {active && (
                                           networkSortDir === "asc"
-                                            ? <ArrowUpwardIcon sx={{ fontSize: 14 }} />
-                                            : <ArrowDownwardIcon sx={{ fontSize: 14 }} />
+                                            ? <ArrowUp size={14} />
+                                            : <ArrowDown size={14} />
                                         )}
                                       </Box>
                                     </TableCell>
@@ -1122,7 +1093,7 @@ export default function EventDetail() {
                   <Typography variant="h6" sx={{ fontWeight: 600, fontSize: 16, flex: 1 }}>
                     Logs
                   </Typography>
-                  {logsOpen ? <KeyboardArrowUpIcon sx={{ color: "text.secondary" }} /> : <KeyboardArrowDownIcon sx={{ color: "text.secondary" }} />}
+                  {logsOpen ? <ChevronUp color="#848d97" /> : <ChevronDown color="#848d97" />}
                 </Box>
                 <Collapse in={logsOpen}>
                   <Box
@@ -1166,38 +1137,38 @@ export default function EventDetail() {
                   onClick={() => setReportOpen((o) => !o)}
                   sx={{ display: "flex", alignItems: "center", gap: 1, px: 3, py: 2, cursor: "pointer", "&:hover": { bgcolor: "rgba(255,255,255,0.03)" } }}
                 >
-                  <ScienceIcon sx={{ fontSize: 20, color: "#45ba4b" }} />
+                  <FlaskConical size={20} color="#45ba4b" />
                   <Typography variant="h6" sx={{ fontWeight: 600, fontSize: 16, flex: 1 }}>
                     Playwright Report
                   </Typography>
-                  {reportOpen ? <KeyboardArrowUpIcon sx={{ color: "text.secondary" }} /> : <KeyboardArrowDownIcon sx={{ color: "text.secondary" }} />}
+                  {reportOpen ? <ChevronUp color="#848d97" /> : <ChevronDown color="#848d97" />}
                 </Box>
                 <Collapse in={reportOpen}>
-                <Box sx={{ p: 0 }}>
-                  {event.report.suites.map((suite, si) => (
-                    <SuiteRow key={si} suite={suite} suiteIndex={si} />
-                  ))}
-                  {event.report.screenshots.length > 0 && (
-                    <Box sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider" }}>
-                      <Typography variant="body2" sx={{ fontWeight: 600, mb: 1.5 }}>Screenshots</Typography>
-                      <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
-                        {event.report.screenshots.map((ss, i) => (
-                          <Box key={i} sx={{ textAlign: "center" }}>
-                            <Box
-                              component="img"
-                              src={ss.body}
-                              alt={ss.name}
-                              sx={{ maxWidth: 400, maxHeight: 300, borderRadius: 1, border: 1, borderColor: "divider" }}
-                            />
-                            <Typography variant="caption" sx={{ color: "text.disabled", display: "block", mt: 0.5 }}>
-                              {ss.name}
-                            </Typography>
-                          </Box>
-                        ))}
+                  <Box sx={{ p: 0 }}>
+                    {event.report.suites.map((suite, si) => (
+                      <SuiteRow key={si} suite={suite} suiteIndex={si} />
+                    ))}
+                    {event.report.screenshots.length > 0 && (
+                      <Box sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider" }}>
+                        <Typography variant="body2" sx={{ fontWeight: 600, mb: 1.5 }}>Screenshots</Typography>
+                        <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
+                          {event.report.screenshots.map((ss, i) => (
+                            <Box key={i} sx={{ textAlign: "center" }}>
+                              <Box
+                                component="img"
+                                src={ss.body}
+                                alt={ss.name}
+                                sx={{ maxWidth: 400, maxHeight: 300, borderRadius: 1, border: 1, borderColor: "divider" }}
+                              />
+                              <Typography variant="caption" sx={{ color: "text.disabled", display: "block", mt: 0.5 }}>
+                                {ss.name}
+                              </Typography>
+                            </Box>
+                          ))}
+                        </Box>
                       </Box>
-                    </Box>
-                  )}
-                </Box>
+                    )}
+                  </Box>
                 </Collapse>
               </Paper>
             )}
@@ -1222,7 +1193,7 @@ export default function EventDetail() {
                     Check run configuration
                   </Typography>
                   <IconButton size="small" sx={{ color: "text.secondary" }}>
-                    {configOpen ? <KeyboardArrowUpIcon /> : <KeyboardArrowDownIcon />}
+                    {configOpen ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
                   </IconButton>
                 </Box>
                 <Collapse in={configOpen} unmountOnExit>

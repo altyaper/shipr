@@ -11,16 +11,7 @@ import IconButton from "@mui/material/IconButton";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Popover from "@mui/material/Popover";
-import CloseIcon from "@mui/icons-material/Close";
-import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import EditIcon from "@mui/icons-material/Edit";
-import PlayArrowIcon from "@mui/icons-material/PlayArrow";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
-import HourglassEmptyIcon from "@mui/icons-material/HourglassEmpty";
-import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import { X, ChevronLeft, ChevronRight, Pencil, Play, CircleCheck, AlertCircle, Hourglass, Archive, Trash2 } from "lucide-react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import {
@@ -122,13 +113,13 @@ function CalendarRangePicker({
     <Box sx={{ width: 252, userSelect: "none" }}>
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1 }}>
         <IconButton size="small" onClick={() => setViewDate(new Date(year, month - 1, 1))} sx={{ color: "text.secondary" }}>
-          <ChevronLeftIcon sx={{ fontSize: 18 }} />
+          <ChevronLeft size={18} />
         </IconButton>
         <Typography sx={{ fontSize: 13, fontWeight: 600, color: "text.primary" }}>
           {viewDate.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
         </Typography>
         <IconButton size="small" onClick={() => setViewDate(new Date(year, month + 1, 1))} sx={{ color: "text.secondary" }}>
-          <ChevronRightIcon sx={{ fontSize: 18 }} />
+          <ChevronRight size={18} />
         </IconButton>
       </Box>
       <Box sx={{ display: "grid", gridTemplateColumns: "repeat(7, 36px)" }}>
@@ -192,13 +183,13 @@ function CalendarRangePicker({
 // --------------- status config ---------------
 
 const STATUS_CONFIG: Record<string, { color: string; icon: React.ReactNode }> = {
-  healthy: { color: "#3fb950", icon: <CheckCircleOutlineIcon sx={{ fontSize: 16 }} /> },
-  completed: { color: "#3fb950", icon: <CheckCircleOutlineIcon sx={{ fontSize: 16 }} /> },
-  degraded: { color: "#d29922", icon: <ErrorOutlineIcon sx={{ fontSize: 16, color: "#d29922" }} /> },
-  failed: { color: "#f85149", icon: <ErrorOutlineIcon sx={{ fontSize: 16 }} /> },
+  healthy: { color: "#3fb950", icon: <CircleCheck size={16} /> },
+  completed: { color: "#3fb950", icon: <CircleCheck size={16} /> },
+  degraded: { color: "#d29922", icon: <AlertCircle size={16} color="#d29922" /> },
+  failed: { color: "#f85149", icon: <AlertCircle size={16} /> },
 };
 
-const DEFAULT_STATUS = { color: "#848d97", icon: <HourglassEmptyIcon sx={{ fontSize: 16 }} /> };
+const DEFAULT_STATUS = { color: "#848d97", icon: <Hourglass size={16} /> };
 
 function getStatusConfig(status: string) {
   return STATUS_CONFIG[status] ?? DEFAULT_STATUS;
@@ -380,7 +371,7 @@ export default function CheckPage() {
                     <Button
                       variant="outlined"
                       size="small"
-                      startIcon={<EditIcon />}
+                      startIcon={<Pencil size={18} />}
                       href={`/app/checks/${check.hashId}/edit`}
                       sx={{ textTransform: "none", fontWeight: 600 }}
                     >
@@ -394,7 +385,7 @@ export default function CheckPage() {
                       size="small"
                       startIcon={isSubmitting || jobStatus === "queued" || jobStatus === "running"
                         ? <CircularProgress size={16} color="inherit" />
-                        : <PlayArrowIcon />}
+                        : <Play size={20} />}
                       onClick={handleRunNow}
                       disabled={isSubmitting || jobStatus === "queued" || jobStatus === "running"}
                       sx={{ textTransform: "none", fontWeight: 600 }}
@@ -437,7 +428,7 @@ export default function CheckPage() {
                 <Button
                   size="small"
                   onClick={() => { setMode("24h"); setPopoverOpen(false); }}
-                  startIcon={<CloseIcon sx={{ fontSize: 14 }} />}
+                  startIcon={<X size={14} />}
                   sx={{
                     textTransform: "none",
                     fontSize: 12,
@@ -526,13 +517,13 @@ export default function CheckPage() {
             <>
               <Box sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: "divider", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                  <ErrorOutlineIcon sx={{ fontSize: 18, color: "error.main" }} />
+                  <AlertCircle size={18} color="#f85149" />
                   <Typography variant="body2" sx={{ fontWeight: 600, fontSize: 13 }}>
                     Error group
                   </Typography>
                 </Box>
                 <IconButton size="small" onClick={() => setSelectedErrorGroup(null)} sx={{ color: "text.secondary" }}>
-                  <CloseIcon sx={{ fontSize: 18 }} />
+                  <X size={18} />
                 </IconButton>
               </Box>
 
@@ -542,7 +533,7 @@ export default function CheckPage() {
                   <Button
                     variant="outlined"
                     size="small"
-                    startIcon={<ArchiveOutlinedIcon />}
+                    startIcon={<Archive size={18} />}
                     onClick={() => archiveMutation.mutate(selectedErrorGroup.hashId)}
                     disabled={archiveMutation.isPending}
                     sx={{
@@ -559,7 +550,7 @@ export default function CheckPage() {
                   <Button
                     variant="outlined"
                     size="small"
-                    startIcon={<DeleteOutlineIcon />}
+                    startIcon={<Trash2 size={18} />}
                     onClick={() => deleteMutation.mutate(selectedErrorGroup.hashId)}
                     disabled={deleteMutation.isPending}
                     sx={{

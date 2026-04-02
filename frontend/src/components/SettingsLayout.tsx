@@ -4,19 +4,18 @@ import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import Typography from "@mui/material/Typography";
-import SettingsIcon from "@mui/icons-material/Settings";
-import KeyIcon from "@mui/icons-material/Key";
+import { Settings, Key } from "lucide-react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 const SETTINGS_NAV = [
   {
     label: "General",
-    icon: <SettingsIcon />,
+    icon: <Settings />,
     path: "/app/settings/general",
   },
   {
     label: "API Keys",
-    icon: <KeyIcon />,
+    icon: <Key />,
     path: "/app/settings/api-keys",
   },
 ];

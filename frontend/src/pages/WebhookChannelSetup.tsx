@@ -15,8 +15,7 @@ import Alert from "@mui/material/Alert";
 import Tabs from "@mui/material/Tabs";
 import Tab from "@mui/material/Tab";
 import IconButton from "@mui/material/IconButton";
-import DeleteIcon from "@mui/icons-material/Delete";
-import AddIcon from "@mui/icons-material/Add";
+import { Trash2, Plus } from "lucide-react";
 import LinearProgress from "@mui/material/LinearProgress";
 import { createAlertChannel, getAlertChannel, updateAlertChannel, testWebhook, bulkUpdateAlertChannel } from "../services/api";
 import type { NotificationEvents } from "../services/api";
@@ -309,13 +308,13 @@ export default function WebhookChannelSetup() {
                   onClick={() => setHeaders(headers.filter((_, i) => i !== index))}
                   sx={{ color: "text.secondary", "&:hover": { color: "error.main" } }}
                 >
-                  <DeleteIcon fontSize="small" />
+                  <Trash2 fontSize="small" />
                 </IconButton>
               </Box>
             ))}
             <Button
               size="small"
-              startIcon={<AddIcon />}
+              startIcon={<Plus />}
               onClick={() => setHeaders([...headers, { key: "", value: "" }])}
               sx={{ textTransform: "none", mt: headers.length ? 0.5 : 0 }}
             >

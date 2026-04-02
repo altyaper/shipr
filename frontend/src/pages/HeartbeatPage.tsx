@@ -12,12 +12,7 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
-import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import { Pencil, Trash2, Copy, ArrowUp, ArrowDown, CircleCheck } from "lucide-react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, Cell } from "recharts";
@@ -169,7 +164,7 @@ export default function HeartbeatPage() {
                   <Button
                     variant="outlined"
                     size="small"
-                    startIcon={<EditIcon />}
+                    startIcon={<Pencil size={18} />}
                     onClick={() => navigate(`/app/heartbeats/${hashId}/edit`)}
                     sx={{ textTransform: "none", fontWeight: 600 }}
                   >
@@ -179,7 +174,7 @@ export default function HeartbeatPage() {
                     variant="outlined"
                     size="small"
                     color="error"
-                    startIcon={<DeleteIcon />}
+                    startIcon={<Trash2 size={18} />}
                     onClick={() => setDeleteOpen(true)}
                     sx={{ textTransform: "none", fontWeight: 600 }}
                   >
@@ -215,7 +210,7 @@ export default function HeartbeatPage() {
                   </Box>
                   <Tooltip title={copied ? "Copied!" : "Copy"}>
                     <IconButton size="small" onClick={handleCopy} sx={{ color: "text.secondary" }}>
-                      <ContentCopyIcon fontSize="small" />
+                      <Copy size={16} />
                     </IconButton>
                   </Tooltip>
                 </Box>
@@ -303,9 +298,9 @@ export default function HeartbeatPage() {
                             bgcolor: `${STATUS_COLORS[sc.toStatus as HeartbeatStatus] ?? "#848d97"}22`,
                           }}>
                             {sc.toStatus === "up" ? (
-                              <ArrowUpwardIcon sx={{ fontSize: 16, color: STATUS_COLORS.up }} />
+                              <ArrowUp size={16} color={STATUS_COLORS.up} />
                             ) : (
-                              <ArrowDownwardIcon sx={{ fontSize: 16, color: STATUS_COLORS[sc.toStatus as HeartbeatStatus] ?? "#848d97" }} />
+                              <ArrowDown size={16} color={STATUS_COLORS[sc.toStatus as HeartbeatStatus] ?? "#848d97"} />
                             )}
                           </Box>
                           <Box sx={{ flex: 1 }}>
@@ -442,9 +437,9 @@ export default function HeartbeatPage() {
                 >
                   <Box sx={{ color: toState.color, display: "flex", alignItems: "center" }}>
                     {isTransition ? (
-                      <ArrowUpwardIcon sx={{ fontSize: 16 }} />
+                      <ArrowUp size={16} />
                     ) : (
-                      <CheckCircleOutlineIcon sx={{ fontSize: 16 }} />
+                      <CircleCheck size={16} />
                     )}
                   </Box>
                   <Box sx={{ flex: 1, minWidth: 0 }}>

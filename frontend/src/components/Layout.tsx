@@ -14,16 +14,7 @@ import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Avatar from "@mui/material/Avatar";
 import Divider from "@mui/material/Divider";
-import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
-import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
-import FactCheckIcon from "@mui/icons-material/FactCheck";
-import ListAltIcon from "@mui/icons-material/ListAlt";
-import NotificationsIcon from "@mui/icons-material/Notifications";
-import SettingsIcon from "@mui/icons-material/Settings";
-import AddIcon from "@mui/icons-material/Add";
-import LogoutIcon from "@mui/icons-material/Logout";
-import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import { HeartPulse, Heart, ClipboardCheck, ListChecks, Bell, Settings, Plus, LogOut, ChevronLeft, ChevronRight } from "lucide-react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 
@@ -46,7 +37,7 @@ const NAV_SECTIONS = [
     items: [
       {
         label: "Checks",
-        icon: <FactCheckIcon />,
+        icon: <ClipboardCheck size={20} />,
         path: "/app",
         isActive: (pathname: string) =>
           pathname === "/app" ||
@@ -55,13 +46,13 @@ const NAV_SECTIONS = [
       },
       {
         label: "Heartbeats",
-        icon: <FavoriteBorderIcon />,
+        icon: <Heart size={20} />,
         path: "/app/heartbeats",
         isActive: (pathname: string) => pathname.startsWith("/app/heartbeats"),
       },
       {
         label: "Events",
-        icon: <ListAltIcon />,
+        icon: <ListChecks size={20} />,
         path: "/app/events",
         isActive: (pathname: string) => pathname.startsWith("/app/events"),
       },
@@ -72,7 +63,7 @@ const NAV_SECTIONS = [
     items: [
       {
         label: "Alerts",
-        icon: <NotificationsIcon />,
+        icon: <Bell size={20} />,
         path: "/app/alerts",
         isActive: (pathname: string) => pathname.startsWith("/app/alerts"),
       },
@@ -83,7 +74,7 @@ const NAV_SECTIONS = [
     items: [
       {
         label: "Environment Variables",
-        icon: <SettingsIcon />,
+        icon: <Settings size={20} />,
         path: "/app/env-variables",
         isActive: (pathname: string) => pathname.startsWith("/app/env-variables"),
       },
@@ -147,7 +138,7 @@ export default function Layout() {
             minHeight: 48,
           }}
         >
-          <MonitorHeartIcon sx={{ color: "success.main" }} />
+          <HeartPulse size={24} color="#3fb950" />
           {!collapsed && (
             <Typography
               variant="h6"
@@ -183,7 +174,7 @@ export default function Layout() {
                         onClick={(e) => setAddMenuAnchor(e.currentTarget)}
                         sx={{ color: "text.disabled", p: 0.25, border: 1, borderColor: "divider", borderRadius: 0.75, width: 22, height: 22, "&:hover": { color: "text.primary", borderColor: "text.secondary" } }}
                       >
-                        <AddIcon sx={{ fontSize: 16 }} />
+                        <Plus size={16} />
                       </IconButton>
                       <Menu
                         anchorEl={addMenuAnchor}
@@ -197,14 +188,14 @@ export default function Layout() {
                           onClick={() => { setAddMenuAnchor(null); navigate("/app/playground"); }}
                           sx={{ fontSize: 13, gap: 1.5 }}
                         >
-                          <FactCheckIcon sx={{ fontSize: 18, color: "text.secondary" }} />
+                          <ClipboardCheck size={18} color="#848d97" />
                           New Check
                         </MenuItem>
                         <MenuItem
                           onClick={() => { setAddMenuAnchor(null); navigate("/app/heartbeats/new"); }}
                           sx={{ fontSize: 13, gap: 1.5 }}
                         >
-                          <FavoriteBorderIcon sx={{ fontSize: 18, color: "text.secondary" }} />
+                          <Heart size={18} color="#848d97" />
                           New Heartbeat
                         </MenuItem>
                       </Menu>
@@ -272,7 +263,7 @@ export default function Layout() {
             onClick={toggleCollapsed}
             sx={{ color: "text.secondary", "&:hover": { color: "text.primary" } }}
           >
-            {collapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+            {collapsed ? <ChevronRight size={20} /> : <ChevronLeft size={20} />}
           </IconButton>
         </Box>
       </Drawer>
@@ -326,7 +317,7 @@ export default function Layout() {
                     onClick={() => { setProfileMenuAnchor(null); handleLogout(); }}
                     sx={{ gap: 1.5, fontSize: 14 }}
                   >
-                    <LogoutIcon sx={{ fontSize: 18, color: "text.secondary" }} />
+                    <LogOut size={18} color="#848d97" />
                     Log out
                   </MenuItem>
                 </Menu>

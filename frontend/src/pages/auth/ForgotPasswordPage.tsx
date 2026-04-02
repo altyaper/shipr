@@ -7,7 +7,7 @@ import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import Link from "@mui/material/Link";
 import Alert from "@mui/material/Alert";
-import MailOutlineIcon from "@mui/icons-material/MailOutline";
+import { Mail } from "lucide-react";
 import { authForgotPassword } from "../../services/api";
 
 export default function ForgotPasswordPage() {
@@ -72,7 +72,9 @@ export default function ForgotPasswordPage() {
           </>
         ) : (
           <Box textAlign="center">
-            <MailOutlineIcon sx={{ fontSize: 48, color: "primary.main", mb: 2 }} />
+            <Box sx={{ mb: 2 }}>
+              <Mail size={48} color="#58a6ff" />
+            </Box>
             <Typography variant="h6" mb={1}>
               Check your email
             </Typography>

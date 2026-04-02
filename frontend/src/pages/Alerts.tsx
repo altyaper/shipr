@@ -18,11 +18,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Snackbar from "@mui/material/Snackbar";
 import Alert from "@mui/material/Alert";
 import LinearProgress from "@mui/material/LinearProgress";
-import EmailIcon from "@mui/icons-material/Email";
-import HttpIcon from "@mui/icons-material/Http";
-import DeleteIcon from "@mui/icons-material/Delete";
-import AddIcon from "@mui/icons-material/Add";
-import SendIcon from "@mui/icons-material/Send";
+import { Mail, Globe, Trash2, Plus, Send } from "lucide-react";
 import CircularProgress from "@mui/material/CircularProgress";
 import {
   getAlertsConfig,
@@ -282,7 +278,7 @@ export default function Alerts() {
           </Typography>
           <Button
             size="small"
-            startIcon={<AddIcon />}
+            startIcon={<Plus />}
             onClick={() => navigate("/app/alerts/channels/new")}
           >
             Add Channel
@@ -319,9 +315,9 @@ export default function Alerts() {
                 >
                   <TableCell>
                     {ch.type === "email" ? (
-                      <EmailIcon fontSize="small" sx={{ color: "text.secondary" }} />
+                      <Mail size={18} color="#848d97" />
                     ) : (
-                      <HttpIcon fontSize="small" sx={{ color: "text.secondary" }} />
+                      <Globe size={18} color="#848d97" />
                     )}
                   </TableCell>
                   <TableCell>
@@ -352,7 +348,7 @@ export default function Alerts() {
                             {testingChannelId === ch.hashId ? (
                               <CircularProgress size={18} />
                             ) : (
-                              <SendIcon fontSize="small" />
+                              <Send size={18} />
                             )}
                           </IconButton>
                         </span>
@@ -369,7 +365,7 @@ export default function Alerts() {
                             {testingChannelId === ch.hashId ? (
                               <CircularProgress size={18} />
                             ) : (
-                              <SendIcon fontSize="small" />
+                              <Send size={18} />
                             )}
                           </IconButton>
                         </span>
@@ -382,7 +378,7 @@ export default function Alerts() {
                           onClick={() => handleDeleteChannel(ch)}
                           disabled={deleteMutation.isPending}
                         >
-                          <DeleteIcon fontSize="small" />
+                          <Trash2 size={18} />
                         </IconButton>
                       </span>
                     </Tooltip>

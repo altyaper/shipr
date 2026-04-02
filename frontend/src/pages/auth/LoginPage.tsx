@@ -8,9 +8,8 @@ import Typography from "@mui/material/Typography";
 import Link from "@mui/material/Link";
 import Alert from "@mui/material/Alert";
 import Divider from "@mui/material/Divider";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import IconButton from "@mui/material/IconButton";
-import MailOutlineIcon from "@mui/icons-material/MailOutline";
+import { ArrowLeft, Mail } from "lucide-react";
 import { authLogin, authResendConfirmation } from "../../services/api";
 import { useAuth } from "../../hooks/useAuth";
 
@@ -138,7 +137,7 @@ export default function LoginPage() {
           <form onSubmit={handlePasswordSubmit}>
             <Box display="flex" alignItems="center" mb={2}>
               <IconButton size="small" onClick={() => setStep("email")} sx={{ mr: 1 }}>
-                <ArrowBackIcon fontSize="small" />
+                <ArrowLeft fontSize="small" />
               </IconButton>
               <Typography variant="body2" color="text.secondary">
                 {email}
@@ -166,7 +165,9 @@ export default function LoginPage() {
 
         {step === "unconfirmed" && (
           <Box textAlign="center">
-            <MailOutlineIcon sx={{ fontSize: 48, color: "warning.main", mb: 2 }} />
+            <Box sx={{ mb: 2 }}>
+              <Mail size={48} color="#d29922" />
+            </Box>
             <Typography variant="body1" mb={1}>
               You need to confirm your email before logging in.
             </Typography>

@@ -3,8 +3,7 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
 import IconButton from "@mui/material/IconButton";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import type { JobStatus } from "../services/api";
 import { stripAnsi } from "../utils/stripAnsi";
 
@@ -52,7 +51,7 @@ export default function LogsPanel({ logs, status }: LogsPanelProps) {
       >
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
           <IconButton size="small" sx={{ color: "text.secondary", p: 0.25 }}>
-            {expanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
+            {expanded ? <ChevronUp fontSize="small" /> : <ChevronDown fontSize="small" />}
           </IconButton>
           <Typography variant="subtitle2" sx={{ color: "text.secondary", fontSize: 13 }}>
             Execution Logs

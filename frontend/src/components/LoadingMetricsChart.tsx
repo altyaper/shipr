@@ -14,7 +14,7 @@ import {
   type TooltipProps,
 } from "recharts";
 import MuiTooltip from "@mui/material/Tooltip";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import { Info } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { getLoadingMetrics, type LoadingMetricsPoint } from "../services/api";
 
@@ -244,7 +244,7 @@ export default function LoadingMetricsChart({ checkHashId, startIso, endIso }: L
             arrow
             placement="right"
           >
-            <InfoOutlinedIcon sx={{ fontSize: 15, color: "text.disabled", cursor: "help" }} />
+            <Info size={15} color="#848d97" style={{ cursor: "help" }} />
           </MuiTooltip>
         </Box>
         <Typography variant="caption" sx={{ color: "text.disabled" }}>
